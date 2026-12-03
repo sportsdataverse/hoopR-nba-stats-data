@@ -16,7 +16,7 @@
 # a day-of-month field would OR with the weekday and run daily. The first November
 # run writes the October as-of dates too.
 #
-#   0 15 * 1-6,11,12 2 cd /mnt/sdv_repos/hoopR-nba-stats-data && systemd-run --scope -q -p MemoryMax=12G bash scripts/weekly_nba_current_impact.sh --publish >> logs/current_impact_cron.log 2>&1
+#   0 15 * 1-6,11,12 2 cd /mnt/sdv_repos/hoopR-nba-stats-data && mkdir -p logs && systemd-run --scope -q -p MemoryMax=12G bash scripts/weekly_nba_current_impact.sh --publish >> logs/cron_weekly_current_impact_$(date -u +\%Y\%m\%d).log 2>&1 || /mnt/sdv_repos/bin/cron_alert.sh sportsdataverse/hoopR-nba-stats-data weekly-current-impact logs/cron_weekly_current_impact_$(date -u +\%Y\%m\%d).log
 #
 # Release only, no commit: the published 2007-2026 assets live on the
 # nba_current_impact tag and nowhere in the tree (models/REGISTRY.md).
@@ -52,12 +52,10 @@ fi
 
 RAW_STORE="${NBA_RAW_STORE:-/mnt/sdv_repos/hoopR-nba-stats-raw/nba_stats/json}"
 [ -d "${RAW_STORE}" ] || { echo "FATAL: raw store ${RAW_STORE} not found (set NBA_RAW_STORE)" >&2; echo "EXIT=1"; exit 1; }
-# The full per-game possession cache that run_impact_backfill.sh warms, when this host has
-# one, so only new games compile; otherwise the CLI's default cache (which fills on the
-# first run). An explicit SDV_PY_NBA_CACHE_DIR, or --cache-dir in the args, wins.
-if [ -z "${SDV_PY_NBA_CACHE_DIR:-}" ] && [ -d /data/nba_possessions ]; then
-  export SDV_PY_NBA_CACHE_DIR=/data/nba_possessions
-fi
+# Possession cache: the CLI default (~/.sdv_py_nba_cache/possessions), the same one
+# nightly_nba_impact.sh uses, so this season's games are already compiled each night and
+# only older seasons fill on the first run. Set SDV_PY_NBA_CACHE_DIR, or pass --cache-dir,
+# to use another. (/data/nba_possessions on the droplet held 342 old games on 2026-12-02.)
 
 # One run at a time: a manual run during the cron's run would race it on the same
 # release assets. Non-blocking, so an overlapping run skips instead of queueing.
