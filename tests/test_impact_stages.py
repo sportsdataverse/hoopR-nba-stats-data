@@ -163,3 +163,16 @@ def test_run_possessions_skips_an_empty_playoffs_capture_and_raises_on_a_missing
     assert not (eng / "2024" / "poss_po.parquet").exists()
     with pytest.raises(RawStoreMissError):
         S.run_possessions([2023], season_types=BOTH, engines_dir=eng, raw_store_dir=str(store))
+
+
+def test_run_possessions_regular_season_miss_raises_without_a_readable_capture(stubbed, tmp_path, monkeypatch):
+    from sportsdataverse.errors import RawStoreMissError
+
+    def _compile(season, **kw):
+        raise RawStoreMissError(f"raw store read-only: no leaguegamelog for season {season} 'Regular Season'")
+
+    monkeypatch.setattr(B, "compile_nba_season", _compile)
+    store = tmp_path / "store"
+    store.mkdir()
+    with pytest.raises(RawStoreMissError):
+        S.run_possessions([2024], season_types=["Regular Season"], engines_dir=tmp_path / "eng", raw_store_dir=str(store))

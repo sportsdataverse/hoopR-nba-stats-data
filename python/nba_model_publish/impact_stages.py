@@ -102,10 +102,13 @@ def run_possessions(
                     raw_store_readonly=True if raw_store_dir else None,
                 )
             except B.RawStoreMissError:
-                # Same rule as build_nba_player_impact: only a non-RS log captured with 0 rows is "no games yet".
-                if stype == "Regular Season" or not B.empty_game_log(raw_store_dir, end_year, stype):
+                # Same rule as build_nba_player_impact: only a log captured with 0 rows is "no games yet".
+                if not B.empty_game_log(raw_store_dir, end_year, stype):
                     raise
                 print(f"[possessions] {end_year} {slug}: game log captured with 0 rows; nothing written")
+                stale = B.stale_empty_log_warning(end_year, stype)
+                if stale:
+                    print(stale)
                 continue
             if poss.height == 0:
                 print(f"[possessions] {end_year} {slug}: EMPTY — nothing written")

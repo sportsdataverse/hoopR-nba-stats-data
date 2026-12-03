@@ -689,6 +689,24 @@ def empty_game_log(raw_store_dir: Optional[str], season_end: int, season_type: s
     return bool(sets) and all(isinstance(rs, dict) and rs.get("rowSet") == [] for rs in sets)
 
 
+def stale_empty_log_warning(
+    season_end: int, season_type: str, today: Optional[_dt.date] = None
+) -> Optional[str]:
+    """A warning when a game log is still empty past the date its games normally exist, else ``None``.
+
+    An empty capture is "no games yet" only before that date. After it, the -raw refresh has likely stopped
+    updating the capture, and the build would quietly publish without those games.
+    """
+    today = today or _dt.datetime.now(_dt.timezone.utc).date()
+    due = _dt.date(season_end, 4, 25) if season_type != "Regular Season" else _dt.date(season_end - 1, 11, 15)
+    if today <= due:
+        return None
+    return (
+        f"WARNING: leaguegamelog/{season_end} {season_type!r} is still captured with 0 rows on {today} "
+        f"(games normally exist from {due}); check the hoopR-nba-stats-raw refresh"
+    )
+
+
 def build_nba_player_impact(
     seasons: list[int],
     out_dir,
@@ -868,15 +886,21 @@ def build_nba_player_impact(
             except RawStoreMissError:
                 # Since sdv-py #1406 a read-only compile raises when the store yields no
                 # leaguegamelog rows for this season type, where it used to fall back to
-                # a live discovery call. An in-progress season's Playoffs log is captured
-                # with 0 rows ("no games yet"), and only that takes the empty-pass path
-                # below. A missing or unreadable capture (absent file, URL-store 404/5xx)
-                # and any Regular Season miss still abort.
-                if stype == "Regular Season" or not empty_game_log(raw_store_dir, season_end, stype):
+                # a live discovery call that came back empty. A log captured with 0 rows
+                # means "no games yet" (an in-progress season's Playoffs, or a new
+                # season's Regular Season before its opener) and takes the empty-pass
+                # path below, exactly as the empty live call did. A missing or unreadable
+                # capture (absent file, URL-store 404/5xx) still aborts.
+                if not empty_game_log(raw_store_dir, season_end, stype):
                     raise
-                print(f"impact: season={season} type={stype!r} game log captured with 0 rows; skipped")
-                continue
-            if poss.height == 0:
+                print(
+                    f"impact: season={season} type={stype!r} leaguegamelog/{season_end} captured with 0 rows"
+                )
+                stale = stale_empty_log_warning(season_end, stype)
+                if stale:
+                    print(stale)
+                poss = None
+            if poss is None or poss.height == 0:
                 if stype == "Regular Season":
                     # No RS pass means no fitted coef/pts_per_win -- falling
                     # through to the Playoffs pass would hit "playoff pass
