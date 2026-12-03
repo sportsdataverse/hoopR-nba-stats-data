@@ -52,15 +52,25 @@ fi
 
 RAW_STORE="${NBA_RAW_STORE:-/mnt/sdv_repos/hoopR-nba-stats-raw/nba_stats/json}"
 [ -d "${RAW_STORE}" ] || { echo "FATAL: raw store ${RAW_STORE} not found (set NBA_RAW_STORE)" >&2; echo "EXIT=1"; exit 1; }
-# The per-game possession cache the nightly impact job keeps warm; only new games compile.
-: "${SDV_PY_NBA_CACHE_DIR:=/data/nba_possessions}"
-export SDV_PY_NBA_CACHE_DIR
+# The full per-game possession cache that run_impact_backfill.sh warms, when this host has
+# one, so only new games compile; otherwise the CLI's default cache (which fills on the
+# first run). An explicit SDV_PY_NBA_CACHE_DIR, or --cache-dir in the args, wins.
+if [ -z "${SDV_PY_NBA_CACHE_DIR:-}" ] && [ -d /data/nba_possessions ]; then
+  export SDV_PY_NBA_CACHE_DIR=/data/nba_possessions
+fi
+
+# One run at a time: a manual run during the cron's run would race it on the same
+# release assets. Non-blocking, so an overlapping run skips instead of queueing.
+if command -v flock >/dev/null; then
+  exec 9>"${TMPDIR:-/tmp}/nba_current_impact.lock"
+  flock -n 9 || { echo "another current-impact run holds the lock; skipping"; echo "EXIT=0"; exit 0; }
+fi
 
 # A scratch dir, never a repo path: nothing from this build is committed.
 OUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nba_current_impact_${SEASON}.XXXXXX")"
 trap 'rm -rf "${OUT_DIR}"' EXIT
 
-echo "[$(date -u +%FT%TZ)] current-impact season=${SEASON} raw=${RAW_STORE} cache=${SDV_PY_NBA_CACHE_DIR} args=$*"
+echo "[$(date -u +%FT%TZ)] current-impact season=${SEASON} raw=${RAW_STORE} cache=${SDV_PY_NBA_CACHE_DIR:-cli-default} args=$*"
 "$PY" -m nba_model_publish current-impact \
   --seasons "$SEASON" \
   --out "$OUT_DIR" \
