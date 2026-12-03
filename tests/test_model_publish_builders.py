@@ -534,6 +534,35 @@ def test_season_with_no_playoffs_emits_rs_only_and_does_not_raise(tmp_path, monk
     assert df["season_type"].unique().to_list() == ["Regular Season"]
 
 
+def test_playoffs_raw_store_miss_emits_rs_only_and_does_not_raise(tmp_path, monkeypatch, stubbed, capsys):
+    # sdv-py #1406: a read-only compile raises RawStoreMissError when the store's
+    # leaguegamelog for that season type has no rows -- an in-progress season's
+    # Playoffs log (hoopR-nba-stats-raw leaguegamelog/2027/playoffs.json, 0 rows).
+    from sportsdataverse.errors import RawStoreMissError
+
+    def _compile(season, **kw):
+        if kw.get("season_type") == "Playoffs":
+            raise RawStoreMissError("raw store read-only: no leaguegamelog for season 2024 'Playoffs'")
+        return _poss(season)
+
+    monkeypatch.setattr(B, "compile_nba_season", _compile)
+    out = B.build_nba_player_impact([2024], tmp_path)
+    df = pl.read_parquet(out[0]["path"])
+    assert df["season_type"].unique().to_list() == ["Regular Season"]
+    assert "type='Playoffs' raw store has no game log" in capsys.readouterr().out
+
+
+def test_regular_season_raw_store_miss_still_raises(tmp_path, monkeypatch, stubbed):
+    from sportsdataverse.errors import RawStoreMissError
+
+    def _compile(season, **kw):
+        raise RawStoreMissError("raw store read-only: no leaguegamelog for season 2024 'Regular Season'")
+
+    monkeypatch.setattr(B, "compile_nba_season", _compile)
+    with pytest.raises(RawStoreMissError, match="Regular Season"):
+        B.build_nba_player_impact([2024], tmp_path)
+
+
 def test_compile_is_called_once_per_season_type_with_the_right_string(
     tmp_path, monkeypatch, stubbed
 ):

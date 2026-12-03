@@ -48,6 +48,7 @@ from nba_data_build.reshape.io import RDS_CLASS
 # nba_rapm is NOT re-exported from the sportsdataverse.nba package (verified on
 # main) — it lives in the nba_rapm submodule.
 from sportsdataverse._rds import write_rds
+from sportsdataverse.errors import RawStoreMissError
 from sportsdataverse.nba import (
     AdjRapmModel,
     box_features,
@@ -825,18 +826,30 @@ def build_nba_player_impact(
             # per-game possession cache is keyed by game_id (season-agnostic),
             # so this only changes which season's games get discovered, not
             # how already-cached games are looked up.
-            poss = compile_nba_season(
-                season_end,
-                season_type=stype,
-                lineup_source=lineup_source,
-                cache_dir=cache_dir,
-                delay_s=delay_s,
-                proxy_provider=proxy_provider,
-                raw_store_dir=raw_store_dir,
-                # Pure consumer: the -raw repo's own sweep is the only writer, so
-                # a store miss never persists back (and a URL store cannot).
-                raw_store_readonly=True if raw_store_dir else None,
-            )
+            try:
+                poss = compile_nba_season(
+                    season_end,
+                    season_type=stype,
+                    lineup_source=lineup_source,
+                    cache_dir=cache_dir,
+                    delay_s=delay_s,
+                    proxy_provider=proxy_provider,
+                    raw_store_dir=raw_store_dir,
+                    # Pure consumer: the -raw repo's own sweep is the only writer, so
+                    # a store miss never persists back (and a URL store cannot).
+                    raw_store_readonly=True if raw_store_dir else None,
+                )
+            except RawStoreMissError as exc:
+                # Since sdv-py #1406 a read-only compile raises when the store holds no
+                # leaguegamelog rows for this season type, where it used to fall back to
+                # a live discovery call. An in-progress season's Playoffs log is captured
+                # with 0 rows, so for a non-RS pass a miss means "no games yet" and takes
+                # the empty-pass path below. A Regular Season miss is a real gap in the
+                # store and still aborts.
+                if stype == "Regular Season":
+                    raise
+                print(f"impact: season={season} type={stype!r} raw store has no game log ({exc}); skipped")
+                continue
             if poss.height == 0:
                 if stype == "Regular Season":
                     # No RS pass means no fitted coef/pts_per_win -- falling
