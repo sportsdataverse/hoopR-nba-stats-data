@@ -218,33 +218,34 @@ def build_nba_current_impact(
         )
         return lg["player"], lg["team"]
 
+    # The newest season first: before opening night (October) it has no games, and finding that out
+    # before compiling every earlier season saves the whole filter run.
+    newest = run[-1]
+    compiled = {newest: compile_season(newest)}
+    if compiled[newest] is None:
+        print(f"current-impact: season={newest} has no games yet; not written", flush=True)
+        want = [w for w in want if w != newest]
+        if not want:
+            return []
+        run = range(start, newest)
+
     def season_poss(end_year: int) -> Optional[pl.DataFrame]:
-        compiled = compile_season(end_year)
-        return None if compiled is None else regular_possessions(compiled)
+        raw = compiled.pop(end_year) if end_year in compiled else compile_season(end_year)
+        if raw is None:  # only the newest season may have no games yet
+            raise ValueError(
+                f"season {end_year}: its game log is captured with 0 rows, but the filter runs through "
+                f"{newest}"
+            )
+        return regular_possessions(raw)
 
     poss_all, priors, dates = [], [], {}
     prev = None
     for s in run:
         s_str = f"{s - 1}-{s % 100:02d}"
-        poss = season_poss(s)
-        if poss is None:
-            # No games yet: only the newest season may be in that state (October, before opening night).
-            if s != run[-1]:
-                raise ValueError(
-                    f"season {s}: its game log is captured with 0 rows, but the filter runs through {run[-1]}"
-                )
-            print(f"current-impact: season={s} has no games yet; not written", flush=True)
-            want = want[:-1]
-            break
-        poss = poss.with_columns(pl.lit(s, pl.Int64).alias("season"))
+        poss = season_poss(s).with_columns(pl.lit(s, pl.Int64).alias("season"))
         lp, lt = logs(s)
         if prev is None:
-            before = season_poss(s - 1)
-            if before is None:
-                raise ValueError(
-                    f"season {s - 1}: its game log is captured with 0 rows; the filter starts from it"
-                )
-            prev = (before, *logs(s - 1))
+            prev = (season_poss(s - 1), *logs(s - 1))
         bio = season_bio(
             nba_player_ages(s_str, fetch=biostats), playerindex(season=s_str, league_id="00")
         )
@@ -258,8 +259,6 @@ def build_nba_current_impact(
         prev = (poss, lp, lt)
         print(f"current-impact: season={s} poss={poss.height:,} dates={len(dates[s])}", flush=True)
 
-    if not want:
-        return []
     every = [d for s in want for d in dates[s]]
     cur = nba_current_impact(pl.concat(poss_all, how="diagonal_relaxed"), pl.concat(priors), every)
     results = []

@@ -649,19 +649,23 @@ def test_skip_empty_capture_returns_none_only_for_a_readable_zero_row_capture(tm
 
     root = tmp_path / "store"
     empty = _store_with_log(root, 2027, "regular-season", _EMPTY_LOG)
+    early: list[int] = []
     october = B.skip_empty_capture(
-        _raise_miss, empty, "Regular Season", today=dt.date(2026, 10, 20)
+        _raise_miss, empty, "Regular Season", label="ci", stale=early, today=dt.date(2026, 10, 20)
     )
     assert october(2027) is None
     out = capsys.readouterr().out
-    assert "captured with 0 rows" in out and "WARNING" not in out
-    # past mid-November the same empty capture is still skipped, but it warns
+    assert out.startswith("ci: season=2027") and "captured with 0 rows" in out
+    assert "WARNING" not in out
+    assert early == []
+    # past mid-November the same empty capture is still skipped, but it warns and is reported stale
+    late: list[int] = []
     december = B.skip_empty_capture(
-        _raise_miss, empty, "Regular Season", today=dt.date(2026, 12, 1)
+        _raise_miss, empty, "Regular Season", stale=late, today=dt.date(2026, 12, 1)
     )
     assert december(2027) is None
-    stale = "WARNING: leaguegamelog/2027 'Regular Season' is still captured with 0 rows"
-    assert stale in capsys.readouterr().out
+    warning = "WARNING: leaguegamelog/2027 'Regular Season' is still captured with 0 rows"
+    assert warning in capsys.readouterr().out and late == [2027]
     # a missing capture (2026 is not in the store) and one with rows both still raise
     with pytest.raises(RawStoreMissError):
         october(2026)
@@ -679,16 +683,31 @@ def test_skip_empty_capture_returns_none_only_for_a_readable_zero_row_capture(tm
     po = B.skip_empty_capture(_raise_miss, po_only, "Regular Season")
     with pytest.raises(RawStoreMissError):
         po(2027)
+
+    # only a read-only store miss is caught: any other error propagates, even over an empty capture
+    def _broken(season, **kw):
+        raise RuntimeError("compile failed")
+
+    with pytest.raises(RuntimeError):
+        B.skip_empty_capture(_broken, empty, "Regular Season")(2027)
     # a season that compiles passes through untouched
     frame = _poss(2026)
     assert B.skip_empty_capture(lambda s, **kw: frame, empty, "Regular Season")(2026) is frame
 
 
-def _cli_current_impact(monkeypatch, tmp_path, store):
+def _cli_current_impact(monkeypatch, tmp_path, store, today="2026-10-20"):
     """Run the real CLI with the real (read-only) compile_nba_season; only the filter build and the upload
-    are stubbed, so this checks what the CLI hands the build and what it does with an empty result."""
+    are stubbed, and the date is fixed, so this checks what the CLI hands the build and what it does with
+    an empty result."""
+    import datetime as dt
+
     from nba_model_publish import cli as CLI
     from nba_model_publish import prior_informed as P
+
+    real = B.stale_empty_log_warning
+    fixed = dt.date.fromisoformat(today)
+    pinned = lambda se, st, today=None: real(se, st, fixed)  # noqa: E731
+    monkeypatch.setattr(B, "stale_empty_log_warning", pinned)
 
     seen = {}
 
@@ -711,6 +730,16 @@ def test_cli_current_impact_skips_a_season_with_no_games_yet(monkeypatch, tmp_pa
     rc, seen = _cli_current_impact(monkeypatch, tmp_path, store)
     assert rc == 0 and seen["compiled"] == {2027: None}
     assert "nothing to publish" in capsys.readouterr().out
+
+
+def test_cli_current_impact_fails_when_the_log_is_still_empty_past_its_due_date(
+    monkeypatch, tmp_path, capsys
+):
+    """The weekly cron never runs in October: an empty log in December is a data fault, so exit 1."""
+    store = _store_with_log(tmp_path / "store", 2027, "regular-season", _EMPTY_LOG)
+    rc, seen = _cli_current_impact(monkeypatch, tmp_path, store, today="2026-12-01")
+    assert rc == 1 and seen["compiled"] == {2027: None}
+    assert "FAILED" in capsys.readouterr().out
 
 
 def test_cli_current_impact_still_fails_on_a_missing_capture(monkeypatch, tmp_path):

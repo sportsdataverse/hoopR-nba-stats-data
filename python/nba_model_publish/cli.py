@@ -572,11 +572,13 @@ def main(argv=None) -> int:
         def store(endpoint, fn):
             return _store_backed(endpoint, fn, None, raw, False)
 
+        stale: list[int] = []
         built = build_nba_current_impact(
             args.seasons,
             args.out,
             # A season not started yet (October: its game log captured with 0 rows) comes back as None and
-            # is not written; a capture that is missing still fails the run.
+            # is not written; a capture that is missing still fails the run, and so does one still empty
+            # past mid-November (the weekly cron never runs in October, so for it that is a data fault).
             compile_season=skip_empty_capture(
                 lambda s: compile_nba_season(
                     s,
@@ -589,11 +591,17 @@ def main(argv=None) -> int:
                 ),
                 raw,
                 "Regular Season",
+                label="current-impact",
+                stale=stale,
             ),
             leaguegamelog=store("leaguegamelog", nba_stats_leaguegamelog),
             playerindex=store("playerindex", nba_stats_playerindex),
             biostats=store("leaguedashplayerbiostats", nba_stats_leaguedashplayerbiostats),
         )
+        if stale:
+            # Fail before any upload, so the cron alert fires.
+            print(f"current-impact: FAILED, game log empty past its due date: seasons={stale}")
+            return 1
         if not built:
             print("current-impact: no season built (no games yet); nothing to publish")
             return 0

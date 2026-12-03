@@ -178,15 +178,17 @@ def test_current_impact_skips_the_newest_season_with_no_games_yet(data, models, 
 
 
 def test_current_impact_with_only_a_not_started_season_writes_nothing(data, models, tmp_path):
+    calls = []
+
+    def compile_season(s):
+        calls.append(s)
+        return _compile_with_no_games(data, {2015})(s)
+
     res = P.build_nba_current_impact(
-        [2015],
-        tmp_path,
-        compile_season=_compile_with_no_games(data, {2015}),
-        models=models,
-        start=2014,
-        **_fetches(data),
+        [2015], tmp_path, compile_season=compile_season, models=models, start=2014, **_fetches(data)
     )
     assert res == [] and not list(tmp_path.glob("nba_current_impact_*"))
+    assert calls == [2015]  # found before compiling the earlier seasons (October costs nothing)
 
 
 @pytest.mark.parametrize("empty", [2014, 2013])
