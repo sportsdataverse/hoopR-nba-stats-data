@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Weekly current-season nba_current_impact (BB-D39): build and publish.
+#
+# The product is one row per player per as-of date: opening night and every 7 days
+# after it (Tuesdays in 2026-27), each from the games BEFORE that date. Each run
+# rebuilds the whole season up to today, so a missed week loses nothing; the next
+# run writes every as-of date again.
+#
+# Store-backed and read-only: it reads the committed hoopR-nba-stats-raw store
+# (--raw-store-dir) and never calls stats.nba.com, so it needs no proxy. It is
+# heavy in CPU and memory (the box-prior filter compiles every season from 2006),
+# so the cron runs it under a memory cap and outside the 10:00-14:10 ET window.
+#
+# Cron (droplet, ET): 0 15 * 1-6,11,12 2 -- Tuesday afternoon, after the 08:00 raw
+# capture has stored Monday's games. Late-October Tuesdays are skipped on purpose:
+# a day-of-month field would OR with the weekday and run daily. The first November
+# run writes the October as-of dates too.
+#
+#   0 15 * 1-6,11,12 2 cd /mnt/sdv_repos/hoopR-nba-stats-data && systemd-run --scope -q -p MemoryMax=12G bash scripts/weekly_nba_current_impact.sh --publish >> logs/current_impact_cron.log 2>&1
+#
+# Release only, no commit: the published 2007-2026 assets live on the
+# nba_current_impact tag and nowhere in the tree (models/REGISTRY.md).
+#
+# Usage: weekly_nba_current_impact.sh [SEASON] [--publish | --dry-run] [extra CLI args]
+#   SEASON is an optional END year (2027 = 2026-27); it defaults to the current season.
+#   Without --publish it builds only (the CLI's default for this family).
+set -uo pipefail
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_DIR" || exit 1
+
+# Sync the venv to uv.lock first, as nightly_nba_impact.sh does: this job runs .venv's
+# python directly, so a merged sportsdataverse pin bump would never reach it otherwise.
+if [ -z "${HOOPR_NBA_STATS_PYBIN:-}" ] && command -v uv >/dev/null; then
+  uv sync -q --frozen --inexact || { echo "FATAL: uv sync --frozen failed" >&2; echo "EXIT=1"; exit 1; }
+fi
+
+PY="${HOOPR_NBA_STATS_PYBIN:-}"
+if [ -z "${PY}" ]; then
+  for cand in .venv/Scripts/python.exe .venv/bin/python; do
+    if [ -x "${cand}" ]; then PY="${cand}"; break; fi
+  done
+fi
+[ -n "${PY}" ] || { echo "FATAL: no venv python (uv sync first, or set HOOPR_NBA_STATS_PYBIN)" >&2; echo "EXIT=1"; exit 1; }
+
+# NBA seasons are END years with an October rollover (same rule as nightly_nba_impact.sh).
+if [[ "${1:-}" =~ ^[0-9]{4}$ ]]; then
+  SEASON="$1"; shift
+else
+  YEAR=$(date -u +%Y); MONTH=$(date -u +%m)
+  if [ "$MONTH" -ge 10 ]; then SEASON=$((YEAR + 1)); else SEASON=$YEAR; fi
+fi
+
+RAW_STORE="${NBA_RAW_STORE:-/mnt/sdv_repos/hoopR-nba-stats-raw/nba_stats/json}"
+[ -d "${RAW_STORE}" ] || { echo "FATAL: raw store ${RAW_STORE} not found (set NBA_RAW_STORE)" >&2; echo "EXIT=1"; exit 1; }
+# The per-game possession cache the nightly impact job keeps warm; only new games compile.
+: "${SDV_PY_NBA_CACHE_DIR:=/data/nba_possessions}"
+export SDV_PY_NBA_CACHE_DIR
+
+# A scratch dir, never a repo path: nothing from this build is committed.
+OUT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nba_current_impact_${SEASON}.XXXXXX")"
+trap 'rm -rf "${OUT_DIR}"' EXIT
+
+echo "[$(date -u +%FT%TZ)] current-impact season=${SEASON} raw=${RAW_STORE} cache=${SDV_PY_NBA_CACHE_DIR} args=$*"
+"$PY" -m nba_model_publish current-impact \
+  --seasons "$SEASON" \
+  --out "$OUT_DIR" \
+  --raw-store-dir "$RAW_STORE" \
+  --repo sportsdataverse/sportsdataverse-data \
+  --tag nba_current_impact \
+  "$@"
+rc=$?
+echo "[$(date -u +%FT%TZ)] current-impact done rc=${rc}"
+echo "EXIT=$rc"
+exit "$rc"
