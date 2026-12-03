@@ -48,6 +48,7 @@ from nba_data_build.reshape.io import RDS_CLASS
 # nba_rapm is NOT re-exported from the sportsdataverse.nba package (verified on
 # main) — it lives in the nba_rapm submodule.
 from sportsdataverse._rds import write_rds
+from sportsdataverse.errors import RawStoreMissError
 from sportsdataverse.nba import (
     AdjRapmModel,
     box_features,
@@ -67,6 +68,7 @@ from sportsdataverse.nba import (
     nba_war,
     train_spm,
 )
+from sportsdataverse.nba.nba_possessions import _http_get_json, _is_url_root, _resolve_store_root
 from sportsdataverse.nba.nba_rapm import nba_rapm
 from sportsdataverse.nba.nba_stats import (
     nba_stats_leaguedashplayerbiostats,
@@ -662,6 +664,49 @@ def _season_store_year(season: Any) -> Optional[int]:
     return None
 
 
+def empty_game_log(raw_store_dir: Optional[str], season_end: int, season_type: str) -> bool:
+    """True only when the raw store holds a readable leaguegamelog capture for this season type with 0 rows.
+
+    Tells "no games yet" (an in-progress season's Playoffs log, captured empty) apart from a capture that is
+    missing or could not be read, which sdv-py's own store reader returns as the same ``None``.
+    """
+    root = _resolve_store_root("leaguegamelog", raw_store_dir)
+    if not root:
+        return False
+    rel = f"leaguegamelog/{season_end}/{season_type.lower().replace(' ', '-')}.json"
+    if _is_url_root(root):
+        raw = _http_get_json(root.rstrip("/") + "/" + rel)
+    else:
+        path = Path(root) / rel
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        except (OSError, ValueError):
+            raw = None
+    if not isinstance(raw, dict):
+        return False
+    sets = raw.get("resultSets", raw.get("resultSet"))
+    sets = sets if isinstance(sets, list) else [sets]
+    return bool(sets) and all(isinstance(rs, dict) and rs.get("rowSet") == [] for rs in sets)
+
+
+def stale_empty_log_warning(
+    season_end: int, season_type: str, today: Optional[_dt.date] = None
+) -> Optional[str]:
+    """A warning when a game log is still empty past the date its games normally exist, else ``None``.
+
+    An empty capture is "no games yet" only before that date. After it, the -raw refresh has likely stopped
+    updating the capture, and the build would quietly publish without those games.
+    """
+    today = today or _dt.datetime.now(_dt.timezone.utc).date()
+    due = _dt.date(season_end, 4, 25) if season_type != "Regular Season" else _dt.date(season_end - 1, 11, 15)
+    if today <= due:
+        return None
+    return (
+        f"WARNING: leaguegamelog/{season_end} {season_type!r} is still captured with 0 rows on {today} "
+        f"(games normally exist from {due}); check the hoopR-nba-stats-raw refresh"
+    )
+
+
 def build_nba_player_impact(
     seasons: list[int],
     out_dir,
@@ -825,19 +870,37 @@ def build_nba_player_impact(
             # per-game possession cache is keyed by game_id (season-agnostic),
             # so this only changes which season's games get discovered, not
             # how already-cached games are looked up.
-            poss = compile_nba_season(
-                season_end,
-                season_type=stype,
-                lineup_source=lineup_source,
-                cache_dir=cache_dir,
-                delay_s=delay_s,
-                proxy_provider=proxy_provider,
-                raw_store_dir=raw_store_dir,
-                # Pure consumer: the -raw repo's own sweep is the only writer, so
-                # a store miss never persists back (and a URL store cannot).
-                raw_store_readonly=True if raw_store_dir else None,
-            )
-            if poss.height == 0:
+            try:
+                poss = compile_nba_season(
+                    season_end,
+                    season_type=stype,
+                    lineup_source=lineup_source,
+                    cache_dir=cache_dir,
+                    delay_s=delay_s,
+                    proxy_provider=proxy_provider,
+                    raw_store_dir=raw_store_dir,
+                    # Pure consumer: the -raw repo's own sweep is the only writer, so
+                    # a store miss never persists back (and a URL store cannot).
+                    raw_store_readonly=True if raw_store_dir else None,
+                )
+            except RawStoreMissError:
+                # Since sdv-py #1406 a read-only compile raises when the store yields no
+                # leaguegamelog rows for this season type, where it used to fall back to
+                # a live discovery call that came back empty. A log captured with 0 rows
+                # means "no games yet" (an in-progress season's Playoffs, or a new
+                # season's Regular Season before its opener) and takes the empty-pass
+                # path below, exactly as the empty live call did. A missing or unreadable
+                # capture (absent file, URL-store 404/5xx) still aborts.
+                if not empty_game_log(raw_store_dir, season_end, stype):
+                    raise
+                print(
+                    f"impact: season={season} type={stype!r} leaguegamelog/{season_end} captured with 0 rows"
+                )
+                stale = stale_empty_log_warning(season_end, stype)
+                if stale:
+                    print(stale)
+                poss = None
+            if poss is None or poss.height == 0:
                 if stype == "Regular Season":
                     # No RS pass means no fitted coef/pts_per_win -- falling
                     # through to the Playoffs pass would hit "playoff pass

@@ -140,3 +140,39 @@ def test_war_requires_stage_03_meta(stubbed, tmp_path):
     S.run_rapm([2024], **kw)
     with pytest.raises(SystemExit, match="nba_model_03_spm"):
         S.run_war([2024], **kw)
+
+
+def test_run_possessions_skips_an_empty_playoffs_capture_and_raises_on_a_missing_one(stubbed, tmp_path, monkeypatch):
+    from sportsdataverse.errors import RawStoreMissError
+
+    real = B.compile_nba_season
+
+    def _compile(season, **kw):
+        if kw.get("season_type") == "Playoffs":
+            raise RawStoreMissError(f"raw store read-only: no leaguegamelog for season {season} 'Playoffs'")
+        return real(season, **kw)
+
+    monkeypatch.setattr(B, "compile_nba_season", _compile)
+    store = tmp_path / "store"
+    p = store / "leaguegamelog" / "2024" / "playoffs.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps({"resultSets": [{"name": "LeagueGameLog", "headers": ["GAME_ID"], "rowSet": []}]}))
+    eng = tmp_path / "eng"
+    assert S.run_possessions([2024], season_types=BOTH, engines_dir=eng, raw_store_dir=str(store)) == 1
+    assert (eng / "2024" / "poss_rs.parquet").is_file()
+    assert not (eng / "2024" / "poss_po.parquet").exists()
+    with pytest.raises(RawStoreMissError):
+        S.run_possessions([2023], season_types=BOTH, engines_dir=eng, raw_store_dir=str(store))
+
+
+def test_run_possessions_regular_season_miss_raises_without_a_readable_capture(stubbed, tmp_path, monkeypatch):
+    from sportsdataverse.errors import RawStoreMissError
+
+    def _compile(season, **kw):
+        raise RawStoreMissError(f"raw store read-only: no leaguegamelog for season {season} 'Regular Season'")
+
+    monkeypatch.setattr(B, "compile_nba_season", _compile)
+    store = tmp_path / "store"
+    store.mkdir()
+    with pytest.raises(RawStoreMissError):
+        S.run_possessions([2024], season_types=["Regular Season"], engines_dir=tmp_path / "eng", raw_store_dir=str(store))

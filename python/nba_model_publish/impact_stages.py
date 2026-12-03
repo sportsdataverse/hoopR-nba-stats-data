@@ -90,16 +90,26 @@ def run_possessions(
     for end_year in sorted(seasons):
         d = _year_dir(engines_dir, end_year)
         for stype in season_types:
-            poss = B.compile_nba_season(
-                end_year,
-                season_type=stype,
-                lineup_source=lineup_source,
-                cache_dir=cache_dir,
-                delay_s=delay_s,
-                raw_store_dir=raw_store_dir,
-                raw_store_readonly=True if raw_store_dir else None,
-            )
             slug = STYPE_SLUGS[stype]
+            try:
+                poss = B.compile_nba_season(
+                    end_year,
+                    season_type=stype,
+                    lineup_source=lineup_source,
+                    cache_dir=cache_dir,
+                    delay_s=delay_s,
+                    raw_store_dir=raw_store_dir,
+                    raw_store_readonly=True if raw_store_dir else None,
+                )
+            except B.RawStoreMissError:
+                # Same rule as build_nba_player_impact: only a log captured with 0 rows is "no games yet".
+                if not B.empty_game_log(raw_store_dir, end_year, stype):
+                    raise
+                print(f"[possessions] {end_year} {slug}: game log captured with 0 rows; nothing written")
+                stale = B.stale_empty_log_warning(end_year, stype)
+                if stale:
+                    print(stale)
+                continue
             if poss.height == 0:
                 print(f"[possessions] {end_year} {slug}: EMPTY — nothing written")
                 continue

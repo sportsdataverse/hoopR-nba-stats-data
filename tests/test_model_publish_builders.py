@@ -534,6 +534,137 @@ def test_season_with_no_playoffs_emits_rs_only_and_does_not_raise(tmp_path, monk
     assert df["season_type"].unique().to_list() == ["Regular Season"]
 
 
+def _store_with_log(root, season_end, variant, payload):
+    path = root / "leaguegamelog" / str(season_end) / f"{variant}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return str(root)
+
+
+_EMPTY_LOG = {"resultSets": [{"name": "LeagueGameLog", "headers": ["GAME_ID"], "rowSet": []}]}
+
+
+def _miss_on(stype):
+    from sportsdataverse.errors import RawStoreMissError
+
+    def _compile(season, **kw):
+        if kw.get("season_type") == stype:
+            raise RawStoreMissError(f"raw store read-only: no leaguegamelog for season {season} {stype!r}")
+        return _poss(season)
+
+    return _compile
+
+
+def test_playoffs_miss_on_an_empty_capture_emits_rs_only(tmp_path, monkeypatch, stubbed, capsys):
+    # sdv-py #1406: a read-only compile raises RawStoreMissError when the store's leaguegamelog yields no rows.
+    # An in-progress season's Playoffs log is captured empty (hoopR-nba-stats-raw leaguegamelog/2027/playoffs.json).
+    store = _store_with_log(tmp_path / "store", 2024, "playoffs", _EMPTY_LOG)
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Playoffs"))
+    out = B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=store)
+    df = pl.read_parquet(out[0]["path"])
+    assert df["season_type"].unique().to_list() == ["Regular Season"]
+    out = capsys.readouterr().out
+    assert "type='Playoffs' leaguegamelog/2024 captured with 0 rows" in out
+    assert "no possessions; skipped" in out
+
+
+def test_playoffs_miss_without_a_readable_capture_still_raises(tmp_path, monkeypatch, stubbed):
+    # A missing (or unreadable / 5xx URL) capture is not "no games yet": skipping it would publish RS-only over
+    # an asset that had playoff rows.
+    from sportsdataverse.errors import RawStoreMissError
+
+    store = tmp_path / "store"
+    store.mkdir()
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Playoffs"))
+    with pytest.raises(RawStoreMissError, match="Playoffs"):
+        B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=str(store))
+
+
+def test_regular_season_miss_on_an_empty_capture_skips_the_season(tmp_path, monkeypatch, stubbed, capsys):
+    # A new season's Regular Season log is captured empty until its opener (the nightly moves to it on Oct 1).
+    # That is the same "RS empty -> skip the season" case the empty live discovery used to produce.
+    store = _store_with_log(tmp_path / "store", 2024, "regular-season", _EMPTY_LOG)
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Regular Season"))
+    assert B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=store) == []
+    out = capsys.readouterr().out
+    assert "leaguegamelog/2024 captured with 0 rows" in out
+    assert "REGULAR SEASON EMPTY -- skipping season" in out
+
+
+def test_regular_season_miss_without_a_readable_capture_still_raises(tmp_path, monkeypatch, stubbed):
+    from sportsdataverse.errors import RawStoreMissError
+
+    store = tmp_path / "store"
+    store.mkdir()
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Regular Season"))
+    with pytest.raises(RawStoreMissError, match="Regular Season"):
+        B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=str(store))
+
+
+def test_empty_game_log_reads_a_url_store(monkeypatch):
+    seen = []
+
+    def _get(url, **kw):
+        seen.append(url)
+        return _EMPTY_LOG if url.endswith("/2027/playoffs.json") else None
+
+    monkeypatch.setattr(B, "_http_get_json", _get)
+    base = "https://raw.githubusercontent.com/sportsdataverse/hoopR-nba-stats-raw/main/nba_stats/json"
+    assert B.empty_game_log(base, 2027, "Playoffs") is True
+    assert seen == [base + "/leaguegamelog/2027/playoffs.json"]
+    assert B.empty_game_log(base, 2026, "Playoffs") is False  # 404 / 5xx -> None
+
+
+def test_empty_game_log_needs_every_result_set_empty(tmp_path):
+    root = tmp_path / "store"
+    two = {"resultSets": [{"name": "A", "rowSet": []}, {"name": "B", "rowSet": [["x"]]}]}
+    assert B.empty_game_log(_store_with_log(root, 2027, "playoffs", two), 2027, "Playoffs") is False
+    single = {"resultSet": {"name": "LeagueGameLog", "rowSet": []}}
+    assert B.empty_game_log(_store_with_log(root, 2026, "playoffs", single), 2026, "Playoffs") is True
+    assert B.empty_game_log(_store_with_log(root, 2025, "playoffs", {"resultSets": []}), 2025, "Playoffs") is False
+
+
+def test_the_real_compile_raises_on_an_empty_capture_that_empty_game_log_accepts(tmp_path):
+    # Unstubbed: sdv-py's own read-only discovery on the real capture shape (hoopR-nba-stats-raw
+    # leaguegamelog/2027/playoffs.json) raises before any network call, and the guard recognises the same file.
+    from sportsdataverse.errors import RawStoreMissError
+    from sportsdataverse.nba import compile_nba_season
+
+    store = _store_with_log(tmp_path / "store", 2027, "playoffs", _EMPTY_LOG)
+    with pytest.raises(RawStoreMissError):
+        compile_nba_season(2027, season_type="Playoffs", raw_store_dir=store, raw_store_readonly=True, delay_s=0.0)
+    assert B.empty_game_log(store, 2027, "Playoffs") is True
+
+
+@pytest.mark.parametrize(
+    ("stype", "today", "warns"),
+    [
+        ("Playoffs", "2027-03-01", False),
+        ("Playoffs", "2027-05-10", True),
+        ("Regular Season", "2026-10-20", False),
+        ("Regular Season", "2026-12-01", True),
+    ],
+)
+def test_stale_empty_log_warning(stype, today, warns):
+    import datetime as dt
+
+    msg = B.stale_empty_log_warning(2027, stype, today=dt.date.fromisoformat(today))
+    assert (msg is not None) is warns
+
+
+def test_empty_game_log_only_for_a_readable_zero_row_capture(tmp_path):
+    root = tmp_path / "store"
+    assert B.empty_game_log(_store_with_log(root, 2027, "playoffs", _EMPTY_LOG), 2027, "Playoffs") is True
+    one = {"resultSets": [{"name": "LeagueGameLog", "headers": ["GAME_ID"], "rowSet": [["0042600101"]]}]}
+    assert B.empty_game_log(_store_with_log(root, 2026, "playoffs", one), 2026, "Playoffs") is False
+    assert B.empty_game_log(str(root), 2099, "Playoffs") is False  # absent
+    bad = root / "leaguegamelog" / "2025" / "playoffs.json"
+    bad.parent.mkdir(parents=True)
+    bad.write_text("{not json", encoding="utf-8")
+    assert B.empty_game_log(str(root), 2025, "Playoffs") is False  # unreadable
+    assert B.empty_game_log(None, 2027, "Playoffs") is False  # no store
+
+
 def test_compile_is_called_once_per_season_type_with_the_right_string(
     tmp_path, monkeypatch, stubbed
 ):
