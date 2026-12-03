@@ -636,6 +636,91 @@ def test_the_real_compile_raises_on_an_empty_capture_that_empty_game_log_accepts
     assert B.empty_game_log(store, 2027, "Playoffs") is True
 
 
+def _raise_miss(season, **kw):
+    from sportsdataverse.errors import RawStoreMissError
+
+    raise RawStoreMissError(f"raw store read-only: no leaguegamelog for season {season}")
+
+
+def test_skip_empty_capture_returns_none_only_for_a_readable_zero_row_capture(tmp_path, capsys):
+    import datetime as dt
+
+    from sportsdataverse.errors import RawStoreMissError
+
+    root = tmp_path / "store"
+    empty = _store_with_log(root, 2027, "regular-season", _EMPTY_LOG)
+    october = B.skip_empty_capture(
+        _raise_miss, empty, "Regular Season", today=dt.date(2026, 10, 20)
+    )
+    assert october(2027) is None
+    out = capsys.readouterr().out
+    assert "captured with 0 rows" in out and "WARNING" not in out
+    # past mid-November the same empty capture is still skipped, but it warns
+    december = B.skip_empty_capture(
+        _raise_miss, empty, "Regular Season", today=dt.date(2026, 12, 1)
+    )
+    assert december(2027) is None
+    stale = "WARNING: leaguegamelog/2027 'Regular Season' is still captured with 0 rows"
+    assert stale in capsys.readouterr().out
+    # a missing capture (2026 is not in the store) and one with rows both still raise
+    with pytest.raises(RawStoreMissError):
+        october(2026)
+    one = {
+        "resultSets": [
+            {"name": "LeagueGameLog", "headers": ["GAME_ID"], "rowSet": [["0022600001"]]}
+        ]
+    }
+    with_rows = _store_with_log(tmp_path / "rows", 2027, "regular-season", one)
+    rows = B.skip_empty_capture(_raise_miss, with_rows, "Regular Season")
+    with pytest.raises(RawStoreMissError):
+        rows(2027)
+    # the Playoffs file does not stand in for the Regular Season one
+    po_only = _store_with_log(tmp_path / "po", 2027, "playoffs", _EMPTY_LOG)
+    po = B.skip_empty_capture(_raise_miss, po_only, "Regular Season")
+    with pytest.raises(RawStoreMissError):
+        po(2027)
+    # a season that compiles passes through untouched
+    frame = _poss(2026)
+    assert B.skip_empty_capture(lambda s, **kw: frame, empty, "Regular Season")(2026) is frame
+
+
+def _cli_current_impact(monkeypatch, tmp_path, store):
+    """Run the real CLI with the real (read-only) compile_nba_season; only the filter build and the upload
+    are stubbed, so this checks what the CLI hands the build and what it does with an empty result."""
+    from nba_model_publish import cli as CLI
+    from nba_model_publish import prior_informed as P
+
+    seen = {}
+
+    def fake_build(seasons, out_dir, *, compile_season, **kw):
+        seen["compiled"] = {s: compile_season(s) for s in seasons}
+        return []
+
+    def no_upload(*a, **k):
+        raise AssertionError("nothing was built, so nothing may be uploaded")
+
+    monkeypatch.setattr(P, "build_nba_current_impact", fake_build)
+    monkeypatch.setattr(CLI, "upload_artifacts", no_upload)
+    out = ["--out", str(tmp_path / "out"), "--raw-store-dir", store]
+    argv = ["current-impact", "--seasons", "2027", *out, "--publish"]
+    return CLI.main(argv), seen
+
+
+def test_cli_current_impact_skips_a_season_with_no_games_yet(monkeypatch, tmp_path, capsys):
+    store = _store_with_log(tmp_path / "store", 2027, "regular-season", _EMPTY_LOG)
+    rc, seen = _cli_current_impact(monkeypatch, tmp_path, store)
+    assert rc == 0 and seen["compiled"] == {2027: None}
+    assert "nothing to publish" in capsys.readouterr().out
+
+
+def test_cli_current_impact_still_fails_on_a_missing_capture(monkeypatch, tmp_path):
+    from sportsdataverse.errors import RawStoreMissError
+
+    (tmp_path / "store").mkdir()
+    with pytest.raises(RawStoreMissError):
+        _cli_current_impact(monkeypatch, tmp_path, str(tmp_path / "store"))
+
+
 @pytest.mark.parametrize(
     ("stype", "today", "warns"),
     [

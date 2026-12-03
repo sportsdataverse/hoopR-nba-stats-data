@@ -155,6 +155,55 @@ def test_current_impact_reads_only_games_before_the_date(data, models, tmp_path)
     assert (before["current_impact"] - base["current_impact"]).abs().max() > 0.1
 
 
+def _compile_with_no_games(data, empty):
+    """The fixture's possessions, with the seasons in ``empty`` reported as not started (``None``)."""
+    return lambda s: None if s in empty else data["poss"].filter(pl.col("season") == s)
+
+
+def test_current_impact_skips_the_newest_season_with_no_games_yet(data, models, tmp_path):
+    """October: the newest season's game log is captured with 0 rows. The earlier seasons are still written."""
+    kw = dict(models=models, start=2014, **_fetches(data))
+    res = P.build_nba_current_impact(
+        [2014, 2015], tmp_path, compile_season=_compile_with_no_games(data, {2015}), **kw
+    )
+    assert [r["season"] for r in res] == [2014]
+    assert not (tmp_path / "nba_current_impact_2015.parquet").exists()
+    full = P.build_nba_current_impact(
+        [2014, 2015], tmp_path / "full", compile_season=_compile_with_no_games(data, set()), **kw
+    )
+    # 2014's file holds the same ratings with or without 2015 in the run (the filter never reads ahead)
+    got, ref = (pl.read_parquet(r[0]["path"]).sort("as_of", "player_id") for r in (res, full))
+    assert got.height == ref.height > 0
+    np.testing.assert_allclose(got["current_impact"], ref["current_impact"], rtol=0, atol=1e-12)
+
+
+def test_current_impact_with_only_a_not_started_season_writes_nothing(data, models, tmp_path):
+    res = P.build_nba_current_impact(
+        [2015],
+        tmp_path,
+        compile_season=_compile_with_no_games(data, {2015}),
+        models=models,
+        start=2014,
+        **_fetches(data),
+    )
+    assert res == [] and not list(tmp_path.glob("nba_current_impact_*"))
+
+
+@pytest.mark.parametrize("empty", [2014, 2013])
+def test_current_impact_raises_when_an_earlier_season_has_no_games(data, models, tmp_path, empty):
+    """Only the newest season may be empty: an earlier one (2013 is the filter's lead-in season) is a data
+    error, never a skip."""
+    with pytest.raises(ValueError, match="captured with 0 rows"):
+        P.build_nba_current_impact(
+            [2015],
+            tmp_path,
+            compile_season=_compile_with_no_games(data, {empty}),
+            models=models,
+            start=2014,
+            **_fetches(data),
+        )
+
+
 def test_current_impact_needs_a_model_for_every_filter_season(data, models, tmp_path):
     with pytest.raises(ValueError, match="no box prior model"):
         _build(data, {k: v for k, v in models.items() if k != 2015}, tmp_path)

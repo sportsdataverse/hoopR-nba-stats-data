@@ -707,6 +707,37 @@ def stale_empty_log_warning(
     )
 
 
+def skip_empty_capture(
+    compile_season: Callable[..., pl.DataFrame],
+    raw_store_dir: Optional[str],
+    season_type: str,
+    *,
+    today: Optional[_dt.date] = None,
+) -> Callable[..., Optional[pl.DataFrame]]:
+    """Wrap a read-only season compile so a season whose game log is captured with 0 rows returns ``None``.
+
+    The same rule as :func:`build_nba_player_impact`: only a readable 0-row capture (:func:`empty_game_log`)
+    turns the ``RawStoreMissError`` into ``None``. A capture that is missing or unreadable still raises, and
+    an empty capture past the date its games normally exist also prints :func:`stale_empty_log_warning`.
+    """
+
+    def _compile(season_end: int, *args: Any, **kwargs: Any) -> Optional[pl.DataFrame]:
+        try:
+            return compile_season(season_end, *args, **kwargs)
+        except RawStoreMissError:
+            if not empty_game_log(raw_store_dir, season_end, season_type):
+                raise
+            print(
+                f"impact: season={season_end} type={season_type!r} leaguegamelog/{season_end} captured with 0 rows"
+            )
+            stale = stale_empty_log_warning(season_end, season_type, today)
+            if stale:
+                print(stale)
+            return None
+
+    return _compile
+
+
 def build_nba_player_impact(
     seasons: list[int],
     out_dir,
