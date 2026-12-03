@@ -534,33 +534,70 @@ def test_season_with_no_playoffs_emits_rs_only_and_does_not_raise(tmp_path, monk
     assert df["season_type"].unique().to_list() == ["Regular Season"]
 
 
-def test_playoffs_raw_store_miss_emits_rs_only_and_does_not_raise(tmp_path, monkeypatch, stubbed, capsys):
-    # sdv-py #1406: a read-only compile raises RawStoreMissError when the store's
-    # leaguegamelog for that season type has no rows -- an in-progress season's
-    # Playoffs log (hoopR-nba-stats-raw leaguegamelog/2027/playoffs.json, 0 rows).
+def _store_with_log(root, season_end, variant, payload):
+    path = root / "leaguegamelog" / str(season_end) / f"{variant}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return str(root)
+
+
+_EMPTY_LOG = {"resultSets": [{"name": "LeagueGameLog", "headers": ["GAME_ID"], "rowSet": []}]}
+
+
+def _miss_on(stype):
     from sportsdataverse.errors import RawStoreMissError
 
     def _compile(season, **kw):
-        if kw.get("season_type") == "Playoffs":
-            raise RawStoreMissError("raw store read-only: no leaguegamelog for season 2024 'Playoffs'")
+        if kw.get("season_type") == stype:
+            raise RawStoreMissError(f"raw store read-only: no leaguegamelog for season {season} {stype!r}")
         return _poss(season)
 
-    monkeypatch.setattr(B, "compile_nba_season", _compile)
-    out = B.build_nba_player_impact([2024], tmp_path)
+    return _compile
+
+
+def test_playoffs_miss_on_an_empty_capture_emits_rs_only(tmp_path, monkeypatch, stubbed, capsys):
+    # sdv-py #1406: a read-only compile raises RawStoreMissError when the store's leaguegamelog yields no rows.
+    # An in-progress season's Playoffs log is captured empty (hoopR-nba-stats-raw leaguegamelog/2027/playoffs.json).
+    store = _store_with_log(tmp_path / "store", 2024, "playoffs", _EMPTY_LOG)
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Playoffs"))
+    out = B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=store)
     df = pl.read_parquet(out[0]["path"])
     assert df["season_type"].unique().to_list() == ["Regular Season"]
-    assert "type='Playoffs' raw store has no game log" in capsys.readouterr().out
+    assert "type='Playoffs' game log captured with 0 rows; skipped" in capsys.readouterr().out
 
 
-def test_regular_season_raw_store_miss_still_raises(tmp_path, monkeypatch, stubbed):
+def test_playoffs_miss_without_a_readable_capture_still_raises(tmp_path, monkeypatch, stubbed):
+    # A missing (or unreadable / 5xx URL) capture is not "no games yet": skipping it would publish RS-only over
+    # an asset that had playoff rows.
     from sportsdataverse.errors import RawStoreMissError
 
-    def _compile(season, **kw):
-        raise RawStoreMissError("raw store read-only: no leaguegamelog for season 2024 'Regular Season'")
+    store = tmp_path / "store"
+    store.mkdir()
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Playoffs"))
+    with pytest.raises(RawStoreMissError, match="Playoffs"):
+        B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=str(store))
 
-    monkeypatch.setattr(B, "compile_nba_season", _compile)
+
+def test_regular_season_miss_still_raises_even_on_an_empty_capture(tmp_path, monkeypatch, stubbed):
+    from sportsdataverse.errors import RawStoreMissError
+
+    store = _store_with_log(tmp_path / "store", 2024, "regular-season", _EMPTY_LOG)
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Regular Season"))
     with pytest.raises(RawStoreMissError, match="Regular Season"):
-        B.build_nba_player_impact([2024], tmp_path)
+        B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=store)
+
+
+def test_empty_game_log_only_for_a_readable_zero_row_capture(tmp_path):
+    root = tmp_path / "store"
+    assert B.empty_game_log(_store_with_log(root, 2027, "playoffs", _EMPTY_LOG), 2027, "Playoffs") is True
+    one = {"resultSets": [{"name": "LeagueGameLog", "headers": ["GAME_ID"], "rowSet": [["0042600101"]]}]}
+    assert B.empty_game_log(_store_with_log(root, 2026, "playoffs", one), 2026, "Playoffs") is False
+    assert B.empty_game_log(str(root), 2099, "Playoffs") is False  # absent
+    bad = root / "leaguegamelog" / "2025" / "playoffs.json"
+    bad.parent.mkdir(parents=True)
+    bad.write_text("{not json", encoding="utf-8")
+    assert B.empty_game_log(str(root), 2025, "Playoffs") is False  # unreadable
+    assert B.empty_game_log(None, 2027, "Playoffs") is False  # no store
 
 
 def test_compile_is_called_once_per_season_type_with_the_right_string(

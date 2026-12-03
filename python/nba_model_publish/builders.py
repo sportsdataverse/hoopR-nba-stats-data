@@ -68,6 +68,7 @@ from sportsdataverse.nba import (
     nba_war,
     train_spm,
 )
+from sportsdataverse.nba.nba_possessions import _http_get_json, _is_url_root, _resolve_store_root
 from sportsdataverse.nba.nba_rapm import nba_rapm
 from sportsdataverse.nba.nba_stats import (
     nba_stats_leaguedashplayerbiostats,
@@ -663,6 +664,31 @@ def _season_store_year(season: Any) -> Optional[int]:
     return None
 
 
+def empty_game_log(raw_store_dir: Optional[str], season_end: int, season_type: str) -> bool:
+    """True only when the raw store holds a readable leaguegamelog capture for this season type with 0 rows.
+
+    Tells "no games yet" (an in-progress season's Playoffs log, captured empty) apart from a capture that is
+    missing or could not be read, which sdv-py's own store reader returns as the same ``None``.
+    """
+    root = _resolve_store_root("leaguegamelog", raw_store_dir)
+    if not root:
+        return False
+    rel = f"leaguegamelog/{season_end}/{season_type.lower().replace(' ', '-')}.json"
+    if _is_url_root(root):
+        raw = _http_get_json(root.rstrip("/") + "/" + rel)
+    else:
+        path = Path(root) / rel
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        except (OSError, ValueError):
+            raw = None
+    if not isinstance(raw, dict):
+        return False
+    sets = raw.get("resultSets", raw.get("resultSet"))
+    sets = sets if isinstance(sets, list) else [sets]
+    return bool(sets) and all(isinstance(rs, dict) and rs.get("rowSet") == [] for rs in sets)
+
+
 def build_nba_player_impact(
     seasons: list[int],
     out_dir,
@@ -839,16 +865,16 @@ def build_nba_player_impact(
                     # a store miss never persists back (and a URL store cannot).
                     raw_store_readonly=True if raw_store_dir else None,
                 )
-            except RawStoreMissError as exc:
-                # Since sdv-py #1406 a read-only compile raises when the store holds no
+            except RawStoreMissError:
+                # Since sdv-py #1406 a read-only compile raises when the store yields no
                 # leaguegamelog rows for this season type, where it used to fall back to
                 # a live discovery call. An in-progress season's Playoffs log is captured
-                # with 0 rows, so for a non-RS pass a miss means "no games yet" and takes
-                # the empty-pass path below. A Regular Season miss is a real gap in the
-                # store and still aborts.
-                if stype == "Regular Season":
+                # with 0 rows ("no games yet"), and only that takes the empty-pass path
+                # below. A missing or unreadable capture (absent file, URL-store 404/5xx)
+                # and any Regular Season miss still abort.
+                if stype == "Regular Season" or not empty_game_log(raw_store_dir, season_end, stype):
                     raise
-                print(f"impact: season={season} type={stype!r} raw store has no game log ({exc}); skipped")
+                print(f"impact: season={season} type={stype!r} game log captured with 0 rows; skipped")
                 continue
             if poss.height == 0:
                 if stype == "Regular Season":
