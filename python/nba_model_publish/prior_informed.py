@@ -168,7 +168,7 @@ def build_nba_current_impact(
     seasons: list[int],
     out_dir,
     *,
-    compile_season: Callable[[int], pl.DataFrame],
+    compile_season: Callable[[int], Optional[pl.DataFrame]],
     leaguegamelog: Fetch,
     playerindex: Fetch,
     biostats: Fetch,
@@ -188,7 +188,9 @@ def build_nba_current_impact(
     Args:
         seasons: Season END years to write (2026 = 2025-26); each needs a box prior model.
         out_dir: Output directory.
-        compile_season: END year -> the season's regular-season possessions (``compile_nba_season``).
+        compile_season: END year -> the season's regular-season possessions (``compile_nba_season``), or
+            ``None`` when the season has no games yet (its game log captured with 0 rows). Only the newest
+            season may: it is then not written. ``None`` for an earlier season raises ``ValueError``.
         leaguegamelog / playerindex / biostats: The season-level fetches (store-backed in the CLI).
         models: ``{season: BoxPriorModel}``; default :func:`load_box_prior_models`.
         start: The filter's first season (its possessions and box lines are read, plus the box lines
@@ -216,15 +218,34 @@ def build_nba_current_impact(
         )
         return lg["player"], lg["team"]
 
+    # The newest season first: before opening night (October) it has no games, and finding that out
+    # before compiling every earlier season saves the whole filter run.
+    newest = run[-1]
+    compiled = {newest: compile_season(newest)}
+    if compiled[newest] is None:
+        print(f"current-impact: season={newest} has no games yet; not written", flush=True)
+        want = [w for w in want if w != newest]
+        if not want:
+            return []
+        run = range(start, newest)
+
+    def season_poss(end_year: int) -> Optional[pl.DataFrame]:
+        raw = compiled.pop(end_year) if end_year in compiled else compile_season(end_year)
+        if raw is None:  # only the newest season may have no games yet
+            raise ValueError(
+                f"season {end_year}: its game log is captured with 0 rows, but the filter runs through "
+                f"{run[-1]}"
+            )
+        return regular_possessions(raw)
+
     poss_all, priors, dates = [], [], {}
     prev = None
     for s in run:
         s_str = f"{s - 1}-{s % 100:02d}"
-        poss = regular_possessions(compile_season(s)).with_columns(
-            pl.lit(s, pl.Int64).alias("season")
-        )
+        poss = season_poss(s).with_columns(pl.lit(s, pl.Int64).alias("season"))
         lp, lt = logs(s)
-        prev = prev or (regular_possessions(compile_season(s - 1)), *logs(s - 1))
+        if prev is None:
+            prev = (season_poss(s - 1), *logs(s - 1))
         bio = season_bio(
             nba_player_ages(s_str, fetch=biostats), playerindex(season=s_str, league_id="00")
         )

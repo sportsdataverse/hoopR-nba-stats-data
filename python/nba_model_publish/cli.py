@@ -562,7 +562,7 @@ def main(argv=None) -> int:
             nba_stats_playerindex,
         )
 
-        from .builders import _store_backed
+        from .builders import _store_backed, skip_empty_capture
         from .prior_informed import build_nba_current_impact
 
         raw = args.raw_store_dir
@@ -572,22 +572,39 @@ def main(argv=None) -> int:
         def store(endpoint, fn):
             return _store_backed(endpoint, fn, None, raw, False)
 
+        stale: list[int] = []
         built = build_nba_current_impact(
             args.seasons,
             args.out,
-            compile_season=lambda s: compile_nba_season(
-                s,
-                season_type="Regular Season",
-                lineup_source=args.lineup_source,
-                cache_dir=args.cache_dir,
-                delay_s=0.0,
-                raw_store_dir=raw,
-                raw_store_readonly=True,
+            # A season not started yet (its game log captured with 0 rows) comes back as None and is not
+            # written; a capture that is missing still fails the run, and so does one still empty past its
+            # due date (Nov 15 of the start year; see stale_empty_log_warning).
+            compile_season=skip_empty_capture(
+                lambda s: compile_nba_season(
+                    s,
+                    season_type="Regular Season",
+                    lineup_source=args.lineup_source,
+                    cache_dir=args.cache_dir,
+                    delay_s=0.0,
+                    raw_store_dir=raw,
+                    raw_store_readonly=True,
+                ),
+                raw,
+                "Regular Season",
+                label="current-impact",
+                stale=stale,
             ),
             leaguegamelog=store("leaguegamelog", nba_stats_leaguegamelog),
             playerindex=store("playerindex", nba_stats_playerindex),
             biostats=store("leaguedashplayerbiostats", nba_stats_leaguedashplayerbiostats),
         )
+        if stale:
+            # Past the due date an empty log is a data fault: fail before any upload, so the cron alert fires.
+            print(f"current-impact: FAILED, game log empty past its due date: seasons={stale}")
+            return 1
+        if not built:
+            print("current-impact: no season built (no games yet); nothing to publish")
+            return 0
         if not (args.publish or args.dry_run):
             print(f"publish: skipped seasons={len(built)} -> {args.out} (pass --publish or --dry-run)")
             return 0

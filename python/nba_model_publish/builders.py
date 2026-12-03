@@ -707,6 +707,43 @@ def stale_empty_log_warning(
     )
 
 
+def skip_empty_capture(
+    compile_season: Callable[..., pl.DataFrame],
+    raw_store_dir: Optional[str],
+    season_type: str,
+    *,
+    label: str = "impact",
+    stale: Optional[list[int]] = None,
+    today: Optional[_dt.date] = None,
+) -> Callable[..., Optional[pl.DataFrame]]:
+    """Wrap a read-only season compile so a season whose game log is captured with 0 rows returns ``None``.
+
+    The same rule as :func:`build_nba_player_impact`: only a readable 0-row capture (:func:`empty_game_log`)
+    turns the ``RawStoreMissError`` into ``None``. A capture that is missing or unreadable still raises, and
+    an empty capture past the date its games normally exist also prints :func:`stale_empty_log_warning`
+    and, when ``stale`` is given, appends the season to it (a caller whose schedule never runs before that
+    date can then fail the run instead of exiting 0). ``label`` prefixes the printed line.
+    """
+
+    def _compile(season_end: int, *args: Any, **kwargs: Any) -> Optional[pl.DataFrame]:
+        try:
+            return compile_season(season_end, *args, **kwargs)
+        except RawStoreMissError:
+            if not empty_game_log(raw_store_dir, season_end, season_type):
+                raise
+            print(
+                f"{label}: season={season_end} type={season_type!r} leaguegamelog/{season_end} captured with 0 rows"
+            )
+            warning = stale_empty_log_warning(season_end, season_type, today)
+            if warning:
+                print(warning)
+                if stale is not None:
+                    stale.append(season_end)
+            return None
+
+    return _compile
+
+
 def build_nba_player_impact(
     seasons: list[int],
     out_dir,
@@ -899,6 +936,11 @@ def build_nba_player_impact(
                 stale = stale_empty_log_warning(season_end, stype)
                 if stale:
                     print(stale)
+                    if stype == "Regular Season":
+                        # Past mid-November an empty Regular Season log is a data fault, not "no
+                        # games yet": fail the run so the cron alert fires. Playoffs stay warn-only
+                        # (their start moved to May or August in 2011-12, 2019-20 and 2020-21).
+                        raise
                 poss = None
             if poss is None or poss.height == 0:
                 if stype == "Regular Season":
