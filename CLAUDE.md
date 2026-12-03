@@ -56,6 +56,8 @@ bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only
 python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --raw-store-dir <raw>/nba_stats/json   # BB-D39 weekly current rating, BUILD-ONLY (--publish uploads nba_current_impact)
 bash scripts/weekly_nba_current_impact.sh --dry-run   # current season of the above, plan only (droplet cron `0 15 * 1-6,11,12 2` ET passes --publish; release only, no commit)
 python -m nba_model_publish d38-append --seasons 1997:2026 --built out/impact --out out/d38   # BB-D38 columns onto the published seasons (--publish)
+uv run python scripts/export_box_prior_models.py <OUT> --next 2027   # refresh models/box_prior_v2.json (BB-D38/D39 box prior) from the
+#   OUT dir of sportsdataverse-py tools/fit_box_prior_v2.py; rerun once a season completes (fit it there, then --next the new one)
 bash scripts/nightly_nba_impact.sh 2026 --publish    # ...publish AND commit the artifacts
 bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resumable)
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
