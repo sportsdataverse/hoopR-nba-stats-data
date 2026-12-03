@@ -234,7 +234,7 @@ def build_nba_current_impact(
         if raw is None:  # only the newest season may have no games yet
             raise ValueError(
                 f"season {end_year}: its game log is captured with 0 rows, but the filter runs through "
-                f"{newest}"
+                f"{run[-1]}"
             )
         return regular_possessions(raw)
 

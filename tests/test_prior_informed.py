@@ -177,6 +177,22 @@ def test_current_impact_skips_the_newest_season_with_no_games_yet(data, models, 
     np.testing.assert_allclose(got["current_impact"], ref["current_impact"], rtol=0, atol=1e-12)
 
 
+@pytest.mark.parametrize(
+    ("want", "order"), [([2014, 2015], [2015, 2014, 2013]), ([2014], [2014, 2013])]
+)
+def test_current_impact_compiles_each_season_once_newest_first(data, models, tmp_path, want, order):
+    calls = []
+
+    def compile_season(s):
+        calls.append(s)
+        return _compile_with_no_games(data, set())(s)
+
+    P.build_nba_current_impact(
+        want, tmp_path, compile_season=compile_season, models=models, start=2014, **_fetches(data)
+    )
+    assert calls == order
+
+
 def test_current_impact_with_only_a_not_started_season_writes_nothing(data, models, tmp_path):
     calls = []
 

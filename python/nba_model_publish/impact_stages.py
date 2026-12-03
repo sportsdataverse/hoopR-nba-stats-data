@@ -109,6 +109,8 @@ def run_possessions(
                 stale = B.stale_empty_log_warning(end_year, stype)
                 if stale:
                     print(stale)
+                    if stype == "Regular Season":  # a data fault past its due date (as above)
+                        raise
                 continue
             if poss.height == 0:
                 print(f"[possessions] {end_year} {slug}: EMPTY — nothing written")

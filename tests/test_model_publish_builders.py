@@ -580,15 +580,39 @@ def test_playoffs_miss_without_a_readable_capture_still_raises(tmp_path, monkeyp
         B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=str(store))
 
 
+def _pin_today(monkeypatch, iso):
+    """Fix the date the stale-log rule reads, so a test does not depend on when it runs."""
+    import datetime as dt
+
+    real = B.stale_empty_log_warning
+    fixed = dt.date.fromisoformat(iso)
+    monkeypatch.setattr(
+        B, "stale_empty_log_warning", lambda se, st, today=None: real(se, st, fixed)
+    )
+
+
 def test_regular_season_miss_on_an_empty_capture_skips_the_season(tmp_path, monkeypatch, stubbed, capsys):
     # A new season's Regular Season log is captured empty until its opener (the nightly moves to it on Oct 1).
     # That is the same "RS empty -> skip the season" case the empty live discovery used to produce.
+    _pin_today(monkeypatch, "2023-10-20")
     store = _store_with_log(tmp_path / "store", 2024, "regular-season", _EMPTY_LOG)
     monkeypatch.setattr(B, "compile_nba_season", _miss_on("Regular Season"))
     assert B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=store) == []
     out = capsys.readouterr().out
     assert "leaguegamelog/2024 captured with 0 rows" in out
     assert "REGULAR SEASON EMPTY -- skipping season" in out
+
+
+def test_stale_empty_rs_capture_fails_the_run(tmp_path, monkeypatch, stubbed, capsys):
+    """Past Nov 15 an empty Regular Season log is a data fault: the nightly fails instead of skipping."""
+    from sportsdataverse.errors import RawStoreMissError
+
+    _pin_today(monkeypatch, "2023-12-01")
+    store = _store_with_log(tmp_path / "store", 2024, "regular-season", _EMPTY_LOG)
+    monkeypatch.setattr(B, "compile_nba_season", _miss_on("Regular Season"))
+    with pytest.raises(RawStoreMissError):
+        B.build_nba_player_impact([2024], tmp_path / "out", raw_store_dir=store)
+    assert "WARNING: leaguegamelog/2024 'Regular Season'" in capsys.readouterr().out
 
 
 def test_regular_season_miss_without_a_readable_capture_still_raises(tmp_path, monkeypatch, stubbed):
@@ -699,15 +723,10 @@ def _cli_current_impact(monkeypatch, tmp_path, store, today="2026-10-20"):
     """Run the real CLI with the real (read-only) compile_nba_season; only the filter build and the upload
     are stubbed, and the date is fixed, so this checks what the CLI hands the build and what it does with
     an empty result."""
-    import datetime as dt
-
     from nba_model_publish import cli as CLI
     from nba_model_publish import prior_informed as P
 
-    real = B.stale_empty_log_warning
-    fixed = dt.date.fromisoformat(today)
-    pinned = lambda se, st, today=None: real(se, st, fixed)  # noqa: E731
-    monkeypatch.setattr(B, "stale_empty_log_warning", pinned)
+    _pin_today(monkeypatch, today)
 
     seen = {}
 
@@ -720,8 +739,8 @@ def _cli_current_impact(monkeypatch, tmp_path, store, today="2026-10-20"):
 
     monkeypatch.setattr(P, "build_nba_current_impact", fake_build)
     monkeypatch.setattr(CLI, "upload_artifacts", no_upload)
-    out = ["--out", str(tmp_path / "out"), "--raw-store-dir", store]
-    argv = ["current-impact", "--seasons", "2027", *out, "--publish"]
+    out = ["--out", str(tmp_path / "out"), "--cache-dir", str(tmp_path / "c")]
+    argv = ["current-impact", "--seasons", "2027", *out, "--raw-store-dir", store, "--publish"]
     return CLI.main(argv), seen
 
 

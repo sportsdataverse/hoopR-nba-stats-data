@@ -16,6 +16,11 @@
 # a day-of-month field would OR with the weekday and run daily. The first November
 # run writes the October as-of dates too.
 #
+# Before the opener the season's game log is captured with 0 rows: the run builds
+# nothing and exits 0. Past Nov 15 of the start year an empty log is a data fault and
+# the run exits 1 (cron_alert fires). A season that opens later than that (2011-12 on
+# Dec 25, 2020-21 on Dec 22) alerts every Tuesday until its opener; that is expected.
+#
 #   0 15 * 1-6,11,12 2 cd /mnt/sdv_repos/hoopR-nba-stats-data && mkdir -p logs && systemd-run --scope -q -p MemoryMax=12G bash scripts/weekly_nba_current_impact.sh --publish >> logs/cron_weekly_current_impact_$(date -u +\%Y\%m\%d).log 2>&1 || /mnt/sdv_repos/bin/cron_alert.sh sportsdataverse/hoopR-nba-stats-data weekly-current-impact logs/cron_weekly_current_impact_$(date -u +\%Y\%m\%d).log
 #
 # Release only, no commit: the published 2007-2026 assets live on the

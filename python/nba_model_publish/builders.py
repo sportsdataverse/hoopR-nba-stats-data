@@ -936,6 +936,11 @@ def build_nba_player_impact(
                 stale = stale_empty_log_warning(season_end, stype)
                 if stale:
                     print(stale)
+                    if stype == "Regular Season":
+                        # Past mid-November an empty Regular Season log is a data fault, not "no
+                        # games yet": fail the run so the cron alert fires. Playoffs stay warn-only
+                        # (their start moved to May or August in 2011-12, 2019-20 and 2020-21).
+                        raise
                 poss = None
             if poss is None or poss.height == 0:
                 if stype == "Regular Season":

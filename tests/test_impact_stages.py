@@ -15,7 +15,7 @@ import nba_model_publish.impact_stages as S
 import polars as pl
 import pytest
 
-from tests.test_model_publish_builders import _adj, _bpm, _poss, _rapm, _spm
+from tests.test_model_publish_builders import _EMPTY_LOG, _adj, _bpm, _pin_today, _poss, _rapm, _spm
 
 
 @pytest.fixture()
@@ -163,6 +163,31 @@ def test_run_possessions_skips_an_empty_playoffs_capture_and_raises_on_a_missing
     assert not (eng / "2024" / "poss_po.parquet").exists()
     with pytest.raises(RawStoreMissError):
         S.run_possessions([2023], season_types=BOTH, engines_dir=eng, raw_store_dir=str(store))
+
+
+def _rs_miss(season, **kw):
+    from sportsdataverse.errors import RawStoreMissError
+
+    raise RawStoreMissError(f"raw store read-only: no leaguegamelog for {season} 'Regular Season'")
+
+
+@pytest.mark.parametrize(("today", "fails"), [("2023-10-20", False), ("2023-12-01", True)])
+def test_run_possessions_empty_rs_capture_fails_only_past_its_due_date(
+    stubbed, tmp_path, monkeypatch, today, fails
+):
+    from sportsdataverse.errors import RawStoreMissError
+
+    _pin_today(monkeypatch, today)
+    monkeypatch.setattr(B, "compile_nba_season", _rs_miss)
+    p = tmp_path / "store" / "leaguegamelog" / "2024" / "regular-season.json"
+    p.parent.mkdir(parents=True)
+    p.write_text(json.dumps(_EMPTY_LOG))
+    kw = dict(engines_dir=tmp_path / "eng", raw_store_dir=str(tmp_path / "store"))
+    if fails:
+        with pytest.raises(RawStoreMissError):
+            S.run_possessions([2024], season_types=["Regular Season"], **kw)
+    else:
+        assert S.run_possessions([2024], season_types=["Regular Season"], **kw) == 0
 
 
 def test_run_possessions_regular_season_miss_raises_without_a_readable_capture(stubbed, tmp_path, monkeypatch):
