@@ -4,7 +4,9 @@ Reads the ``OUT`` directory of sportsdataverse-py ``tools/fit_box_prior_v2.py`` 
 stages): ``model_{s}.npz`` for every fitted season. ``--next YEAR`` also fits the prior for a season that
 has no box lines yet (the in-progress one): the career target over every fitted season, centred on YEAR,
 and the cross-fitted ridge on their ``feat_{s}.parquet`` rows -- exactly the tool's ``_prior_for``, so the
-model never reads YEAR. Rerun once a season completes (fit it in the tool, then ``--next`` the new one).
+model never reads YEAR. Rerun once a season completes: extend the tool's hard-coded ``SEASONS`` /
+``GATE_SEASONS`` through it, rerun ``panel`` and ``prior`` into OUT, then ``--next`` the new one. Without the
+extension the rewrite drops the completed season's record.
 
 Usage::
 
