@@ -56,9 +56,11 @@ bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only
 python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --raw-store-dir <raw>/nba_stats/json   # BB-D39 weekly current rating, BUILD-ONLY (--publish uploads nba_current_impact)
 bash scripts/weekly_nba_current_impact.sh --dry-run   # current season of the above, plan only (droplet cron `0 15 * 1-6,11,12 2` ET passes --publish; release only, no commit)
 python -m nba_model_publish d38-append --seasons 1997:2026 --built out/impact --out out/d38   # BB-D38 columns onto the published seasons (--publish)
-uv run python scripts/export_box_prior_models.py <OUT> --next 2027   # refresh models/box_prior_v2.json (BB-D38/D39 box prior) from the
-#   OUT dir of sportsdataverse-py tools/fit_box_prior_v2.py; rerun once a season completes (fit it there, then --next the new one)
 bash scripts/nightly_nba_impact.sh 2026 --publish    # ...publish AND commit the artifacts
+python scripts/export_box_prior_models.py <OUT> --next 2027   # rewrite models/box_prior_v2.json (BB-D38/D39 box prior) from <OUT>
+#   = sportsdataverse-py tools/fit_box_prior_v2.py `panel` + `prior` output. Once a season completes: extend that tool's hard-coded
+#   SEASONS / GATE_SEASONS through it, rerun `panel` and `prior` into <OUT>, then --next the new season. Skip the extension
+#   and the rewrite drops the completed season's record and trains the new prior without it (exit 0 either way).
 bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resumable)
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
 bash scripts/nightly_nba_season_refresh.sh         # droplet cron: current-season v3 + leaguedash publish
