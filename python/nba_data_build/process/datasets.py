@@ -27,7 +27,7 @@ from typing import Any, Optional, Union
 
 import polars as pl
 
-from ..cache_guard import assert_pipeline_version, cache_key, sdv_identity
+from ..cache_guard import assert_pipeline_version, cache_key, identity_pinned, sdv_identity
 from .from_raw import ProcessedGame, process_game
 
 _FRAME_NAMES = ("enriched_pbp", "possessions", "lineups")
@@ -124,22 +124,27 @@ def _read_game_cache(
     game_id: str,
     *,
     identity: Optional[dict[str, Any]] = None,
+    allow_unpinned: bool = False,
 ) -> Union[ProcessedGame, None]:
-    """Read one game's cached frames back, or None if absent/incomplete under *identity*.
+    """Read one game's cached frames back, or None on a miss.
 
     Only the directory of *identity* (default: the installed sdv-py) is read, so
-    a game cached by another sportsdataverse-py version, commit or
-    ``PIPELINE_VERSION`` is a miss.
+    a game cached by another sportsdataverse-py version, source, commit or
+    ``PIPELINE_VERSION`` is a miss. So is every game when the identity is not
+    pinned (:func:`~nba_data_build.cache_guard.identity_pinned`) and
+    *allow_unpinned* is False, and a cache file that cannot be read.
     """
-    paths = _game_cache_paths(cache_root, season, game_id, identity)
+    ident = sdv_identity() if identity is None else identity
+    if not (allow_unpinned or identity_pinned(ident)):
+        return None
+    paths = _game_cache_paths(cache_root, season, game_id, ident)
     if not all(p.exists() for p in paths.values()):
         return None
-    return ProcessedGame(
-        game_id=str(game_id),
-        enriched_pbp=pl.read_parquet(paths["enriched_pbp"]),
-        possessions=pl.read_parquet(paths["possessions"]),
-        lineups=pl.read_parquet(paths["lineups"]),
-    )
+    try:
+        frames = {name: pl.read_parquet(path) for name, path in paths.items()}
+    except Exception:  # noqa: BLE001 - a truncated/corrupt cache file is a miss, not a crash
+        return None
+    return ProcessedGame(game_id=str(game_id), **frames)
 
 
 _PLAYER_SLOT_RE = re.compile(r"^(off|def|home|away)_player_\d+$")
@@ -172,6 +177,7 @@ def rollup_season(
     game_ids: list[str],
     *,
     cache_root: Union[str, Path],
+    allow_unpinned: bool = False,
 ) -> dict[str, Path]:
     """Compile a season's games into the three committed v3 parquet datasets.
 
@@ -189,6 +195,8 @@ def rollup_season(
         game_ids: 10-digit NBA Stats game ids to include in the season.
         cache_root: Root directory for the per-game resumability cache (see
             :func:`write_game_cache`).
+        allow_unpinned: Reuse cached games even when the installed sdv-py is not
+            pinned (a local checkout or directory install). Off by default.
 
     Returns:
         A dict with keys ``"pbpv3"``, ``"possessions"``, ``"lineups"``
@@ -212,7 +220,7 @@ def rollup_season(
 
     games: list[ProcessedGame] = []
     for game_id in game_ids:
-        cached = _read_game_cache(cache_root, season, game_id)
+        cached = _read_game_cache(cache_root, season, game_id, allow_unpinned=allow_unpinned)
         if cached is not None:
             games.append(cached)
             continue

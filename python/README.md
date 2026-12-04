@@ -123,9 +123,13 @@ as a deliberate action, not a default. `--cache-dir` controls the local, gitigno
 per-game resumability cache (default `{root}/.nba_pipeline_cache/`) — safe to delete
 between runs; it only ever speeds up a resumed `rollup_season`, never holds
 authoritative data. Entries live under `{key}/games_{season}/`, where `{key}` names
-the installed sportsdataverse-py (version, git commit and `PIPELINE_VERSION`), so a
-game compiled by another engine is never read back; `v3_backfill --rebuild` does not
-read the cache at all. Unkeyed `games_*` dirs from before the key are ignored.
+the installed sportsdataverse-py (version, git commit or archive hash, and
+`PIPELINE_VERSION`), so a game compiled by another engine is never read back;
+`v3_backfill --rebuild` does not read the cache at all. An sdv-py with no commit or
+hash (a local checkout, a directory install, or code imported from outside the
+installed distribution, e.g. via `PYTHONPATH`) reuses neither the cache nor staged
+seasons unless `--allow-unpinned-cache` is passed, and the gate fails a season
+staged by it. Unkeyed `games_*` dirs from before the key are ignored.
 
 ## Known gap: overtime period-box capture
 

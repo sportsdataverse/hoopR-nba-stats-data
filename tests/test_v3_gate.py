@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import json
+
 import polars as pl
+from nba_data_build import v3_backfill as vb
 from nba_data_build import v3_gate as vg
+from nba_data_build.cache_guard import cache_key
+
+K = "sdv-0.2.0-git-" + "a" * 40 + "-pv7"
 
 
 def _sched(rows: list[tuple[str, int, int]]) -> pl.DataFrame:
@@ -157,6 +163,8 @@ def _summary(**over) -> dict:
         "games_no_pbp": 113,
         "games_processed": 1187,
         "failed_sample": [],
+        "cache_key": K,
+        "sdv_pinned": True,
     }
     base.update(over)
     return base
@@ -164,30 +172,66 @@ def _summary(**over) -> dict:
 
 def test_gate_build_fails_a_season_with_failed_games() -> None:
     """The D26c blind spot: games_uncaptured=0 must not carry a season on its own."""
-    ok = vg.gate_build(2006, _summary())
+    ok = vg.gate_build(2006, _summary(), key=K)
     assert ok["verdict"] == "OK"
     assert "games_no_pbp=113" in ok["detail"]
 
-    bad = vg.gate_build(2006, _summary(games_failed=113, failed_sample=["0019600001"]))
+    bad = vg.gate_build(2006, _summary(games_failed=113, failed_sample=["0019600001"]), key=K)
     assert bad["verdict"] == "DIFF"
     assert "games_failed=113" in bad["detail"] and "0019600001" in bad["detail"]
 
 
 def test_gate_build_missing_summary_is_unverified_not_ok() -> None:
-    finding = vg.gate_build(2006, None)
+    finding = vg.gate_build(2006, None, key=K)
     assert finding["verdict"] == "MISSING_SUMMARY"
 
 
-def test_run_gate_surfaces_failed_games(tmp_path) -> None:
-    import json
-
-    from nba_data_build import v3_backfill as vb
-
+def _stage(tmp_path, summary: dict) -> None:
     for p in vb.season_paths(tmp_path, 2006).values():
         _sched([("0020500001", 101, 99)]).write_parquet(p)
-    vb.summary_path(tmp_path, 2006).write_text(
-        json.dumps(_summary(games_failed=7)), encoding="utf-8"
-    )
+    vb.summary_path(tmp_path, 2006).write_text(json.dumps(summary), encoding="utf-8")
+
+
+def test_run_gate_surfaces_failed_games(tmp_path) -> None:
+    _stage(tmp_path, _summary(games_failed=7, cache_key=cache_key()))
     findings, code = vg.run_gate([2006], tmp_path, tmp_path, tmp_path)
     build = next(f for f in findings if f["family"] == "build")
     assert build["verdict"] == "DIFF" and code == 1
+    assert "games_failed=7" in build["detail"] and "staged by" not in build["detail"]
+
+
+def test_gate_build_fails_a_season_staged_by_another_engine() -> None:
+    """A season staged by an older sdv-py must not be cut over beside current-engine seasons."""
+    other = vg.gate_build(2006, _summary(cache_key="sdv-0.1.0-git-" + "b" * 40 + "-pv3"), key=K)
+    assert other["verdict"] == "DIFF"
+    assert "rerun the backfill" in other["detail"] and K in other["detail"]
+    # staged before summaries carried a key
+    legacy = _summary()
+    del legacy["cache_key"]
+    assert vg.gate_build(2006, legacy, key=K)["verdict"] == "DIFF"
+
+
+def test_gate_build_fails_a_season_staged_by_an_unpinned_engine() -> None:
+    finding = vg.gate_build(2006, _summary(sdv_pinned=False), key=K)
+    assert finding["verdict"] == "DIFF" and "unpinned" in finding["detail"]
+
+
+def test_run_gate_compares_against_the_installed_key(tmp_path) -> None:
+    _stage(tmp_path, _summary(cache_key=cache_key()))
+    build = next(
+        f for f in vg.run_gate([2006], tmp_path, tmp_path, tmp_path)[0] if f["family"] == "build"
+    )
+    assert build["verdict"] == "OK"
+    _stage(tmp_path, _summary(cache_key=K))  # K is not the installed sdv-py
+    findings, code = vg.run_gate([2006], tmp_path, tmp_path, tmp_path)
+    build = next(f for f in findings if f["family"] == "build")
+    assert build["verdict"] == "DIFF" and code == 1
+
+
+def test_cutover_blocks_a_season_staged_by_another_engine(tmp_path) -> None:
+    from nba_data_build import v3_cutover as vc
+
+    _stage(tmp_path, _summary(cache_key=K))
+    ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, set())
+    assert not ok
+    assert any(f["family"] == "build" and "rerun the backfill" in f["detail"] for f in blocking)

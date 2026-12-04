@@ -151,8 +151,8 @@ def _finding(season: int, family: str, verdict: str, detail: str) -> dict[str, A
     return {"season": season, "family": family, "verdict": verdict, "detail": detail}
 
 
-def gate_build(season: int, summary: Optional[dict[str, Any]]) -> dict[str, Any]:
-    """One season's build-family finding: did every indexed game actually build?
+def gate_build(season: int, summary: Optional[dict[str, Any]], *, key: str) -> dict[str, Any]:
+    """One season's build-family finding: did every indexed game build, with this engine?
 
     The parquets cannot answer this -- a game that raised mid-build simply isn't
     in them, which is indistinguishable from a game that was never scheduled. So
@@ -160,9 +160,16 @@ def gate_build(season: int, summary: Optional[dict[str, Any]]) -> dict[str, Any]
     (:func:`~nba_data_build.v3_backfill.read_summary`) and fails the season when
     any game failed. A season with **no** summary is unverified, not fine.
 
+    The summary must also record *key*, the installed sdv-py's
+    :func:`~nba_data_build.cache_guard.cache_key`, and a pinned identity: a season
+    staged by another engine (or before summaries carried a key), or by a local
+    checkout, is ``DIFF`` -- so the cutover, which runs this gate, never publishes
+    it beside seasons the current engine built.
+
     Args:
         season: END-year season.
         summary: The season's build summary dict, or ``None`` when absent.
+        key: The installed sdv-py's cache key.
 
     Returns:
         A finding whose verdict is ``OK`` / ``DIFF`` / ``MISSING_SUMMARY``.
@@ -184,6 +191,19 @@ def gate_build(season: int, summary: Optional[dict[str, Any]]) -> dict[str, Any]
     )
     if failed:
         detail += f" failed_sample={summary.get('failed_sample')}"
+    staged_key = summary.get("cache_key")
+    if staged_key != key:
+        detail = (
+            f"staged by sdv-py {staged_key}, installed is {key} -- rerun the backfill for "
+            f"this season (--rebuild -s {season} -e {season}); {detail}"
+        )
+        return _finding(season, "build", "DIFF", detail)
+    if summary.get("sdv_pinned") is not True:
+        detail = (
+            f"staged by an unpinned sdv-py ({staged_key}: no commit or archive hash) -- rerun "
+            f"the backfill for this season from a locked install; {detail}"
+        )
+        return _finding(season, "build", "DIFF", detail)
     return _finding(season, "build", "DIFF" if failed else "OK", detail)
 
 
@@ -320,15 +340,17 @@ def run_gate(
     raw_root: Union[str, Path],
 ) -> "tuple[list[dict[str, Any]], int]":
     """Gate every season; returns (findings, exit_code)."""
+    from .cache_guard import cache_key
     from .v3_backfill import read_summary, season_paths
 
+    key = cache_key()
     findings: list[dict[str, Any]] = []
     for season in seasons:
         paths = season_paths(staging, season)
         staged_sched = _read_optional(paths["schedule"])
         staged_pbp = _read_optional(paths["play_by_play"])
         raw_ids = raw_captured_ids(raw_root, season)
-        findings.append(gate_build(season, read_summary(staging, season)))
+        findings.append(gate_build(season, read_summary(staging, season), key=key))
         findings.append(
             gate_schedule(
                 season,

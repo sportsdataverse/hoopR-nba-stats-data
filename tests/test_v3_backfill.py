@@ -221,7 +221,7 @@ def _summary(**over) -> dict:
 
 def test_season_done_checkpoint(tmp_path: Path) -> None:
     staging = tmp_path / "v3_staging"
-    assert not vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key())
     staging.mkdir()
     paths = vb.season_paths(staging, 2006)
     assert paths["schedule"].name == "nba_schedule_2006.parquet"
@@ -229,11 +229,11 @@ def test_season_done_checkpoint(tmp_path: Path) -> None:
     for p in paths.values():
         p.touch()
     # Four parquets are not enough -- a valid build summary is part of the checkpoint.
-    assert not vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key())
     vb.summary_path(staging, 2006).write_text("{}", encoding="utf-8")
-    assert not vb.season_done(staging, 2006)  # present but empty is not valid
-    vb.summary_path(staging, 2006).write_text(json.dumps(_summary()), encoding="utf-8")
-    assert vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key())  # present but empty is not valid
+    vb.summary_path(staging, 2006).write_text(json.dumps(_summary(cache_key=cache_key())), encoding="utf-8")
+    assert vb.season_done(staging, 2006, cache_key())
 
 
 def test_build_season_skips_when_done(tmp_path: Path, raw_root: Path) -> None:
@@ -351,8 +351,8 @@ def test_a_failed_rebuild_leaves_the_season_undone(tmp_path: Path, monkeypatch: 
     staging.mkdir()
     for p in vb.season_paths(staging, 2006).values():
         pl.DataFrame({"game_id": ["0020500001"]}).write_parquet(p)
-    vb.summary_path(staging, 2006).write_text(json.dumps(_summary()), encoding="utf-8")
-    assert vb.season_done(staging, 2006)
+    vb.summary_path(staging, 2006).write_text(json.dumps(_summary(cache_key=cache_key())), encoding="utf-8")
+    assert vb.season_done(staging, 2006, cache_key())
 
     def boom(*_a, **_k):
         raise RuntimeError("mid-build failure")
@@ -360,4 +360,4 @@ def test_a_failed_rebuild_leaves_the_season_undone(tmp_path: Path, monkeypatch: 
     monkeypatch.setattr(vb, "season_schedule", boom)
     with pytest.raises(RuntimeError):
         vb.build_season(tmp_path / "raw", 2006, staging, tmp_path / "cache", rebuild=True)
-    assert not vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key())
