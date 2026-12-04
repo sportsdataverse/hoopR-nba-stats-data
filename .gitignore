@@ -47,3 +47,4 @@ v3_staging/
 # leaguedash_backfill.sh + the nightly season refresh write build_out/ at the repo
 # root (python/build_out/ above is a different dir); the glob covers per-run dirs.
 build_out*/
+.season_refresh.lock*

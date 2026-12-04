@@ -66,6 +66,12 @@ if [ -n "$RETIRE" ] && [ -n "$RETIRE_LEGACY" ]; then
   exit 2
 fi
 
+# Same lock as the nightly and run_v3_backfill.sh: no rebuild may land between this
+# run's gate and its upload. A held lock exits 1 (a WARN names its age).
+# shellcheck source=scripts/_season_refresh_lib.sh
+source "$REPO_ROOT/scripts/_season_refresh_lib.sh"
+sdv_season_lock "$REPO_ROOT"
+
 mkdir -p logs
 LOG="logs/v3_cutover_$(date -u +%Y%m%dT%H%M%SZ).log"
 export PYTHONUNBUFFERED=1

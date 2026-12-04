@@ -219,6 +219,13 @@ def test_build_empty_never_carries_a_failed_or_stale_season(over) -> None:
     assert finding["verdict"] == "DIFF" and finding["family"] == "build"
 
 
+def test_build_empty_never_carries_an_unlocked_engine() -> None:
+    """A zero-game season on a stale engine is a `build` DIFF, so SEASON:build_empty cannot waive it."""
+    finding = vg.gate_build(2006, _summary(cache_key=K, games_processed=0), key=K, unlocked=STALE)
+    assert finding["verdict"] == "DIFF" and finding["family"] == "build"
+    assert STALE in finding["detail"]
+
+
 def test_cutover_blocks_a_zero_game_season_unless_explained(tmp_path) -> None:
     _stage(tmp_path, _summary(cache_key=cache_key(), games_processed=0))
     ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, set())
