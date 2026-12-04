@@ -49,5 +49,9 @@ tree_copy() {
     3) echo "tree: $1 has no rows -- not copied"; return 0 ;;
     *) echo "ERROR tree: could not read $1 -- not copied"; rc=1; return 0 ;;
   esac
-  mkdir -p "$2" && cp -f "$1" "$2/" && TREE_PATHS+=("$2")
+  if mkdir -p "$2" && cp -f "$1" "$2/"; then
+    TREE_PATHS+=("$2")
+  else
+    echo "ERROR tree: could not copy $1 to $2"; rc=1
+  fi
 }
