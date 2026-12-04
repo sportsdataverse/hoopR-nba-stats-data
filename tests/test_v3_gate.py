@@ -191,6 +191,26 @@ def test_gate_build_fails_a_season_with_failed_games() -> None:
     assert "games_failed=113" in bad["detail"] and "0019600001" in bad["detail"]
 
 
+def test_gate_build_fails_a_season_that_built_no_game() -> None:
+    """0 games built passes every other check: the build finding must not read OK."""
+    empty = vg.gate_build(2027, _summary(season=2027, games_processed=0, games_no_pbp=0), key=K)
+    assert empty["verdict"] == "DIFF"
+    assert "0 games built" in empty["detail"] and "--allow-diff 2027:build" in empty["detail"]
+    # Missing key (an old summary) reads as zero too, never as fine.
+    no_count = _summary()
+    del no_count["games_processed"]
+    assert vg.gate_build(2006, no_count, key=K)["verdict"] == "DIFF"
+
+
+def test_cutover_blocks_a_zero_game_season_unless_explained(tmp_path) -> None:
+    _stage(tmp_path, _summary(cache_key=cache_key(), games_processed=0))
+    ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, set())
+    assert not ok and any(f["family"] == "build" for f in blocking)
+    ok, blocking, allowed = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, {"2006:build"})
+    assert not any(f["family"] == "build" for f in blocking)
+    assert any(f["family"] == "build" for f in allowed)
+
+
 def test_gate_build_missing_summary_is_unverified_not_ok() -> None:
     finding = vg.gate_build(2006, None, key=K)
     assert finding["verdict"] == "MISSING_SUMMARY"

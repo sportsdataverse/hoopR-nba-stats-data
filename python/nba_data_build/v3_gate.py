@@ -6,7 +6,7 @@ families:
 ``build``
     The backfill's persisted per-season summary
     (``nba_build_summary_{E}.json``): DIFF when any indexed game failed to
-    build, MISSING_SUMMARY when the season was never built (or was built by a
+    build or when the season built no game at all, MISSING_SUMMARY when the season was never built (or was built by a
     version that didn't record one). The parquets can't answer this -- a game
     that raised is simply absent from them -- so an unread summary is the
     difference between "0 games failed" and "nobody counted".
@@ -215,6 +215,15 @@ def gate_build(
         detail = (
             f"staged by an unpinned sdv-py ({staged_key}: no commit or archive hash) -- rerun "
             f"the backfill for this season from a locked install; {detail}"
+        )
+        return _finding(season, "build", "DIFF", detail)
+    if not failed and int(summary.get("games_processed") or 0) == 0:
+        # A season that built no game reads green everywhere else: the schedule and pbp
+        # checks pass with no legacy file and no raw captures, and the cutover skips the
+        # empty families and exits 0. Only an explained --allow-diff SEASON:build passes it.
+        detail = (
+            f"0 games built -- check the raw store for this season, or explain it with "
+            f"--allow-diff {season}:build; {detail}"
         )
         return _finding(season, "build", "DIFF", detail)
     return _finding(season, "build", "DIFF" if failed else "OK", detail)
