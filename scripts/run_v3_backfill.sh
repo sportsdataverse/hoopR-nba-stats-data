@@ -34,10 +34,11 @@ export PYTHONPATH="$REPO_ROOT/python"
 echo "v3 backfill seasons $START-$END -> $REPO_ROOT/v3_staging"
 echo "watch live: tail -f $REPO_ROOT/$LOG"
 
-# Direct venv python, NOT `uv run` (avoids a surprise re-lock/resync mid-backfill).
-"$REPO_ROOT/python/.venv/Scripts/python.exe" -m nba_data_build.v3_backfill \
+# The repo .venv (`uv sync --frozen` pins sdv-py to uv.lock; the gate refuses any other
+# engine), run directly, NOT via `uv run` (avoids a surprise re-lock/resync mid-backfill).
+"$REPO_ROOT/.venv/Scripts/python.exe" -m nba_data_build.v3_backfill \
   -s "$START" -e "$END" $REBUILD >> "$LOG" 2>&1
 rc=$?
 echo "EXIT=$rc" | tee -a "$LOG"
-echo "next: PYTHONPATH=python python/.venv/Scripts/python.exe -m nba_data_build.v3_gate -s $START -e $END"
+echo "next: PYTHONPATH=python .venv/Scripts/python.exe -m nba_data_build.v3_gate -s $START -e $END"
 exit $rc

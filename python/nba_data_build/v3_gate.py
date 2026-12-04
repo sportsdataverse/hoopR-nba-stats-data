@@ -151,8 +151,14 @@ def _finding(season: int, family: str, verdict: str, detail: str) -> dict[str, A
     return {"season": season, "family": family, "verdict": verdict, "detail": detail}
 
 
-def gate_build(season: int, summary: Optional[dict[str, Any]]) -> dict[str, Any]:
-    """One season's build-family finding: did every indexed game actually build?
+def gate_build(
+    season: int,
+    summary: Optional[dict[str, Any]],
+    *,
+    key: str,
+    unlocked: Optional[str] = None,
+) -> dict[str, Any]:
+    """One season's build-family finding: did every indexed game build, with this engine?
 
     The parquets cannot answer this -- a game that raised mid-build simply isn't
     in them, which is indistinguishable from a game that was never scheduled. So
@@ -160,9 +166,20 @@ def gate_build(season: int, summary: Optional[dict[str, Any]]) -> dict[str, Any]
     (:func:`~nba_data_build.v3_backfill.read_summary`) and fails the season when
     any game failed. A season with **no** summary is unverified, not fine.
 
+    The summary must also record *key*, the installed sdv-py's
+    :func:`~nba_data_build.cache_guard.cache_key`, and a pinned identity: a season
+    staged by another engine (or before summaries carried a key), or by a local
+    checkout, is ``DIFF`` -- so the cutover, which runs this gate, never publishes
+    it beside seasons the current engine built. Matching the installed engine is
+    not enough when that engine is stale: *unlocked* (from
+    :func:`~nba_data_build.cache_guard.lock_problem`) makes every season ``DIFF``
+    unless the installed sdv-py is the git commit ``uv.lock`` pins.
+
     Args:
         season: END-year season.
         summary: The season's build summary dict, or ``None`` when absent.
+        key: The installed sdv-py's cache key.
+        unlocked: Why the installed sdv-py is not the locked one, or ``None``.
 
     Returns:
         A finding whose verdict is ``OK`` / ``DIFF`` / ``MISSING_SUMMARY``.
@@ -184,6 +201,22 @@ def gate_build(season: int, summary: Optional[dict[str, Any]]) -> dict[str, Any]
     )
     if failed:
         detail += f" failed_sample={summary.get('failed_sample')}"
+    if unlocked:
+        detail = f"{unlocked} (or --allow-unlocked-sdv); {detail}"
+        return _finding(season, "build", "DIFF", detail)
+    staged_key = summary.get("cache_key")
+    if staged_key != key:
+        detail = (
+            f"staged by sdv-py {staged_key}, installed is {key} -- rerun the backfill for "
+            f"this season (--rebuild -s {season} -e {season}); {detail}"
+        )
+        return _finding(season, "build", "DIFF", detail)
+    if summary.get("sdv_pinned") is not True:
+        detail = (
+            f"staged by an unpinned sdv-py ({staged_key}: no commit or archive hash) -- rerun "
+            f"the backfill for this season from a locked install; {detail}"
+        )
+        return _finding(season, "build", "DIFF", detail)
     return _finding(season, "build", "DIFF" if failed else "OK", detail)
 
 
@@ -318,17 +351,29 @@ def run_gate(
     staging: Union[str, Path],
     repo_root: Union[str, Path],
     raw_root: Union[str, Path],
+    *,
+    allow_unlocked: bool = False,
 ) -> "tuple[list[dict[str, Any]], int]":
-    """Gate every season; returns (findings, exit_code)."""
+    """Gate every season; returns (findings, exit_code).
+
+    ``allow_unlocked`` skips the check that the installed sdv-py is the ``uv.lock``
+    commit (:func:`~nba_data_build.cache_guard.lock_problem`); the staged-key check
+    still runs.
+    """
+    from . import cache_guard
     from .v3_backfill import read_summary, season_paths
 
+    key = cache_guard.cache_key()
+    unlocked = None if allow_unlocked else cache_guard.lock_problem()
     findings: list[dict[str, Any]] = []
     for season in seasons:
         paths = season_paths(staging, season)
         staged_sched = _read_optional(paths["schedule"])
         staged_pbp = _read_optional(paths["play_by_play"])
         raw_ids = raw_captured_ids(raw_root, season)
-        findings.append(gate_build(season, read_summary(staging, season)))
+        findings.append(
+            gate_build(season, read_summary(staging, season), key=key, unlocked=unlocked)
+        )
         findings.append(
             gate_schedule(
                 season,
@@ -362,6 +407,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--staging", default=None, help="default: {repo}/v3_staging")
     ap.add_argument("--repo-root", default=None)
     ap.add_argument("--raw-root", default=None, help="default: sibling hoopR-nba-stats-raw")
+    ap.add_argument(
+        "--allow-unlocked-sdv",
+        action="store_true",
+        help="do not require the installed sportsdataverse-py to be the uv.lock commit",
+    )
     args = ap.parse_args(argv)
 
     from .v3_backfill import repo_root_default
@@ -371,7 +421,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     raw_root = Path(args.raw_root) if args.raw_root else repo.parent / "hoopR-nba-stats-raw"
 
     seasons = list(range(args.start_season, args.end_season + 1))
-    findings, exit_code = run_gate(seasons, staging, repo, raw_root)
+    findings, exit_code = run_gate(
+        seasons, staging, repo, raw_root, allow_unlocked=args.allow_unlocked_sdv
+    )
     print(f"{'season':>6} {'family':<14} {'verdict':<14} detail")
     for f in findings:
         print(f"{f['season']:>6} {f['family']:<14} {f['verdict']:<14} {f['detail']}")

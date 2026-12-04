@@ -387,7 +387,7 @@ is a valid cadence but must be stated explicitly.
 
   ```sh
   bash scripts/run_v3_backfill.sh -s 1997 -e 2026    # prints its own tail -f watch command
-  PYTHONPATH=python python/.venv/Scripts/python.exe -m nba_data_build.v3_gate -s 1997 -e 2026
+  PYTHONPATH=python .venv/Scripts/python.exe -m nba_data_build.v3_gate -s 1997 -e 2026
   ```
 
   The D26d tag swap (retiring the `_v3` tags) is a separate post-gate decision.

@@ -380,7 +380,7 @@ def test_manifest_carries_the_reason_and_flags_an_unattributed_allowlist(tmp_pat
 
 
 def _fake_gate(findings):
-    return lambda seasons, staging, repo, raw: (findings, 1 if findings else 0)
+    return lambda seasons, staging, repo, raw, **kw: (findings, 1 if findings else 0)
 
 
 def test_check_gate_blocks_on_unexplained_diff(tmp_path, monkeypatch):

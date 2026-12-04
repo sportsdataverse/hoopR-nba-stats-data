@@ -9,6 +9,16 @@ from pathlib import Path
 import polars as pl
 import pytest
 from nba_data_build import v3_backfill as vb
+from nba_data_build.cache_guard import cache_key
+
+# An explicit, pinned identity: these tests must not depend on the venv's sdv-py.
+IDENT = {
+    "sdv_version": "0.2.0",
+    "sdv_source": "vcs",
+    "sdv_commit": "a" * 40,
+    "sdv_archive": None,
+    "pipeline_version": 7,
+}
 
 
 def _write_gamelog(raw_root: Path, season_end: int, variant: str, rows: list[list]) -> None:
@@ -220,7 +230,7 @@ def _summary(**over) -> dict:
 
 def test_season_done_checkpoint(tmp_path: Path) -> None:
     staging = tmp_path / "v3_staging"
-    assert not vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key(IDENT))
     staging.mkdir()
     paths = vb.season_paths(staging, 2006)
     assert paths["schedule"].name == "nba_schedule_2006.parquet"
@@ -228,11 +238,11 @@ def test_season_done_checkpoint(tmp_path: Path) -> None:
     for p in paths.values():
         p.touch()
     # Four parquets are not enough -- a valid build summary is part of the checkpoint.
-    assert not vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key(IDENT))
     vb.summary_path(staging, 2006).write_text("{}", encoding="utf-8")
-    assert not vb.season_done(staging, 2006)  # present but empty is not valid
-    vb.summary_path(staging, 2006).write_text(json.dumps(_summary()), encoding="utf-8")
-    assert vb.season_done(staging, 2006)
+    assert not vb.season_done(staging, 2006, cache_key(IDENT))  # present but empty is not valid
+    vb.summary_path(staging, 2006).write_text(json.dumps(_summary(cache_key=cache_key(IDENT))), encoding="utf-8")
+    assert vb.season_done(staging, 2006, cache_key(IDENT))
 
 
 def test_build_season_skips_when_done(tmp_path: Path, raw_root: Path) -> None:
@@ -241,9 +251,9 @@ def test_build_season_skips_when_done(tmp_path: Path, raw_root: Path) -> None:
     for p in vb.season_paths(staging, 2006).values():
         p.touch()
     vb.summary_path(staging, 2006).write_text(
-        json.dumps(_summary(games_failed=3)), encoding="utf-8"
+        json.dumps(_summary(games_failed=3, cache_key=cache_key(IDENT))), encoding="utf-8"
     )
-    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache")
+    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache", identity=IDENT)
     assert out["status"] == "skipped"
     # The prior run's failures survive the skip -- they still set the exit code.
     assert out["games_failed"] == 3
@@ -253,7 +263,7 @@ def test_build_season_uncaptured_games_dont_fail(tmp_path: Path, raw_root: Path)
     # No per-game pbp captures exist in the fixture store: build still writes the
     # schedule + empty frames and reports the games as uncaptured.
     staging = tmp_path / "v3_staging"
-    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache")
+    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache", identity=IDENT)
     assert out["status"] == "built"
     assert out["games_indexed"] == 2
     assert out["games_uncaptured"] == 2
@@ -262,7 +272,7 @@ def test_build_season_uncaptured_games_dont_fail(tmp_path: Path, raw_root: Path)
     sched = pl.read_parquet(vb.season_paths(staging, 2006)["schedule"])
     assert sched["game_id"].to_list() == ["0020500001", "0040500001"]
     # Checkpoint now holds: a rerun skips.
-    assert vb.build_season(raw_root, 2006, staging, tmp_path / "cache")["status"] == "skipped"
+    assert vb.build_season(raw_root, 2006, staging, tmp_path / "cache", identity=IDENT)["status"] == "skipped"
 
 
 def _write_pbpv3(raw_root: Path, game_id: str, n_actions: int) -> None:
@@ -283,7 +293,7 @@ def test_build_season_counts_no_pbp_games_separately(tmp_path: Path, raw_root: P
     """
     _write_pbpv3(raw_root, "0020500001", 0)
     staging = tmp_path / "v3_staging"
-    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache")
+    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache", identity=IDENT)
 
     assert out["games_failed"] == 0
     assert out["games_no_pbp"] == 1
@@ -298,14 +308,16 @@ def test_build_season_counts_no_pbp_games_separately(tmp_path: Path, raw_root: P
     # ... and contributes no pbp/possession/lineup rows.
     assert out["rows"]["play_by_play"] == 0
 
-    # Classification survives the per-game cache round trip (rebuild, warm cache).
-    again = vb.build_season(raw_root, 2006, staging, tmp_path / "cache", rebuild=True)
+    # Classification survives the per-game cache round trip (fresh staging, warm cache;
+    # --rebuild would not read the cache at all).
+    again = vb.build_season(raw_root, 2006, tmp_path / "staging2", tmp_path / "cache", identity=IDENT)
+    assert again["cache_hits"] == 1
     assert (again["games_no_pbp"], again["games_failed"]) == (1, 0)
 
 
 def test_build_season_persists_summary_for_the_gate(tmp_path: Path, raw_root: Path) -> None:
     staging = tmp_path / "v3_staging"
-    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache")
+    out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache", identity=IDENT)
     assert vb.read_summary(staging, 2006) == out
     assert vb.read_summary(staging, 2099) is None
 
@@ -348,13 +360,35 @@ def test_a_failed_rebuild_leaves_the_season_undone(tmp_path: Path, monkeypatch: 
     staging.mkdir()
     for p in vb.season_paths(staging, 2006).values():
         pl.DataFrame({"game_id": ["0020500001"]}).write_parquet(p)
-    vb.summary_path(staging, 2006).write_text(json.dumps(_summary()), encoding="utf-8")
-    assert vb.season_done(staging, 2006)
+    vb.summary_path(staging, 2006).write_text(json.dumps(_summary(cache_key=cache_key(IDENT))), encoding="utf-8")
+    assert vb.season_done(staging, 2006, cache_key(IDENT))
 
     def boom(*_a, **_k):
         raise RuntimeError("mid-build failure")
 
     monkeypatch.setattr(vb, "season_schedule", boom)
     with pytest.raises(RuntimeError):
-        vb.build_season(tmp_path / "raw", 2006, staging, tmp_path / "cache", rebuild=True)
-    assert not vb.season_done(staging, 2006)
+        vb.build_season(tmp_path / "raw", 2006, staging, tmp_path / "cache", rebuild=True, identity=IDENT)
+    assert not vb.season_done(staging, 2006, cache_key(IDENT))
+
+
+def _main_kwargs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *flags: str) -> dict:
+    """Run the CLI with build_season stubbed; return the kwargs it passed."""
+    seen: dict = {}
+
+    def fake_build_season(raw_root, season, staging, cache_root, **kw):  # noqa: ANN001, ANN202
+        seen.update(kw)
+        return {"season": season, "status": "built", "games_failed": 0}
+
+    monkeypatch.setattr(vb, "build_season", fake_build_season)
+    monkeypatch.setattr(vb, "_log_cache_identity", lambda *a, **k: None)
+    (tmp_path / "raw" / "nba_stats" / "json").mkdir(parents=True)
+    argv = ["-s", "2006", "-e", "2006", "--raw-root", str(tmp_path / "raw")]
+    argv += ["--staging", str(tmp_path / "s"), "--cache-dir", str(tmp_path / "c"), *flags]
+    assert vb.main(argv) == 0
+    return seen
+
+
+def test_main_passes_allow_unpinned_cache_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _main_kwargs(tmp_path / "a", monkeypatch)["allow_unpinned"] is False
+    assert _main_kwargs(tmp_path / "b", monkeypatch, "--allow-unpinned-cache")["allow_unpinned"] is True
