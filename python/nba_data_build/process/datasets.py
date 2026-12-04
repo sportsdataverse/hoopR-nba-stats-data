@@ -21,6 +21,7 @@ by any other engine lives under another key and is never read back.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -113,9 +114,24 @@ def write_game_cache(
     """
     _stamp_identity(cache_root, identity)
     paths = _game_cache_paths(cache_root, season, pg.game_id, identity)
+    _replace_frames(paths, pg)
+
+
+def _replace_frames(paths: dict[str, Path], pg: ProcessedGame) -> None:
+    """Write a game's frames so an interrupted rewrite is a miss, never a mixed hit.
+
+    Every existing frame is unlinked before the first write, so a run that stops
+    part-way leaves at least one path missing and :func:`_read_game_cache` misses
+    (the next run recompiles the game). Each frame goes to a temp name first and is
+    moved into place with :func:`os.replace`, so no reader sees a half-written file.
+    """
+    for path in paths.values():
+        path.unlink(missing_ok=True)
     for name, path in paths.items():
         _ensure_parent(path)
-        getattr(pg, name).write_parquet(path)
+        tmp = path.with_name(path.name + ".tmp")
+        getattr(pg, name).write_parquet(tmp)
+        os.replace(tmp, path)
 
 
 def _read_game_cache(
@@ -231,7 +247,11 @@ def rollup_season(
     root = Path(root)
     out_paths = {
         "pbpv3": root / "nba_stats" / "pbpv3" / "parquet" / f"play_by_play_v3_{season}.parquet",
-        "possessions": root / "nba_stats" / "possessions" / "parquet" / f"nba_possessions_v3_{season}.parquet",
+        "possessions": root
+        / "nba_stats"
+        / "possessions"
+        / "parquet"
+        / f"nba_possessions_v3_{season}.parquet",
         "lineups": root / "nba_stats" / "lineups" / "parquet" / f"nba_lineups_v3_{season}.parquet",
     }
     frames = {

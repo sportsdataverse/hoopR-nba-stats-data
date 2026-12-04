@@ -373,3 +373,28 @@ def test_unpinned_sdv_rebuilds_unless_opted_in(tmp_path: Path, season: list[str]
     assert _build(tmp_path, "s1", LOCAL, allow_unpinned=True)["status"] == "skipped"
     reused = _build(tmp_path, "s2", LOCAL, allow_unpinned=True)
     assert reused["cache_hits"] == 2 and len(season) == 4
+
+
+def test_an_interrupted_rewrite_is_a_miss_not_a_mixed_hit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """--rebuild rewrites a game's frames under the same key; a crash part-way must not
+    leave old and new frames that read back as one game."""
+    write_game_cache(tmp_path, 2023, _pg(value=1), identity=A)
+    real = pl.DataFrame.write_parquet
+    calls = {"n": 0}
+
+    def fail_on_second(self, *a, **k):  # noqa: ANN001, ANN202 - test double
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise OSError("disk full")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(pl.DataFrame, "write_parquet", fail_on_second)
+    with pytest.raises(OSError):
+        write_game_cache(tmp_path, 2023, _pg(value=2), identity=A)
+    monkeypatch.setattr(pl.DataFrame, "write_parquet", real)
+    assert _read_game_cache(tmp_path, 2023, GAME, identity=A) is None
+    write_game_cache(tmp_path, 2023, _pg(value=3), identity=A)  # a clean rewrite hits again
+    got = _read_game_cache(tmp_path, 2023, GAME, identity=A)
+    assert got is not None and got.possessions["value"].to_list() == [3]
