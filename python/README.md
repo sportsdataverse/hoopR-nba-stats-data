@@ -122,7 +122,10 @@ Treat any `--rescrape` or `--target release` re-publish of an already-published 
 as a deliberate action, not a default. `--cache-dir` controls the local, gitignored,
 per-game resumability cache (default `{root}/.nba_pipeline_cache/`) — safe to delete
 between runs; it only ever speeds up a resumed `rollup_season`, never holds
-authoritative data.
+authoritative data. Entries live under `{key}/games_{season}/`, where `{key}` names
+the installed sportsdataverse-py (version, git commit and `PIPELINE_VERSION`), so a
+game compiled by another engine is never read back; `v3_backfill --rebuild` does not
+read the cache at all. Unkeyed `games_*` dirs from before the key are ignored.
 
 ## Known gap: overtime period-box capture
 

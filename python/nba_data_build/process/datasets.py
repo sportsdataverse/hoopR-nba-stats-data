@@ -10,20 +10,24 @@ three committed datasets Task 10's build/publish flow drives:
 - ``{root}/nba_stats/lineups/parquet/nba_lineups_v3_{season}.parquet``
 
 Resumability: :func:`write_game_cache` persists each game's three frames
-under ``{cache_root}/games_{season}/`` (verbatim parquet, **not committed** --
+under ``{cache_root}/{key}/games_{season}/`` (verbatim parquet, **not committed** --
 a local scratch cache only) so re-running :func:`rollup_season` for a season
 already in progress skips re-processing any game whose cache is present.
+``{key}`` is :func:`~nba_data_build.cache_guard.cache_key` of the installed
+sportsdataverse-py (version + git commit + ``PIPELINE_VERSION``): a game compiled
+by any other engine lives under another key and is never read back.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
-from typing import Union
+from typing import Any, Optional, Union
 
 import polars as pl
 
-from ..cache_guard import assert_pipeline_version
+from ..cache_guard import assert_pipeline_version, cache_key, sdv_identity
 from .from_raw import ProcessedGame, process_game
 
 _FRAME_NAMES = ("enriched_pbp", "possessions", "lineups")
@@ -33,29 +37,68 @@ def _ensure_parent(path: Path) -> None:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
 
 
-def _game_cache_dir(cache_root: Union[str, Path], season: int) -> Path:
-    return Path(cache_root) / f"games_{season}"
+_IDENTITY_FILE = "identity.json"
 
 
-def _game_cache_paths(cache_root: Union[str, Path], season: int, game_id: str) -> dict[str, Path]:
+def identity_cache_dir(
+    cache_root: Union[str, Path], identity: Optional[dict[str, Any]] = None
+) -> Path:
+    """The cache directory for one sdv-py identity: ``{cache_root}/{cache_key(identity)}``."""
+    return Path(cache_root) / cache_key(identity)
+
+
+def _game_cache_dir(
+    cache_root: Union[str, Path], season: int, identity: Optional[dict[str, Any]] = None
+) -> Path:
+    return identity_cache_dir(cache_root, identity) / f"games_{season}"
+
+
+def _game_cache_paths(
+    cache_root: Union[str, Path],
+    season: int,
+    game_id: str,
+    identity: Optional[dict[str, Any]] = None,
+) -> dict[str, Path]:
     """Per-frame cache paths for one game within a season's cache dir."""
-    d = _game_cache_dir(cache_root, season)
+    d = _game_cache_dir(cache_root, season, identity)
     return {name: d / f"{game_id}_{name}.parquet" for name in _FRAME_NAMES}
 
 
-def write_game_cache(cache_root: Union[str, Path], season: int, pg: ProcessedGame) -> None:
+def _stamp_identity(cache_root: Union[str, Path], identity: Optional[dict[str, Any]]) -> None:
+    """Write ``identity.json`` beside the season dirs, for a human reading the cache.
+
+    Informational only: the directory name already is the full identity.
+    """
+    path = identity_cache_dir(cache_root, identity) / _IDENTITY_FILE
+    if not path.exists():
+        _ensure_parent(path)
+        ident = sdv_identity() if identity is None else identity
+        path.write_text(json.dumps(ident, sort_keys=True), encoding="utf-8")
+
+
+def write_game_cache(
+    cache_root: Union[str, Path],
+    season: int,
+    pg: ProcessedGame,
+    *,
+    identity: Optional[dict[str, Any]] = None,
+) -> None:
     """Persist one game's compiled frames to the resumability cache.
 
-    Writes ``{cache_root}/games_{season}/{game_id}_{enriched_pbp,possessions,
-    lineups}.parquet``. This cache is a local scratch artifact (never
-    committed) -- :func:`rollup_season` reads it back to skip reprocessing a
-    game already compiled in a prior run.
+    Writes ``{cache_root}/{key}/games_{season}/{game_id}_{enriched_pbp,possessions,
+    lineups}.parquet``, where ``{key}`` is
+    :func:`~nba_data_build.cache_guard.cache_key` of *identity*. This cache is a
+    local scratch artifact (never committed) -- :func:`rollup_season` reads it
+    back to skip reprocessing a game already compiled in a prior run by the same
+    sportsdataverse-py.
 
     Args:
         cache_root: Root directory for the per-game resumability cache.
         season: Season start-year (e.g. 2023 for 2023-24), used to
             namespace the cache directory per season.
         pg: The game's compiled :class:`~nba_data_build.process.from_raw.ProcessedGame`.
+        identity: The sdv-py identity the game was compiled with. Defaults to
+            the installed one (:func:`~nba_data_build.cache_guard.sdv_identity`).
 
     Returns:
         None.
@@ -68,15 +111,27 @@ def write_game_cache(cache_root: Union[str, Path], season: int, pg: ProcessedGam
             pg = process_game("tests/fixtures/raw", "0022300001")
             write_game_cache("cache", 2023, pg)
     """
-    paths = _game_cache_paths(cache_root, season, pg.game_id)
+    _stamp_identity(cache_root, identity)
+    paths = _game_cache_paths(cache_root, season, pg.game_id, identity)
     for name, path in paths.items():
         _ensure_parent(path)
         getattr(pg, name).write_parquet(path)
 
 
-def _read_game_cache(cache_root: Union[str, Path], season: int, game_id: str) -> Union[ProcessedGame, None]:
-    """Read one game's cached frames back, or None if the cache is incomplete/absent."""
-    paths = _game_cache_paths(cache_root, season, game_id)
+def _read_game_cache(
+    cache_root: Union[str, Path],
+    season: int,
+    game_id: str,
+    *,
+    identity: Optional[dict[str, Any]] = None,
+) -> Union[ProcessedGame, None]:
+    """Read one game's cached frames back, or None if absent/incomplete under *identity*.
+
+    Only the directory of *identity* (default: the installed sdv-py) is read, so
+    a game cached by another sportsdataverse-py version, commit or
+    ``PIPELINE_VERSION`` is a miss.
+    """
+    paths = _game_cache_paths(cache_root, season, game_id, identity)
     if not all(p.exists() for p in paths.values()):
         return None
     return ProcessedGame(

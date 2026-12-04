@@ -80,8 +80,9 @@ fi
 EXECUTE="--execute"; LD_MODE="--publish"
 if [ "${2:-}" = "-n" ]; then EXECUTE=""; LD_MODE="--dry-run"; fi
 RAW_ROOT="${NBA_RAW_CHECKOUT:-/mnt/sdv_repos/hoopR-nba-stats-raw}"
-# A fresh per-game cache every run: it is keyed by game id only, so a sdv-py
-# bump would otherwise keep serving frames the old engine built.
+# A fresh per-game cache every run. The cache is keyed on the installed sdv-py
+# (version + commit + PIPELINE_VERSION) and --rebuild does not read it, so this is
+# belt and braces: nothing a previous night compiled can reach this run.
 CACHE_DIR="$(mktemp -d "/tmp/nba_v3_cache_${SEASON}.XXXXXX")"
 RAWC_OUT="$(mktemp -d "/tmp/nba_rawc_${SEASON}.XXXXXX")"
 trap 'rm -rf "${CACHE_DIR}" "${RAWC_OUT}"' EXIT

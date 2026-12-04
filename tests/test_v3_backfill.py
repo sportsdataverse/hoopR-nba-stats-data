@@ -9,6 +9,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from nba_data_build import v3_backfill as vb
+from nba_data_build.cache_guard import cache_key
 
 
 def _write_gamelog(raw_root: Path, season_end: int, variant: str, rows: list[list]) -> None:
@@ -241,7 +242,7 @@ def test_build_season_skips_when_done(tmp_path: Path, raw_root: Path) -> None:
     for p in vb.season_paths(staging, 2006).values():
         p.touch()
     vb.summary_path(staging, 2006).write_text(
-        json.dumps(_summary(games_failed=3)), encoding="utf-8"
+        json.dumps(_summary(games_failed=3, cache_key=cache_key())), encoding="utf-8"
     )
     out = vb.build_season(raw_root, 2006, staging, tmp_path / "cache")
     assert out["status"] == "skipped"
@@ -298,8 +299,10 @@ def test_build_season_counts_no_pbp_games_separately(tmp_path: Path, raw_root: P
     # ... and contributes no pbp/possession/lineup rows.
     assert out["rows"]["play_by_play"] == 0
 
-    # Classification survives the per-game cache round trip (rebuild, warm cache).
-    again = vb.build_season(raw_root, 2006, staging, tmp_path / "cache", rebuild=True)
+    # Classification survives the per-game cache round trip (fresh staging, warm cache;
+    # --rebuild would not read the cache at all).
+    again = vb.build_season(raw_root, 2006, tmp_path / "staging2", tmp_path / "cache")
+    assert again["cache_hits"] == 1
     assert (again["games_no_pbp"], again["games_failed"]) == (1, 0)
 
 
