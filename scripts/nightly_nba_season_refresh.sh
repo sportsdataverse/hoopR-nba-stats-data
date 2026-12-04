@@ -34,6 +34,15 @@ set -uo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR" || exit 1
 
+# One run at a time: two nightlies, or a nightly and a manual run, would race on
+# v3_staging (parquets, build summary), the cutover receipts and the release assets.
+# Non-blocking, so an overlapping run skips instead of queueing (as in
+# weekly_nba_current_impact.sh).
+if command -v flock >/dev/null; then
+  exec 9>"${TMPDIR:-/tmp}/nba_season_refresh.lock"
+  flock -n 9 || { echo "another season-refresh run holds the lock; skipping"; echo "EXIT=0"; exit 0; }
+fi
+
 # Pull before the venv sync below, so a merged pin bump is installed before its code runs.
 git pull -q --ff-only || echo "WARN: git pull failed -- continuing on the checked-out tree"
 
@@ -100,14 +109,24 @@ declare -A V3_KEY=([schedule]=schedules [play_by_play]=pbp [possessions]=possess
 TREE_PATHS=()
 # Copy one built parquet into the tree dir -- never in a dry run, which publishes
 # nothing and so must not move the tracked tree either.
+# The cutover skips a family whose staged parquet has no rows, so copy only one
+# with rows: a 0-row file is not -s empty and would put a season in the tree that
+# the release does not carry.
 tree_copy() {
   [ -n "${EXECUTE}" ] && [ -s "$1" ] || return 0
+  "$PY" -c 'import sys, polars as pl; sys.exit(pl.scan_parquet(sys.argv[1]).select(pl.len()).collect().item() == 0)' "$1" \
+    || { echo "tree: $1 has no rows -- not copied"; return 0; }
   mkdir -p "$2" && cp -f "$1" "$2/" && TREE_PATHS+=("$2")
 }
 
 rc=0
-captured=$(find "${RAW_ROOT}/nba_stats/json/playbyplayv3/${SEASON}" -name '*.json' 2>/dev/null | wc -l)
-if [ "${captured}" -eq 0 ]; then
+PBP_ROOT="${RAW_ROOT}/nba_stats/json/playbyplayv3"
+captured=$(find "${PBP_ROOT}/${SEASON}" -name '*.json' 2>/dev/null | wc -l)
+if [ ! -d "${PBP_ROOT}" ]; then
+  # A missing or unmounted raw checkout is not "nothing captured yet".
+  echo "FATAL v3: ${PBP_ROOT} does not exist -- is the raw checkout at ${RAW_ROOT}?"
+  rc=1
+elif [ "${captured}" -eq 0 ]; then
   echo "v3: no playbyplayv3 captured for ${SEASON} under ${RAW_ROOT} -- nothing to publish (not an error)"
 elif "$PY" -m nba_data_build.v3_backfill -s "$SEASON" -e "$SEASON" \
        --raw-root "$RAW_ROOT" --cache-dir "$CACHE_DIR" --rebuild; then
