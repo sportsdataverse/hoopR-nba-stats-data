@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from functools import lru_cache
 from importlib import metadata
@@ -27,9 +28,10 @@ from typing import Any, Optional
 IDENTITY_FIELDS = ("sdv_version", "sdv_source", "sdv_commit", "sdv_archive", "pipeline_version")
 
 #: ``sdv_source`` values. ``vcs`` / ``archive`` / ``dir`` come from ``direct_url.json``
-#: (PEP 610); ``index`` is a registry wheel (no ``direct_url.json``, a RECORD); ``local`` is
-#: code that is not the installed distribution's (a ``PYTHONPATH`` checkout, an egg-info
-#: source tree, an editable ``.pth``).
+#: (PEP 610); ``index`` is a wheel installed without one (a registry or ``--find-links``
+#: wheel), pinned by the sha256 of its RECORD; ``local`` is code that is not the installed
+#: distribution's (a ``PYTHONPATH`` checkout, an egg-info source tree, an editable ``.pth``,
+#: no metadata at all) or whose ``direct_url.json`` cannot be read.
 SOURCES = ("vcs", "archive", "index", "dir", "local")
 
 
@@ -63,15 +65,16 @@ def assert_pipeline_version(minimum: int = 3) -> int:
     return PIPELINE_VERSION
 
 
-def _direct_url(dist: Any) -> dict[str, Any]:
+def _direct_url(dist: Any) -> Optional[dict[str, Any]]:
+    """PEP 610 ``direct_url.json``: ``{}`` when absent, ``None`` when present but unreadable."""
     raw = dist.read_text("direct_url.json")
     if not raw:
         return {}
     try:
         info = json.loads(raw)
     except ValueError:
-        return {}
-    return info if isinstance(info, dict) else {}
+        return None
+    return info if isinstance(info, dict) else None
 
 
 def _archive_hash(archive_info: dict[str, Any]) -> Optional[str]:
@@ -84,21 +87,28 @@ def _archive_hash(archive_info: dict[str, Any]) -> Optional[str]:
     return str(legacy) if legacy else None
 
 
-def _is_within(path: Path, root: Path) -> bool:
+def _is_dist_code(dist: Any, code_file: str) -> bool:
+    """True when *code_file* is the distribution's own ``sportsdataverse/__init__.py``.
+
+    Compared with :func:`os.path.samefile`, not by resolving paths: a symlinked or
+    hard-linked install (``uv sync --link-mode symlink``) is still the distribution's
+    code, and a ``PYTHONPATH`` checkout is not.
+    """
+    own = Path(str(dist.locate_file("sportsdataverse/__init__.py")))
     try:
-        path.relative_to(root)
-    except ValueError:
+        return os.path.samefile(own, code_file)
+    except OSError:
         return False
-    return True
 
 
 def identity_from(dist: Any, code_file: str, pipeline_version: int) -> dict[str, Any]:
     """Build the identity of the sportsdataverse code at *code_file*, given its distribution.
 
-    The commit or archive hash recorded in the distribution's metadata describes the
-    code only when that code is the distribution's own files: *code_file* must lie
-    under ``dist.locate_file("")``. Code imported from anywhere else (a ``PYTHONPATH``
-    checkout whose egg-info supplies the metadata, an editable install) is ``local``.
+    The commit or hash recorded in the distribution's metadata describes the code only
+    when that code is the distribution's own files: *code_file* must be the same file
+    as ``dist.locate_file("sportsdataverse/__init__.py")``. Code imported from anywhere
+    else (a ``PYTHONPATH`` checkout whose egg-info supplies the metadata, an editable
+    install) is ``local``, and so is an install whose ``direct_url.json`` is unreadable.
 
     Args:
         dist: An :class:`importlib.metadata.Distribution` (or anything with
@@ -108,12 +118,12 @@ def identity_from(dist: Any, code_file: str, pipeline_version: int) -> dict[str,
 
     Returns:
         ``{"sdv_version", "sdv_source", "sdv_commit", "sdv_archive", "pipeline_version"}``;
-        ``sdv_commit`` is set only for ``vcs`` and ``sdv_archive`` only for ``archive``.
+        ``sdv_commit`` is set only for ``vcs``; ``sdv_archive`` is the archive hash (or
+        ``url:<url>``) for ``archive`` and ``record-sha256=<hex>`` for ``index``.
     """
     info = _direct_url(dist)
-    root = Path(str(dist.locate_file(""))).resolve()
     source, commit, archive = "local", None, None
-    if _is_within(Path(code_file).resolve(), root):
+    if info is not None and _is_dist_code(dist, code_file):
         vcs = info.get("vcs_info")
         arch = info.get("archive_info")
         if isinstance(vcs, dict):
@@ -124,8 +134,11 @@ def identity_from(dist: Any, code_file: str, pipeline_version: int) -> dict[str,
             archive = _archive_hash(arch) or f"url:{info.get('url', '')}"
         elif "dir_info" in info:
             source = "dir"
-        elif not info and dist.read_text("RECORD") is not None:
-            source = "index"
+        elif not info:
+            record = dist.read_text("RECORD")
+            if record:
+                source = "index"
+                archive = "record-sha256=" + hashlib.sha256(record.encode("utf-8")).hexdigest()
     return {
         "sdv_version": str(dist.version),
         "sdv_source": source,
@@ -149,15 +162,24 @@ def sdv_identity() -> dict[str, Any]:
     import sportsdataverse
     from sportsdataverse.nba.nba_season_compile import PIPELINE_VERSION
 
-    return identity_from(
-        metadata.distribution("sportsdataverse"), str(sportsdataverse.__file__), PIPELINE_VERSION
-    )
+    try:
+        dist = metadata.distribution("sportsdataverse")
+    except metadata.PackageNotFoundError:
+        # A bare PYTHONPATH clone with no metadata at all: nothing pins it.
+        return {
+            "sdv_version": str(getattr(sportsdataverse, "__version__", "") or "0+unknown"),
+            "sdv_source": "local",
+            "sdv_commit": None,
+            "sdv_archive": None,
+            "pipeline_version": int(PIPELINE_VERSION),
+        }
+    return identity_from(dist, str(sportsdataverse.__file__), PIPELINE_VERSION)
 
 
 def identity_pinned(identity: Optional[dict[str, Any]] = None) -> bool:
     """True when the identity names one exact build of the code, so its cache may be reused.
 
-    Pinned: a git install with a commit, an archive with a hash, a registry wheel.
+    Pinned: a git install with a commit, an archive with a hash, a wheel with a RECORD.
     Not pinned: ``local``, ``dir``, an archive known only by URL. An unpinned
     identity's cache and staged seasons are rebuilt unless the caller opts in.
     """
@@ -165,9 +187,9 @@ def identity_pinned(identity: Optional[dict[str, Any]] = None) -> bool:
     source = ident.get("sdv_source")
     if source == "vcs":
         return bool(ident.get("sdv_commit"))
-    if source == "archive":
+    if source in ("archive", "index"):
         return bool(ident.get("sdv_archive")) and not str(ident["sdv_archive"]).startswith("url:")
-    return source == "index"
+    return False
 
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._=-]")
@@ -182,10 +204,10 @@ def cache_key(identity: Optional[dict[str, Any]] = None) -> str:
 
     ``sdv-{version}-{ref}-pv{PIPELINE_VERSION}``, where ``ref`` is ``git-{commit}`` (the
     full 40-char commit), ``archive-{algo=hash}``, ``archive-url-{16 hex of sha256(url)}``,
-    ``index``, ``dir`` or ``local``. Equal identities always give equal keys. Distinct
+    ``index-{16 hex of the RECORD sha256}``, ``dir`` or ``local``. Equal identities always give equal keys. Distinct
     identities give distinct keys unless they differ only in characters outside
-    ``[A-Za-z0-9._=-]`` (each replaced by ``_``) or in archive URLs whose hashes share
-    a 64-bit prefix.
+    ``[A-Za-z0-9._=-]`` (each replaced by ``_``), or in archive URLs or RECORD files whose
+    sha256 share a 64-bit prefix.
 
     Args:
         identity: An identity dict as returned by :func:`sdv_identity`. Defaults
@@ -210,6 +232,8 @@ def cache_key(identity: Optional[dict[str, Any]] = None) -> str:
         ref = f"archive-url-{digest[:16]}"
     elif source == "archive" and ident["sdv_archive"]:
         ref = f"archive-{_safe(ident['sdv_archive'])}"
+    elif source == "index" and ident["sdv_archive"]:
+        ref = f"index-{_safe(str(ident['sdv_archive']).rsplit('=', 1)[-1][:16])}"
     else:
         ref = source
     return f"sdv-{_safe(ident['sdv_version'])}-{ref}-pv{int(ident['pipeline_version'])}"
@@ -218,3 +242,66 @@ def cache_key(identity: Optional[dict[str, Any]] = None) -> str:
 def newest_dirs(names_with_mtime: list[tuple[str, float]], n: int = 3) -> list[str]:
     """The *n* most recently modified names, newest first (for short log lines)."""
     return [name for name, _ in sorted(names_with_mtime, key=lambda t: t[1], reverse=True)[:n]]
+
+
+_LOCK_SDV_SOURCE = re.compile(r'^source = \{ git = "[^"#]*#([0-9a-f]{40})" \}', re.MULTILINE)
+
+
+def lock_path_default() -> Path:
+    """The repo's ``uv.lock`` (…/python/nba_data_build/cache_guard.py -> repo root)."""
+    return Path(__file__).resolve().parents[2] / "uv.lock"
+
+
+def locked_commit(lock_path: Optional[Path] = None) -> Optional[str]:
+    """The sportsdataverse-py git commit ``uv.lock`` pins, or ``None`` when it pins none.
+
+    Reads the ``source = { git = "...#<sha>" }`` line of the ``sportsdataverse``
+    ``[[package]]`` entry.
+
+    Args:
+        lock_path: The lock file. Defaults to this repo's ``uv.lock``.
+
+    Returns:
+        The 40-hex commit, or ``None`` if the lock is absent or the package is not a
+        git source.
+    """
+    path = Path(lock_path) if lock_path else lock_path_default()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    for block in text.split("[[package]]"):
+        if re.search(r'^name = "sportsdataverse"$', block, re.MULTILINE):
+            m = _LOCK_SDV_SOURCE.search(block)
+            return m.group(1) if m else None
+    return None
+
+
+def lock_problem(
+    identity: Optional[dict[str, Any]] = None, *, lock_path: Optional[Path] = None
+) -> Optional[str]:
+    """Why the installed sdv-py is not the one ``uv.lock`` pins, or ``None`` when it is.
+
+    A staged season is only as good as the engine that built it. Comparing a staged
+    season's key with the *installed* engine catches a season built by another
+    engine, but not a stale venv gating its own output: only a git install at exactly
+    the locked commit passes.
+
+    Args:
+        identity: An identity dict. Defaults to the installed one.
+        lock_path: The lock file. Defaults to this repo's ``uv.lock``.
+
+    Returns:
+        ``None`` when the installed sdv-py is a git install at the locked commit,
+        otherwise a one-line reason.
+    """
+    ident = sdv_identity() if identity is None else identity
+    want = locked_commit(lock_path)
+    if want is None:
+        return "uv.lock pins no sportsdataverse git commit, so the engine cannot be verified"
+    if ident.get("sdv_source") != "vcs" or ident.get("sdv_commit") != want:
+        return (
+            f"installed sdv-py is {cache_key(ident)} but uv.lock pins {want} -- "
+            "run `uv sync --frozen` and use the repo .venv"
+        )
+    return None

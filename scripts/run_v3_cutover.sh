@@ -80,8 +80,9 @@ fi
 echo "v3 cutover seasons $START-$END ${RETIRE:+(tag retirement only)}${RETIRE_LEGACY:+(legacy-asset retirement only)}"
 echo "watch live: tail -f $REPO_ROOT/$LOG"
 
-# Direct venv python, NOT `uv run` (avoids a surprise re-lock/resync mid-publish).
-"$REPO_ROOT/python/.venv/Scripts/python.exe" -m nba_data_build.v3_cutover \
+# The repo .venv (`uv sync --frozen` pins sdv-py to uv.lock; the gate refuses any other
+# engine), run directly, NOT via `uv run` (avoids a surprise re-lock/resync mid-publish).
+"$REPO_ROOT/.venv/Scripts/python.exe" -m nba_data_build.v3_cutover \
   -s "$START" -e "$END" $EXECUTE $RETIRE $RETIRE_LEGACY "$@" >> "$LOG" 2>&1
 rc=$?
 echo "EXIT=$rc" | tee -a "$LOG"

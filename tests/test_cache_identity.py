@@ -10,14 +10,23 @@ fake distributions.
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Optional
 
 import polars as pl
 import pytest
+from nba_data_build import cache_guard as cg
 from nba_data_build import v3_backfill as vb
-from nba_data_build.cache_guard import cache_key, identity_from, identity_pinned, sdv_identity
+from nba_data_build.cache_guard import (
+    cache_key,
+    identity_from,
+    identity_pinned,
+    lock_problem,
+    locked_commit,
+    sdv_identity,
+)
 from nba_data_build.process.datasets import _game_cache_paths, _read_game_cache, write_game_cache
 from nba_data_build.process.from_raw import ProcessedGame
 
@@ -39,7 +48,12 @@ OTHERS = {
         "sdv_commit": None,
         "sdv_archive": "sha256=" + "c" * 64,
     },
-    "index": {**A, "sdv_source": "index", "sdv_commit": None},
+    "index": {
+        **A,
+        "sdv_source": "index",
+        "sdv_commit": None,
+        "sdv_archive": "record-sha256=" + "9" * 64,
+    },
     "local": LOCAL,
 }
 GAME = "0022300001"
@@ -56,14 +70,23 @@ def _pg(game_id: str = GAME, value: int = 1) -> ProcessedGame:
 class FakeDist:
     """Just enough of importlib.metadata.Distribution for identity_from."""
 
-    def __init__(self, root: Path, direct_url: Optional[dict] = None, *, record: bool = True):
+    def __init__(
+        self,
+        root: Path,
+        direct_url: Optional[dict] = None,
+        *,
+        record: Optional[str] = "sportsdataverse/__init__.py,sha256=x,1\n",
+        raw_direct_url: Optional[str] = None,
+    ):
         self.version = "0.2.0"
         self._root = root
         self._files: dict[str, str] = {}
         if direct_url is not None:
             self._files["direct_url.json"] = json.dumps(direct_url)
-        if record:
-            self._files["RECORD"] = "sportsdataverse/__init__.py,,\n"
+        if raw_direct_url is not None:
+            self._files["direct_url.json"] = raw_direct_url
+        if record is not None:
+            self._files["RECORD"] = record
 
     def read_text(self, name: str) -> Optional[str]:
         return self._files.get(name)
@@ -72,10 +95,19 @@ class FakeDist:
         return self._root / path
 
 
-def _ident(tmp_path: Path, direct_url: Optional[dict] = None, *, record: bool = True, code=None):
+def _touch(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    return path
+
+
+def _ident(tmp_path: Path, direct_url: Optional[dict] = None, *, code=None, **kw: Any):
     site = tmp_path / "site-packages"
-    code = code or site / "sportsdataverse" / "__init__.py"
-    return identity_from(FakeDist(site, direct_url, record=record), str(code), 7)
+    own = site / "sportsdataverse" / "__init__.py"
+    if not own.exists() and not own.is_symlink():
+        _touch(own)
+    code = _touch(code) if code is not None else own
+    return identity_from(FakeDist(site, direct_url, **kw), str(code), 7)
 
 
 VCS = {"url": "https://github.com/x/y", "vcs_info": {"vcs": "git", "commit_id": "d" * 40}}
@@ -96,12 +128,36 @@ def test_identity_from_code_outside_the_distribution_is_local(tmp_path: Path) ->
 
 def test_identity_from_egg_info_source_tree_is_local(tmp_path: Path) -> None:
     """A checkout's egg-info: no direct_url.json, no RECORD, code inside its root."""
-    assert _ident(tmp_path, None, record=False)["sdv_source"] == "local"
+    assert _ident(tmp_path, None, record=None)["sdv_source"] == "local"
 
 
-def test_identity_from_registry_wheel_is_index(tmp_path: Path) -> None:
+def test_identity_from_a_symlinked_install_is_still_the_distribution(tmp_path: Path) -> None:
+    """``uv sync --link-mode symlink``: the installed file is a link into uv's cache."""
+    target = _touch(tmp_path / "uv-cache" / "sdv" / "sportsdataverse" / "__init__.py")
+    own = tmp_path / "site-packages" / "sportsdataverse" / "__init__.py"
+    own.parent.mkdir(parents=True)
+    try:
+        os.symlink(target, own)
+    except OSError as exc:  # pragma: no cover - Windows without symlink rights
+        pytest.skip(f"cannot create a symlink here: {exc}")
+    ident = _ident(tmp_path, VCS)
+    assert (ident["sdv_source"], ident["sdv_commit"]) == ("vcs", "d" * 40)
+
+
+def test_identity_from_unreadable_direct_url_is_local(tmp_path: Path) -> None:
+    """A malformed direct_url.json says nothing about the code; it is not an index wheel."""
+    ident = _ident(tmp_path, raw_direct_url="{not json")
+    assert ident["sdv_source"] == "local" and not identity_pinned(ident)
+
+
+def test_identity_from_registry_wheel_is_index_keyed_on_its_record(tmp_path: Path) -> None:
     ident = _ident(tmp_path, None)
     assert ident["sdv_source"] == "index" and identity_pinned(ident)
+    assert ident["sdv_archive"].startswith("record-sha256=")
+    other = _ident(tmp_path / "b", None, record="sportsdataverse/__init__.py,sha256=y,1\n")
+    assert other["sdv_source"] == "index"
+    # same version, different files (a --find-links wheel, a rebuilt wheel): another key
+    assert cache_key(other) != cache_key(ident)
 
 
 def test_identity_from_dir_install_is_unpinned(tmp_path: Path) -> None:
@@ -129,7 +185,7 @@ def test_identity_from_archive_without_hash_is_unpinned_and_keyed_on_url(tmp_pat
     assert "archive-url-" in cache_key(a) and cache_key(a) != cache_key(b)
 
 
-def test_installed_identity_carries_the_locked_commit() -> None:
+def test_installed_identity_is_the_locked_commit() -> None:
     ident = sdv_identity()
     if ident["sdv_source"] != "vcs":
         pytest.skip(
@@ -137,7 +193,62 @@ def test_installed_identity_carries_the_locked_commit() -> None:
         )
     assert ident["pipeline_version"] >= 3
     assert re.fullmatch(r"[0-9a-f]{40}", ident["sdv_commit"] or ""), ident
+    assert ident["sdv_commit"] == locked_commit(), "the venv is not synced to uv.lock"
     assert ident["sdv_commit"] in cache_key()
+    assert lock_problem() is None
+
+
+def test_no_metadata_at_all_is_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A bare PYTHONPATH clone with no dist-info or egg-info: local, not a crash."""
+
+    def missing(name: str):  # noqa: ANN202 - test double
+        raise cg.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(cg.metadata, "distribution", missing)
+    ident = cg.sdv_identity.__wrapped__()
+    assert ident["sdv_source"] == "local" and not identity_pinned(ident)
+    assert cache_key(ident).endswith("-local-pv" + str(ident["pipeline_version"]))
+
+
+# -- uv.lock ---------------------------------------------------------------------------------
+
+LOCK = """version = 1
+
+[[package]]
+name = "polars"
+version = "2.0.0"
+source = {{ registry = "https://pypi.org/simple" }}
+
+[[package]]
+name = "sportsdataverse"
+version = "0.2.0"
+source = {{ git = "https://github.com/sportsdataverse/sportsdataverse-py?rev=main#{sha}" }}
+dependencies = []
+"""
+
+
+def test_locked_commit_reads_the_repo_lock() -> None:
+    assert re.fullmatch(r"[0-9a-f]{40}", locked_commit() or "")
+
+
+def test_locked_commit_parses_the_sportsdataverse_git_source(tmp_path: Path) -> None:
+    lock = tmp_path / "uv.lock"
+    lock.write_text(LOCK.format(sha="a" * 40), encoding="utf-8")
+    assert locked_commit(lock) == "a" * 40
+    lock.write_text(LOCK.replace("git = ", "registry = ").format(sha="a" * 40), encoding="utf-8")
+    assert locked_commit(lock) is None
+    assert locked_commit(tmp_path / "absent.lock") is None
+
+
+def test_lock_problem_passes_only_a_git_install_at_the_locked_commit(tmp_path: Path) -> None:
+    lock = tmp_path / "uv.lock"
+    lock.write_text(LOCK.format(sha="a" * 40), encoding="utf-8")
+    assert lock_problem(A, lock_path=lock) is None
+    stale = lock_problem(OTHERS["commit"], lock_path=lock)  # a pinned but stale venv
+    assert stale and "b" * 40 in stale and "a" * 40 in stale
+    for name in ("archive", "index", "local"):
+        assert lock_problem(OTHERS[name], lock_path=lock), name
+    assert lock_problem(A, lock_path=tmp_path / "absent.lock")
 
 
 # -- the key and the per-game cache ------------------------------------------------------
