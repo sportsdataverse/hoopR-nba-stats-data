@@ -46,9 +46,10 @@ jobs:
 
       - name: Install
         # --frozen: a PR must not silently re-resolve the lockfile. The sportsdataverse
-        # pin in uv.lock is deliberate and no workflow upgrades it: bump it with
-        # `uv lock --upgrade-package sportsdataverse` in a reviewed commit (the droplet
-        # nightlies `uv sync --frozen` to it on their next run).
+        # pin is deliberate and no workflow upgrades it: pyproject.toml names the
+        # sportsdataverse-py commit (`@<sha>`): bump it by editing that sha, then
+        # `uv lock --upgrade-package sportsdataverse`, in a reviewed commit (the
+        # droplet nightlies `uv sync --frozen` to it on their next run).
         run: uv sync --frozen --dev
 
       - name: Tests
