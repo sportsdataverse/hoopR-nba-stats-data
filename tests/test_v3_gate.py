@@ -194,22 +194,85 @@ def test_gate_build_fails_a_season_with_failed_games() -> None:
 def test_gate_build_fails_a_season_that_built_no_game() -> None:
     """0 games built passes every other check: the build finding must not read OK."""
     empty = vg.gate_build(2027, _summary(season=2027, games_processed=0, games_no_pbp=0), key=K)
-    assert empty["verdict"] == "DIFF"
-    assert "0 games built" in empty["detail"] and "--allow-diff 2027:build" in empty["detail"]
+    assert empty["verdict"] == "DIFF" and empty["family"] == "build_empty"
+    assert "0 games built" in empty["detail"]
+    assert "--allow-diff 2027:build_empty" in empty["detail"]
     # Missing key (an old summary) reads as zero too, never as fine.
     no_count = _summary()
     del no_count["games_processed"]
     old = vg.gate_build(2006, no_count, key=K)
-    assert old["verdict"] == "DIFF" and "0 games built" in old["detail"]
+    assert old["verdict"] == "DIFF" and old["family"] == "build_empty"
+    assert "0 games built" in old["detail"]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"games_failed": 3, "games_processed": 0},  # failed games are never "empty"
+        {"games_processed": 0, "cache_key": "stale"},
+        {"games_processed": 0, "sdv_pinned": False},
+    ],
+)
+def test_build_empty_never_carries_a_failed_or_stale_season(over) -> None:
+    """A waiver for build_empty must not reach failed games or a stale/unpinned engine."""
+    finding = vg.gate_build(2006, _summary(**over), key=K)
+    assert finding["verdict"] == "DIFF" and finding["family"] == "build"
 
 
 def test_cutover_blocks_a_zero_game_season_unless_explained(tmp_path) -> None:
     _stage(tmp_path, _summary(cache_key=cache_key(), games_processed=0))
     ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, set())
+    assert not ok and any(f["family"] == "build_empty" for f in blocking)
+    # The old blanket key no longer explains it...
+    ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, {"2006:build"})
+    assert any(f["family"] == "build_empty" for f in blocking)
+    # ...only the narrow one does.
+    ok, blocking, allowed = vc.check_gate(
+        [2006], tmp_path, tmp_path, tmp_path, {"2006:build_empty"}
+    )
+    assert not any(f["family"].startswith("build") for f in blocking)
+    assert any(f["family"] == "build_empty" for f in allowed)
+
+
+def test_build_empty_waiver_does_not_carry_failed_games(tmp_path) -> None:
+    _stage(tmp_path, _summary(cache_key=cache_key(), games_failed=4, games_processed=0))
+    ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, {"2006:build_empty"})
     assert not ok and any(f["family"] == "build" for f in blocking)
-    ok, blocking, allowed = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, {"2006:build"})
-    assert not any(f["family"] == "build" for f in blocking)
-    assert any(f["family"] == "build" for f in allowed)
+
+
+def test_cutover_main_refuses_a_zero_game_season_and_uploads_nothing(tmp_path, monkeypatch) -> None:
+    staging = tmp_path / "v3_staging"
+    staging.mkdir()
+    _stage(staging, _summary(cache_key=cache_key(), games_processed=0))
+    calls: list = []
+
+    def gh(args, **kw):
+        calls.append(list(args))
+        if args[:2] == ["release", "view"]:
+            return json.dumps({"assets": []})
+        raise AssertionError(f"the release was written: {args}")
+
+    monkeypatch.setattr(vc, "_gh_runner", gh)
+    rc = vc.main(
+        [
+            "-s",
+            "2006",
+            "-e",
+            "2006",
+            "--repo-root",
+            str(tmp_path),
+            "--staging",
+            str(staging),
+            "--raw-root",
+            str(tmp_path),
+            "--execute",
+            # the toy schedule has no raw pbp behind it; explain that so build_empty is the only block
+            "--allow-diff",
+            "2006:play_by_play=toy fixture, no raw store",
+        ]
+    )
+    assert rc == 1
+    assert calls and all(c[:2] == ["release", "view"] for c in calls)
 
 
 def test_gate_build_missing_summary_is_unverified_not_ok() -> None:
