@@ -6,8 +6,9 @@ families:
 ``build``
     The backfill's persisted per-season summary
     (``nba_build_summary_{E}.json``): DIFF when any indexed game failed to
-    build or when the season built no game at all, MISSING_SUMMARY when the season was never built (or was built by a
-    version that didn't record one). The parquets can't answer this -- a game
+    build or when the season built no game at all, MISSING_SUMMARY when the
+    season was never built (or was built by a version that didn't record one).
+    The parquets can't answer this -- a game
     that raised is simply absent from them -- so an unread summary is the
     difference between "0 games failed" and "nobody counted".
 
@@ -175,6 +176,10 @@ def gate_build(
     :func:`~nba_data_build.cache_guard.lock_problem`) makes every season ``DIFF``
     unless the installed sdv-py is the git commit ``uv.lock`` pins.
 
+    A season that built no game (``games_processed == 0``) is ``DIFF`` too. The
+    allowlist keys on ``SEASON:build``, so ``--allow-diff SEASON:build`` waives
+    every build finding for that season, not only this one.
+
     Args:
         season: END-year season.
         summary: The season's build summary dict, or ``None`` when absent.
@@ -218,9 +223,11 @@ def gate_build(
         )
         return _finding(season, "build", "DIFF", detail)
     if not failed and int(summary.get("games_processed") or 0) == 0:
-        # A season that built no game reads green everywhere else: the schedule and pbp
-        # checks pass with no legacy file and no raw captures, and the cutover skips the
-        # empty families and exits 0. Only an explained --allow-diff SEASON:build passes it.
+        # A season that built no game can read green everywhere else: with no legacy
+        # file, the schedule and pbp checks compare against raw captures, which pass
+        # when nothing in scope was captured (or only empty-play placeholders were),
+        # and the cutover drops empty families before publishing. Only an explained
+        # --allow-diff SEASON:build passes it.
         detail = (
             f"0 games built -- check the raw store for this season, or explain it with "
             f"--allow-diff {season}:build; {detail}"

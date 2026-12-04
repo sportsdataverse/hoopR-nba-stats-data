@@ -1134,8 +1134,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     _log(f"deriving release formats ({', '.join(formats)}) + hashing -- rds is verified on write")
     staged = stage_rows(staging, seasons, targets, formats=formats, force_derive=args.force_derive)
     # A 0-row family is never a publishable season: it is a season with nothing
-    # captured yet (a nightly run before opening night) or a failed build, and the
-    # raw-store gate passes it trivially (0 staged == 0 captured).
+    # captured yet (a nightly run before opening night) or a failed build. The
+    # raw-store pbp check passes it (0 staged == 0 captured); gate_build does not
+    # when the season built no game at all.
     empty = sorted({(r["season"], r["family"]) for r in staged if r["rows"] == 0})
     if empty:
         _log(f"skipping {len(empty)} empty staged family-season(s), never published: {empty}")
