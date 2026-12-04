@@ -199,7 +199,8 @@ def test_gate_build_fails_a_season_that_built_no_game() -> None:
     # Missing key (an old summary) reads as zero too, never as fine.
     no_count = _summary()
     del no_count["games_processed"]
-    assert vg.gate_build(2006, no_count, key=K)["verdict"] == "DIFF"
+    old = vg.gate_build(2006, no_count, key=K)
+    assert old["verdict"] == "DIFF" and "0 games built" in old["detail"]
 
 
 def test_cutover_blocks_a_zero_game_season_unless_explained(tmp_path) -> None:
