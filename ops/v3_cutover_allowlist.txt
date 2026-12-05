@@ -2,6 +2,10 @@
 #
 #   SEASON:FAMILY=why it is explained
 #
+# FAMILY is a gate family: schedule, play_by_play, build (failed games, a stale,
+# unpinned or unlocked engine, no summary) or build_empty (the season built no
+# game; waiving it waives nothing else).
+#
 # Passed with:  python -m nba_data_build.v3_cutover --allow-diff-file ops/v3_cutover_allowlist.txt
 # or:           scripts/run_v3_cutover.sh -- --allow-diff-file ops/v3_cutover_allowlist.txt
 #

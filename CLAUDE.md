@@ -458,7 +458,9 @@ is a valid cadence but must be stated explicitly.
 
   Read the manifest's **WOULD BE DESTROYED** and **SURVIVES UN-REPLACED**
   sections before ever passing `-x`. The gate hard-aborts on any unexplained
-  `DIFF`; each explained case needs its own `--allow-diff SEASON:FAMILY`, which
+  `DIFF`; each explained case needs its own `--allow-diff SEASON:FAMILY` (families:
+  `schedule`, `play_by_play`, `build`, and `build_empty` for a season that built no
+  game, kept apart so explaining it never waives failed games or a stale engine), which
   is echoed into the manifest — there is no blanket ignore switch. Uploads are
   one asset at a time with a size re-check after each, and stop on the first
   mismatch (`gh release upload` with many files has silently dropped large
