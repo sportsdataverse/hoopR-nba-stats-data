@@ -247,6 +247,24 @@ def test_build_empty_waiver_does_not_carry_failed_games(tmp_path) -> None:
     assert not ok and any(f["family"] == "build" for f in blocking)
 
 
+def test_build_waiver_does_not_carry_a_season_that_built_nothing(tmp_path) -> None:
+    """Failed games AND 0 built: the build waiver explains the failures, not the empty season."""
+    _stage(tmp_path, _summary(cache_key=cache_key(), games_failed=4, games_processed=0))
+    ok, blocking, _ = vc.check_gate([2006], tmp_path, tmp_path, tmp_path, {"2006:build"})
+    assert not ok and any(f["family"] == "build_empty" for f in blocking)
+    ok, blocking, allowed = vc.check_gate(
+        [2006], tmp_path, tmp_path, tmp_path, {"2006:build", "2006:build_empty"}
+    )
+    assert not any(f["family"].startswith("build") for f in blocking)
+    assert {"build", "build_empty"} <= {f["family"] for f in allowed}
+
+
+def test_a_season_that_built_games_gets_no_extra_build_empty_finding() -> None:
+    assert vg.gate_build_empty_with_failures(2006, _summary(games_failed=3)) is None
+    assert vg.gate_build_empty_with_failures(2006, _summary(games_processed=0)) is None
+    assert vg.gate_build_empty_with_failures(2006, None) is None
+
+
 def test_cutover_main_refuses_a_zero_game_season_and_uploads_nothing(tmp_path, monkeypatch) -> None:
     staging = tmp_path / "v3_staging"
     staging.mkdir()

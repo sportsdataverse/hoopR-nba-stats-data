@@ -15,7 +15,9 @@ families:
     DIFF for a season whose summary passes every ``build`` check but records
     0 games built. Its own family so that ``--allow-diff SEASON:build_empty``
     explains an empty season without also waiving failed games, a stale or
-    unpinned engine, or an unlocked sdv-py (all ``build``).
+    unpinned engine, or an unlocked sdv-py (all ``build``). A season that built
+    no game and failed some gets both a ``build`` and a ``build_empty`` DIFF, so
+    it needs both waivers.
 
 ``schedule``
     Staged ``nba_schedule_{E}.parquet`` vs legacy
@@ -243,6 +245,29 @@ def gate_build(
     return _finding(season, "build", "DIFF" if failed else "OK", detail)
 
 
+def gate_build_empty_with_failures(season: int, summary: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """The ``build_empty`` finding for a season that built no game AND failed some.
+
+    :func:`gate_build` reports such a season under ``build`` (its failed games), so a
+    ``SEASON:build`` waiver alone would pass a season that built nothing. This second
+    finding makes it need ``SEASON:build_empty`` too. ``None`` when the season built a
+    game, failed none (``gate_build`` then reports ``build_empty`` itself), or has no
+    summary.
+    """
+    if summary is None:
+        return None
+    failed = int(summary.get("games_failed") or 0)
+    if not failed or int(summary.get("games_processed") or 0) != 0:
+        return None
+    return _finding(
+        season,
+        "build_empty",
+        "DIFF",
+        f"0 games built ({failed} failed) -- a {season}:build waiver explains the failures only; "
+        f"explain the empty season with --allow-diff {season}:build_empty",
+    )
+
+
 def gate_schedule(
     season: int,
     staged: Optional[pl.DataFrame],
@@ -394,9 +419,11 @@ def run_gate(
         staged_sched = _read_optional(paths["schedule"])
         staged_pbp = _read_optional(paths["play_by_play"])
         raw_ids = raw_captured_ids(raw_root, season)
-        findings.append(
-            gate_build(season, read_summary(staging, season), key=key, unlocked=unlocked)
-        )
+        summary = read_summary(staging, season)
+        findings.append(gate_build(season, summary, key=key, unlocked=unlocked))
+        empty_with_failures = gate_build_empty_with_failures(season, summary)
+        if empty_with_failures is not None:
+            findings.append(empty_with_failures)
         findings.append(
             gate_schedule(
                 season,
