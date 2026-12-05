@@ -11,6 +11,12 @@ families:
     that raised is simply absent from them -- so an unread summary is the
     difference between "0 games failed" and "nobody counted".
 
+``build_empty``
+    DIFF for a season whose summary passes every ``build`` check but records
+    0 games built. Its own family so that ``--allow-diff SEASON:build_empty``
+    explains an empty season without also waiving failed games, a stale or
+    unpinned engine, or an unlocked sdv-py (all ``build``).
+
 ``schedule``
     Staged ``nba_schedule_{E}.parquet`` vs legacy
     ``nba_stats/schedules/parquet/schedule_{E}.parquet`` (a family RETIRED
@@ -175,6 +181,10 @@ def gate_build(
     :func:`~nba_data_build.cache_guard.lock_problem`) makes every season ``DIFF``
     unless the installed sdv-py is the git commit ``uv.lock`` pins.
 
+    A season that passes all of that but built no game (``games_processed == 0``)
+    is reported under its own family, ``build_empty`` (``DIFF``), so the
+    allowlist key ``SEASON:build_empty`` waives only that case.
+
     Args:
         season: END-year season.
         summary: The season's build summary dict, or ``None`` when absent.
@@ -182,7 +192,8 @@ def gate_build(
         unlocked: Why the installed sdv-py is not the locked one, or ``None``.
 
     Returns:
-        A finding whose verdict is ``OK`` / ``DIFF`` / ``MISSING_SUMMARY``.
+        A ``build`` finding whose verdict is ``OK`` / ``DIFF`` / ``MISSING_SUMMARY``,
+        or a ``build_empty`` ``DIFF``.
     """
     if summary is None:
         return _finding(
@@ -217,6 +228,18 @@ def gate_build(
             f"the backfill for this season from a locked install; {detail}"
         )
         return _finding(season, "build", "DIFF", detail)
+    if not failed and int(summary.get("games_processed") or 0) == 0:
+        # A season that built no game can read green everywhere else: with no legacy
+        # file, the schedule and pbp checks compare against raw captures, which pass
+        # when nothing in scope was captured (or only empty-play placeholders were),
+        # and the cutover drops empty families before publishing. Only an explained
+        # --allow-diff SEASON:build_empty passes it; every other build check passed
+        # to reach here, so that key waives nothing else.
+        detail = (
+            f"0 games built -- check the raw store for this season, or explain it with "
+            f"--allow-diff {season}:build_empty; {detail}"
+        )
+        return _finding(season, "build_empty", "DIFF", detail)
     return _finding(season, "build", "DIFF" if failed else "OK", detail)
 
 

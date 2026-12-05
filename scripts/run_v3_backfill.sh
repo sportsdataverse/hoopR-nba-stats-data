@@ -25,6 +25,12 @@ while getopts "s:e:r" opt; do
   esac
 done
 
+# Same lock as the nightly: a `-r` rebuild must not land between the cutover's gate and
+# its upload. A held lock exits 1 (a WARN names its age).
+# shellcheck source=scripts/_season_refresh_lib.sh
+source "$REPO_ROOT/scripts/_season_refresh_lib.sh"
+sdv_season_lock "$REPO_ROOT"
+
 mkdir -p logs
 LOG="logs/v3_backfill_$(date -u +%Y%m%dT%H%M%SZ).log"
 export PYTHONUNBUFFERED=1

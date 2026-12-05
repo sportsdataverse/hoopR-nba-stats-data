@@ -1133,9 +1133,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     # DIFF is explainable, not only after it is resolved.
     _log(f"deriving release formats ({', '.join(formats)}) + hashing -- rds is verified on write")
     staged = stage_rows(staging, seasons, targets, formats=formats, force_derive=args.force_derive)
-    # A 0-row family is never a publishable season: it is a season with nothing
-    # captured yet (a nightly run before opening night) or a failed build, and the
-    # raw-store gate passes it trivially (0 staged == 0 captured).
+    # A 0-row family is never a publishable season: a season whose captures built
+    # no game, or a family a partial build left empty. (The nightly never gets
+    # here for an uncaptured season: it skips the backfill and cutover.) The
+    # raw-store pbp check passes an empty season (0 staged == 0 captured); the
+    # gate's build_empty finding does not.
     empty = sorted({(r["season"], r["family"]) for r in staged if r["rows"] == 0})
     if empty:
         _log(f"skipping {len(empty)} empty staged family-season(s), never published: {empty}")

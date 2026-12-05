@@ -389,6 +389,47 @@ def _main_kwargs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *flags: str) -
     return seen
 
 
+def test_main_exits_nonzero_when_a_real_capture_fails(tmp_path: Path) -> None:
+    """Any failed game fails the run: a season that still builds must not exit 0.
+
+    Real data: the captured 2024-25 leaguegamelog plus a real pbpv3 capture cut short,
+    the shape a partial raw write leaves behind.
+    """
+    raw = tmp_path / "raw"
+    gamelog = raw / "nba_stats" / "json" / "leaguegamelog" / "2025"
+    gamelog.mkdir(parents=True)
+    shutil.copy(
+        FIXTURE_RAW / "nba_stats" / "json" / "leaguegamelog" / "2025" / "regular-season.json",
+        gamelog / "regular-season.json",
+    )
+    pbp = raw / "nba_stats" / "json" / "pbpv3"
+    pbp.mkdir(parents=True)
+    whole = (FIXTURE_RAW / "nba_stats" / "json" / "pbpv3" / "0022300001.json").read_bytes()
+    (pbp / "0022400001.json").write_bytes(whole[: len(whole) // 2])
+
+    argv = ["-s", "2025", "-e", "2025", "--raw-root", str(raw), "--staging", str(tmp_path / "s")]
+    argv += ["--cache-dir", str(tmp_path / "c"), "--allow-unpinned-cache"]
+    assert vb.main(argv) == 1
+    summary = vb.read_summary(tmp_path / "s", 2025)
+    # The season itself built: only the game-level count can carry the failure.
+    assert summary["status"] == "built"
+    assert summary["games_failed"] == 1 and summary["failed_sample"] == ["0022400001"]
+
+
+def test_main_exits_nonzero_when_an_earlier_season_failed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A clean final season must not hide failed games in an earlier one."""
+
+    def fake_build_season(raw_root, season, staging, cache_root, **kw):  # noqa: ANN001, ANN202
+        return {"season": season, "status": "built", "games_failed": 2 if season == 2006 else 0}
+
+    monkeypatch.setattr(vb, "build_season", fake_build_season)
+    monkeypatch.setattr(vb, "_log_cache_identity", lambda *a, **k: None)
+    (tmp_path / "raw" / "nba_stats" / "json").mkdir(parents=True)
+    argv = ["-s", "2006", "-e", "2007", "--raw-root", str(tmp_path / "raw")]
+    argv += ["--staging", str(tmp_path / "s"), "--cache-dir", str(tmp_path / "c")]
+    assert vb.main(argv) == 1
+
+
 def test_main_passes_allow_unpinned_cache_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _main_kwargs(tmp_path / "a", monkeypatch)["allow_unpinned"] is False
     assert _main_kwargs(tmp_path / "b", monkeypatch, "--allow-unpinned-cache")["allow_unpinned"] is True

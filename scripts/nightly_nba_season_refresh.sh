@@ -34,6 +34,14 @@ set -uo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR" || exit 1
 
+# One run at a time: two nightlies, or a nightly and a manual run, would race on
+# v3_staging (parquets, build summary), the cutover receipts and the release assets.
+# The v3 operator wrappers take the same lock (scripts/_season_refresh_lib.sh). Held
+# lock = WARN with its age + EXIT=1, so a hung run is noticed, not skipped silently.
+# shellcheck source=scripts/_season_refresh_lib.sh
+source "${REPO_DIR}/scripts/_season_refresh_lib.sh"
+sdv_season_lock "${REPO_DIR}"
+
 # Pull before the venv sync below, so a merged pin bump is installed before its code runs.
 git pull -q --ff-only || echo "WARN: git pull failed -- continuing on the checked-out tree"
 
@@ -98,16 +106,17 @@ git config --local user.name "Github Action" >/dev/null 2>&1 || true
 # already equal the release asset names (nba_{family}_{season}.parquet).
 declare -A V3_KEY=([schedule]=schedules [play_by_play]=pbp [possessions]=possessions [lineups]=game_lineups)
 TREE_PATHS=()
-# Copy one built parquet into the tree dir -- never in a dry run, which publishes
-# nothing and so must not move the tracked tree either.
-tree_copy() {
-  [ -n "${EXECUTE}" ] && [ -s "$1" ] || return 0
-  mkdir -p "$2" && cp -f "$1" "$2/" && TREE_PATHS+=("$2")
-}
-
+# tree_copy (scripts/_season_refresh_lib.sh): copies only a parquet with rows; a 0-row
+# file would put a season in the tree that the release does not carry, and an
+# unreadable one sets rc=1 rather than reading as "no rows".
 rc=0
-captured=$(find "${RAW_ROOT}/nba_stats/json/playbyplayv3/${SEASON}" -name '*.json' 2>/dev/null | wc -l)
-if [ "${captured}" -eq 0 ]; then
+PBP_ROOT="${RAW_ROOT}/nba_stats/json/playbyplayv3"
+captured=$(find "${PBP_ROOT}/${SEASON}" -name '*.json' 2>/dev/null | wc -l)
+if [ ! -d "${PBP_ROOT}" ]; then
+  # A missing or unmounted raw checkout is not "nothing captured yet".
+  echo "FATAL v3: ${PBP_ROOT} does not exist -- is the raw checkout at ${RAW_ROOT}?"
+  rc=1
+elif [ "${captured}" -eq 0 ]; then
   echo "v3: no playbyplayv3 captured for ${SEASON} under ${RAW_ROOT} -- nothing to publish (not an error)"
 elif "$PY" -m nba_data_build.v3_backfill -s "$SEASON" -e "$SEASON" \
        --raw-root "$RAW_ROOT" --cache-dir "$CACHE_DIR" --rebuild; then
