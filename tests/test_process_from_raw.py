@@ -136,7 +136,10 @@ def test_process_game_empty_actions_builds_instead_of_raising(tmp_path):
     assert pg.lineups.is_empty()
     # The empty pbp frame still carries the documented schema (not a bare frame).
     assert "game_id" in pg.enriched_pbp.columns and "order_index" in pg.enriched_pbp.columns
-    assert "possession_start_type" in pg.enriched_pbp.columns  # and the possession context, typed and empty
+    # and the possession context, typed and empty
+    from sportsdataverse._basketball_possession_context import V3_CONTEXT_SCHEMA
+
+    assert {c: pg.enriched_pbp.schema[c] for c in V3_CONTEXT_SCHEMA} == dict(V3_CONTEXT_SCHEMA)
 
 
 def test_process_game_missing_capture_still_raises(tmp_path):
