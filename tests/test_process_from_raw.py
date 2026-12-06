@@ -20,6 +20,21 @@ def test_process_reads_raw_no_network():
     assert pn == sorted(pn) and pn[0] >= 1
 
 
+def test_process_adds_the_possession_context():
+    from sportsdataverse._basketball_possession_context import V3_CONTEXT_SCHEMA
+
+    pg = process_game(_ROOT, "0022300001")
+    pbp = pg.enriched_pbp
+    assert pbp.columns[-len(V3_CONTEXT_SCHEMA) :] == list(V3_CONTEXT_SCHEMA)
+    # every possession the engine built starts with a typed hand-over
+    starts = pbp.filter(pl.col("possession_number").is_not_null()).group_by("possession_number").agg(
+        pl.col("possession_start_type").first()
+    )
+    assert starts.height == pg.possessions.height and starts["possession_start_type"].null_count() == 0
+    # the period's first possessions start at the period start; the rest after a hand-over
+    assert set(starts["possession_start_type"]) >= {"period_start", "after_made_fg", "after_def_rebound"}
+
+
 def test_process_uses_quarter_box_source():
     # sdv-py @main now ships players_on_court_from_quarter_boxscores, so
     # _quarter_box_oncourt's import resolves and the preferred quarter-box path
@@ -121,6 +136,10 @@ def test_process_game_empty_actions_builds_instead_of_raising(tmp_path):
     assert pg.lineups.is_empty()
     # The empty pbp frame still carries the documented schema (not a bare frame).
     assert "game_id" in pg.enriched_pbp.columns and "order_index" in pg.enriched_pbp.columns
+    # and the possession context, typed and empty
+    from sportsdataverse._basketball_possession_context import V3_CONTEXT_SCHEMA
+
+    assert {c: pg.enriched_pbp.schema[c] for c in V3_CONTEXT_SCHEMA} == dict(V3_CONTEXT_SCHEMA)
 
 
 def test_process_game_missing_capture_still_raises(tmp_path):
