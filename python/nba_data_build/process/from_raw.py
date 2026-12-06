@@ -297,6 +297,7 @@ def process_game(root: Union[str, Path], game_id: str) -> ProcessedGame:
     """
     assert_pipeline_version()
 
+    from sportsdataverse._basketball_possession_context import v3_possession_context
     from sportsdataverse.nba.nba_enhanced_pbp import enhanced_pbp_from_payload
     from sportsdataverse.nba.nba_lineups import boxscore_home_away
     from sportsdataverse.nba.nba_pbp_constants import LINEUPS_SCHEMA
@@ -312,11 +313,12 @@ def process_game(root: Union[str, Path], game_id: str) -> ProcessedGame:
         # _period`` is only produced for games that HAVE pbp (period counts derive
         # from it), so reading it here would raise on a game that is simply empty
         # upstream. Empty frames, documented schemas, no plays invented.
-        empty = enhanced_pbp_from_payload(pbpv3)
+        no_poss = pl.DataFrame(schema=POSSESSIONS_SCHEMA)
+        empty = v3_possession_context(enhanced_pbp_from_payload(pbpv3), no_poss)
         return ProcessedGame(
             game_id=str(game_id),
             enriched_pbp=empty,
-            possessions=pl.DataFrame(schema=POSSESSIONS_SCHEMA),
+            possessions=no_poss,
             lineups=pl.DataFrame(schema=LINEUPS_SCHEMA),
         )
 
@@ -338,7 +340,9 @@ def process_game(root: Union[str, Path], game_id: str) -> ProcessedGame:
         build_possessions(enh), oc, enh, home_team_id=home
     ).with_columns(pl.lit(used).alias("lineup_source"))
 
-    enriched_pbp = _attach_running_possession(enh, poss)
+    # possession context (start type, ATO, seconds in, putback, and-one, free-throw trips, heave, clutch, foul to
+    # give, intentional foul) on the engine's own possessions
+    enriched_pbp = v3_possession_context(_attach_running_possession(enh, poss), poss)
 
     return ProcessedGame(
         game_id=str(game_id),
