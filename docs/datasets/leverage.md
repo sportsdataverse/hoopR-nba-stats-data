@@ -34,10 +34,10 @@ From stats.nba.com `leverageleaders`, the endpoint behind nba.com's Inside the G
 | `offense` | Float64 | Leverage on offense. |
 | `defense` | Float64 | Leverage on defense. |
 | `full` | Float64 | Leverage overall (nba.com's FULL, the headline leverage number). |
-| `shooting` | Float64 |  |
+| `shooting` | Float64 | Leverage from shooting. |
 | `turnovers` | Float64 |  |
-| `rebounds` | Float64 |  |
-| `creation` | Float64 |  |
+| `rebounds` | Float64 | Leverage from rebounding. |
+| `creation` | Float64 | Leverage from shot creation. |
 | `on_ball_def` | Float64 | Leverage from on-ball defense. |
 | `games_played` | Int64 |  |
 | `minutes` | Float64 |  |

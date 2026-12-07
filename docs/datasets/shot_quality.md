@@ -45,9 +45,9 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 | `avg_made_shot_quality_3pt` | Float64 |  |
 | `avg_missed_shot_quality_3pt` | Float64 |  |
 | `fg2m` | Int64 |  |
-| `fg2m_rank` | Int64 |  |
+| `fg2m_rank` | Int64 | Rank of `fg2m` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `fg2a` | Int64 |  |
-| `fg2a_rank` | Int64 |  |
+| `fg2a_rank` | Int64 | Rank of `fg2a` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `fg3m` | Int64 | Three-point field goals made. |
 | `fg3m_rank` | Int64 |  |
 | `fg3a` | Int64 | Three-point field goals attempted. |
@@ -65,25 +65,25 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 | `avg_shooter_speed` | Float64 |  |
 | `avg_rotation_degrees` | Float64 |  |
 | `avg_defender_pressure_score` | Float64 | Mean defender pressure score on the player's attempts. |
-| `avg_shot_quality_rank` | Int64 |  |
-| `avg_made_shot_quality_rank` | Int64 |  |
-| `avg_missed_shot_quality_rank` | Int64 |  |
-| `min_shot_quality_on_make_rank` | Int64 |  |
-| `avg_shot_quality_2pt_rank` | Int64 |  |
-| `avg_made_shot_quality_2pt_rank` | Int64 |  |
-| `avg_missed_shot_quality_2pt_rank` | Int64 |  |
-| `avg_shot_quality_3pt_rank` | Int64 |  |
-| `avg_made_shot_quality_3pt_rank` | Int64 |  |
-| `avg_missed_shot_quality_3pt_rank` | Int64 |  |
+| `avg_shot_quality_rank` | Int64 | Rank of `avg_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_made_shot_quality_rank` | Int64 | Rank of `avg_made_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_missed_shot_quality_rank` | Int64 | Rank of `avg_missed_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `min_shot_quality_on_make_rank` | Int64 | Rank of `min_shot_quality_on_make` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_shot_quality_2pt_rank` | Int64 | Rank of `avg_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_made_shot_quality_2pt_rank` | Int64 | Rank of `avg_made_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_missed_shot_quality_2pt_rank` | Int64 | Rank of `avg_missed_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_shot_quality_3pt_rank` | Int64 | Rank of `avg_shot_quality_3pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_made_shot_quality_3pt_rank` | Int64 | Rank of `avg_made_shot_quality_3pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_missed_shot_quality_3pt_rank` | Int64 | Rank of `avg_missed_shot_quality_3pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `fg_pct_rank` | Int64 |  |
-| `fg_pct_above_expected_rank` | Int64 |  |
+| `fg_pct_above_expected_rank` | Int64 | Rank of `fg_pct_above_expected` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `fg3_pct_rank` | Int64 |  |
-| `fg3_pct_above_expected_rank` | Int64 |  |
-| `avg_defensive_hand_height_rank` | Int64 |  |
-| `avg_defender_ball_distance_rank` | Int64 |  |
-| `avg_shooter_speed_rank` | Int64 |  |
-| `avg_rotation_degrees_rank` | Int64 |  |
-| `avg_defender_pressure_score_rank` | Int64 |  |
+| `fg3_pct_above_expected_rank` | Int64 | Rank of `fg3_pct_above_expected` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_defensive_hand_height_rank` | Int64 | Rank of `avg_defensive_hand_height` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_defender_ball_distance_rank` | Int64 | Rank of `avg_defender_ball_distance` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_shooter_speed_rank` | Int64 | Rank of `avg_shooter_speed` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_rotation_degrees_rank` | Int64 | Rank of `avg_rotation_degrees` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `avg_defender_pressure_score_rank` | Int64 | Rank of `avg_defender_pressure_score` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 
 ## Coverage
 

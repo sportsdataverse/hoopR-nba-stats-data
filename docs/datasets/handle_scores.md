@@ -35,9 +35,9 @@ From stats.nba.com `handlescore`, the endpoint behind nba.com's Inside the Game 
 | `away_team_name` | String | Away team nickname. |
 | `away_team_abbreviation` | String |  |
 | `period` | Int64 | Period number (1-4; 5+ = overtime). |
-| `possession` | Int64 |  |
-| `start_game_clock` | String |  |
-| `end_game_clock` | String |  |
+| `possession` | Int64 | Possession number within the game, as nba.com numbers it. |
+| `start_game_clock` | String | Game clock (period time left, "M:SS") when the handle starts. |
+| `end_game_clock` | String | Game clock (period time left, "M:SS") when the handle ends. |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `player_name` | String | Player display name as the stats API ships it ("LeBron James"). |
 | `team_id` | Int64 | stats.nba.com team id (e.g. 1610612737 = Atlanta Hawks). |
@@ -45,18 +45,18 @@ From stats.nba.com `handlescore`, the endpoint behind nba.com's Inside the Game 
 | `team_name` | String | Team nickname or full name as the source endpoint ships it. |
 | `team_abbreviation` | String | Three-letter team code ("ATL"). |
 | `handle_score` | Float64 | nba.com handle score of one handle (a ball-handler's possession segment); the endpoint serves only handles scoring 60 or more. |
-| `dribbles` | Int64 |  |
-| `through_legs_count` | Int64 |  |
-| `behind_back_count` | Int64 |  |
-| `hand_switch_count` | Int64 |  |
-| `total_maneuvers` | Int64 |  |
-| `spin_count` | Int64 |  |
+| `dribbles` | Int64 | Dribbles in the handle. |
+| `through_legs_count` | Int64 | Through-the-legs dribbles in the handle. |
+| `behind_back_count` | Int64 | Behind-the-back dribbles in the handle. |
+| `hand_switch_count` | Int64 | Hand switches in the handle. |
+| `total_maneuvers` | Int64 | Total dribble maneuvers nba.com counts in the handle. |
+| `spin_count` | Int64 | Spin moves in the handle. |
 | `total_distance` | Float64 |  |
 | `max_speed` | Float64 |  |
-| `start_distance_to_basket` | Float64 |  |
-| `end_distance_to_basket` | Float64 |  |
-| `net_distance_change` | Float64 |  |
-| `avg_primary_defender_distance` | Float64 |  |
+| `start_distance_to_basket` | Float64 | Ball handler's distance from the basket when the handle starts. |
+| `end_distance_to_basket` | Float64 | Ball handler's distance from the basket when the handle ends. |
+| `net_distance_change` | Float64 | Net change in the ball handler's distance to the basket over the handle. |
+| `avg_primary_defender_distance` | Float64 | Mean distance of the primary defender during the handle. |
 | `defender_on_ground` | Boolean |  |
 | `video_guid` | String | nba.com clip id of the handle; the other `video_*` columns are the clip's MP4 / HLS / thumbnail / caption URLs and `video_duration` its length (ms). |
 | `video_small_url` | String |  |

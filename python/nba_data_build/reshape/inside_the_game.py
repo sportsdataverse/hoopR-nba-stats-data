@@ -102,6 +102,17 @@ RENAMES: dict[str, dict[str, str] | None] = {
 #: a player; it publishes as null.
 _ZERO_IS_NULL = ("passer_id", "shooter_id")
 
+#: Season-type slugs a capture may carry: the engine sweeps Regular Season and
+#: Playoffs, and the API also answers PlayIn and IST. Zone defense adds its ``type``.
+#: Any other filename is a capture this builder was not written for, so it raises
+#: rather than binding rows nobody can label.
+SEASON_TYPES = ("regular-season", "playoffs", "playin", "ist")
+ZONE_TYPES = ("defense", "offense")
+
+#: Join keys a release must never ship empty (a renamed upstream id would otherwise
+#: publish as an all-null column that still passes the dtype check).
+_KEYS = ("player_id", "team_id", "game_id")
+
 
 def snake(name: str, mapping: dict[str, str] | None) -> str:
     """The published name of one upstream column."""
@@ -131,13 +142,19 @@ def _rows(payload: Any, key: str, rows_key: str) -> list[dict[str, Any]]:
 def _conform(df: pl.DataFrame, key: str) -> pl.DataFrame:
     """Cast to the declared schema (declared columns first, extras kept after)."""
     schema = polars_schema(key)
-    if "game_date" in df.columns:
+    if df.schema.get("game_date") == pl.String:
         # handle score "10/21/2025"; dunk score "12/4/2025 12:00:00 AM"
         df = df.with_columns(
             pl.col("game_date").str.split(" ").list.first().str.to_date("%m/%d/%Y")
         )
     if "game_id" in df.columns:
         df = df.with_columns(pl.col("game_id").cast(pl.Utf8).str.zfill(10))
+    for c, t in schema.items():
+        # a cast to Int64 truncates a fraction silently; an id or count that stops
+        # being whole is an upstream change to look at, not to round away
+        if t == pl.Int64 and c in df.columns and df.schema[c].is_float():
+            if df.filter(pl.col(c) % 1 != 0).height:
+                raise ValueError(f"{key}: {c} has fractional values, declared Int64")
     missing = [c for c in schema if c not in df.columns]
     extra = [c for c in df.columns if c not in schema]
     if missing or extra:
@@ -149,6 +166,9 @@ def _conform(df: pl.DataFrame, key: str) -> pl.DataFrame:
         ),
         *extra,
     )
+    for c in _KEYS:
+        if c in schema and df[c].null_count() == df.height:
+            raise ValueError(f"{key}: {c} is missing or all null upstream")
     present = [c for c in _ZERO_IS_NULL if c in df.columns]
     return df.with_columns(pl.when(pl.col(c) != 0).then(pl.col(c)).alias(c) for c in present)
 
@@ -171,6 +191,9 @@ def build_inside_the_game(root: str | Path, dataset: Dataset, season: int) -> pl
         df = pl.from_dicts(rows, infer_schema_length=None, strict=False)
         df = df.rename({c: snake(c, mapping) for c in df.columns})
         season_type, _, kind = stem.partition("_")
+        kinds = ZONE_TYPES if dataset.key == "zone_defense" else ("",)
+        if season_type not in SEASON_TYPES or kind not in kinds:
+            raise ValueError(f"{dataset.endpoint}/{season}/{stem}.json: unexpected capture variant")
         extra = {"season": season, "season_type": season_type}
         if dataset.key == "zone_defense":
             extra["type"] = kind

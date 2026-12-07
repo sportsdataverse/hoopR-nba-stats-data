@@ -31,9 +31,9 @@ From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Insid
 | `team_abbreviation` | String | Three-letter team code ("ATL"). |
 | `gp` | Int64 |  |
 | `poss` | Int64 |  |
-| `poss_zone` | Int64 |  |
+| `poss_zone` | Int64 | Possessions in zone (the team playing zone when `type` is defense, facing one when offense). |
 | `pct_poss_zone` | Float64 | Share of the team's possessions in zone (`poss_zone` / `poss`). |
-| `poss_zone_pts` | Int64 |  |
+| `poss_zone_pts` | Int64 | Points scored on the zone possessions. |
 | `pts_per_poss_zone` | Float64 | Points per possession on zone possessions (`_no_zone` for man). |
 | `pct_fga_2pt_zone` | Float64 |  |
 | `pct_fga_3pt_zone` | Float64 |  |
@@ -52,24 +52,24 @@ From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Insid
 | `fg_pct_no_zone` | Float64 |  |
 | `fg3_pct_no_zone` | Float64 |  |
 | `gp_rank` | Int64 |  |
-| `pct_poss_zone_rank` | Int64 |  |
-| `pts_per_poss_zone_rank` | Int64 |  |
-| `pct_fga_2pt_zone_rank` | Int64 |  |
-| `pct_fga_3pt_zone_rank` | Int64 |  |
-| `pct_tov_zone_rank` | Int64 |  |
-| `dreb_pct_zone_rank` | Int64 |  |
-| `oreb_pct_zone_rank` | Int64 |  |
-| `fg_pct_zone_rank` | Int64 |  |
-| `fg3_pct_zone_rank` | Int64 |  |
-| `pct_poss_no_zone_rank` | Int64 |  |
-| `pts_per_poss_no_zone_rank` | Int64 |  |
-| `pct_fga_2pt_no_zone_rank` | Int64 |  |
-| `pct_fga_3pt_no_zone_rank` | Int64 |  |
-| `pct_tov_no_zone_rank` | Int64 |  |
-| `dreb_pct_no_zone_rank` | Int64 |  |
-| `oreb_pct_no_zone_rank` | Int64 |  |
-| `fg_pct_no_zone_rank` | Int64 |  |
-| `fg3_pct_no_zone_rank` | Int64 |  |
+| `pct_poss_zone_rank` | Int64 | Rank of `pct_poss_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pts_per_poss_zone_rank` | Int64 | Rank of `pts_per_poss_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_fga_2pt_zone_rank` | Int64 | Rank of `pct_fga_2pt_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_fga_3pt_zone_rank` | Int64 | Rank of `pct_fga_3pt_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_tov_zone_rank` | Int64 | Rank of `pct_tov_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `dreb_pct_zone_rank` | Int64 | Rank of `dreb_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `oreb_pct_zone_rank` | Int64 | Rank of `oreb_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `fg_pct_zone_rank` | Int64 | Rank of `fg_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `fg3_pct_zone_rank` | Int64 | Rank of `fg3_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_poss_no_zone_rank` | Int64 | Rank of `pct_poss_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pts_per_poss_no_zone_rank` | Int64 | Rank of `pts_per_poss_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_fga_2pt_no_zone_rank` | Int64 | Rank of `pct_fga_2pt_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_fga_3pt_no_zone_rank` | Int64 | Rank of `pct_fga_3pt_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `pct_tov_no_zone_rank` | Int64 | Rank of `pct_tov_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `dreb_pct_no_zone_rank` | Int64 | Rank of `dreb_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `oreb_pct_no_zone_rank` | Int64 | Rank of `oreb_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `fg_pct_no_zone_rank` | Int64 | Rank of `fg_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `fg3_pct_no_zone_rank` | Int64 | Rank of `fg3_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 
 ## Coverage
 

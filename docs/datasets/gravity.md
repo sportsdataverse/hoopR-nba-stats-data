@@ -32,7 +32,7 @@ From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Ga
 | `team_abbreviation` | String | Three-letter team code ("ATL"). |
 | `team_name` | String | Team nickname or full name as the source endpoint ships it. |
 | `team_city` | String | Team city name. |
-| `frames` | Int64 |  |
+| `frames` | Int64 | Tracking frames the player's gravity is measured over (the denominator of `avg_gravity_score`). |
 | `gravity_score` | Float64 | nba.com gravity: how much defensive attention the player draws, summed over his tracked frames (`frames`); `avg_gravity_score` is per frame. The on/off ball x perimeter/interior columns split it by situation. |
 | `avg_gravity_score` | Float64 |  |
 | `on_ball_perimeter_frames` | Int64 |  |

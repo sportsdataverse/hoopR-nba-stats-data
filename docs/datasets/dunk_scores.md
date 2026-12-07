@@ -28,8 +28,8 @@ From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (n
 | `game_date` | Date | Game date as the source ships it (calendar date, US Eastern). |
 | `matchup` | String | Matchup string from the log ("ATL @ BOS" away, "ATL vs. BOS" home). |
 | `period` | Int64 | Period number (1-4; 5+ = overtime). |
-| `game_clock_time` | String |  |
-| `event_num` | Int64 |  |
+| `game_clock_time` | String | Game clock (period time left, "M:SS") at the dunk. |
+| `event_num` | Int64 | Play-by-play event number of the dunk in the game. |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `player_name` | String | Player display name as the stats API ships it ("LeBron James"). |
 | `first_name` | String |  |
@@ -39,21 +39,21 @@ From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (n
 | `team_city` | String | Team city name. |
 | `team_abbreviation` | String | Three-letter team code ("ATL"). |
 | `dunk_score` | Float64 | nba.com dunk score; `jump_subscore`, `power_subscore`, `style_subscore` and `defensive_contest_subscore` are its components. |
-| `jump_subscore` | Float64 |  |
-| `power_subscore` | Float64 |  |
-| `style_subscore` | Float64 |  |
-| `defensive_contest_subscore` | Float64 |  |
+| `jump_subscore` | Float64 | Dunk score component for the jump. |
+| `power_subscore` | Float64 | Dunk score component for power. |
+| `style_subscore` | Float64 | Dunk score component for style. |
+| `defensive_contest_subscore` | Float64 | Dunk score component for the defensive contest. |
 | `max_ball_height` | Float64 |  |
 | `ball_speed_through_rim` | Float64 |  |
 | `player_vertical` | Float64 |  |
 | `hang_time` | Float64 |  |
 | `takeoff_distance` | Float64 |  |
-| `reverse_dunk` | Boolean |  |
-| `dunk360` | Boolean |  |
-| `through_the_legs` | Boolean |  |
-| `alley_oop` | Boolean |  |
-| `tip_in` | Boolean |  |
-| `self_oop` | Boolean |  |
+| `reverse_dunk` | Boolean | True for a reverse dunk. |
+| `dunk360` | Boolean | True for a 360 dunk. |
+| `through_the_legs` | Boolean | True for a through-the-legs dunk. |
+| `alley_oop` | Boolean | True for an alley-oop. |
+| `tip_in` | Boolean | True for a tip-in dunk off a missed shot (`shooter_id` is the shooter). |
+| `self_oop` | Boolean | True for a self-lob. |
 | `player_rotation` | Float64 |  |
 | `player_lateral_speed` | Float64 |  |
 | `ball_distance_traveled` | Float64 |  |

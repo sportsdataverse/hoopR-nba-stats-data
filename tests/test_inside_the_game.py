@@ -148,3 +148,64 @@ def test_cli_writes_every_format_and_respects_floors(tmp_path, capsys):
             assert (tmp_path / tag / f"{key}_2026.{ext}").exists()
     back = pl.read_parquet(tmp_path / "nba_stats_handle_scores" / "handle_scores_2026.parquet")
     assert back["game_id"].dtype == pl.Utf8 and back["player_id"].dtype == pl.Int64
+
+
+def _one(tmp_path: Path, endpoint: str, stem: str, edit) -> Path:
+    """A one-payload store under ``tmp_path`` from a real fixture, rows edited."""
+    src = next((RAW / endpoint / "2026").glob("*.json"))
+    payload = json.loads(src.read_text())
+    rows_key = next(k for k, v in payload.items() if isinstance(v, list))
+    payload[rows_key] = [edit(dict(r)) for r in payload[rows_key][:2]]
+    d = tmp_path / endpoint / "2026"
+    d.mkdir(parents=True)
+    (d / f"{stem}.json").write_text(json.dumps(payload))
+    return tmp_path
+
+
+def test_integer_game_id_is_zero_padded(tmp_path):
+    root = _one(tmp_path, "handlescore", "regular-season", lambda r: {**r, "GAME_ID": 22500001})
+    df = build_inside_the_game(root, BY_KEY["handle_scores"], 2026)
+    assert df["game_id"].to_list() == ["0022500001", "0022500001"]
+
+
+def test_renamed_upstream_id_raises(tmp_path):
+    def drop(r):
+        r.pop("PLAYERID")
+        return r
+
+    root = _one(tmp_path, "gravityleaders", "regular-season", drop)
+    with pytest.raises(ValueError, match="player_id is missing or all null"):
+        build_inside_the_game(root, BY_KEY["gravity"], 2026)
+
+
+def test_fractional_int_column_raises(tmp_path):
+    root = _one(tmp_path, "handlescore", "playoffs", lambda r: {**r, "DRIBBLES": 7.5})
+    with pytest.raises(ValueError, match="dribbles has fractional values"):
+        build_inside_the_game(root, BY_KEY["handle_scores"], 2026)
+
+
+def test_whole_floats_cast_cleanly(tmp_path):
+    root = _one(tmp_path, "handlescore", "playoffs", lambda r: {**r, "DRIBBLES": 7.0})
+    df = build_inside_the_game(root, BY_KEY["handle_scores"], 2026)
+    assert df["dribbles"].dtype == pl.Int64 and df["dribbles"].to_list() == [7, 7]
+
+
+def test_null_game_date_is_tolerated(tmp_path):
+    root = _one(tmp_path, "dunkscoreleaders", "playoffs", lambda r: {**r, "gameDate": None})
+    df = build_inside_the_game(root, BY_KEY["dunk_scores"], 2026)
+    assert df["game_date"].dtype == pl.Date and df["game_date"].null_count() == 2
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "stem", "key"),
+    [
+        ("gravityleaders", "regular-season_totals", "gravity"),
+        ("gravityleaders", "preseason", "gravity"),
+        ("zonedefenseteamleaders", "regular-season", "zone_defense"),
+        ("zonedefenseteamleaders", "playoffs_man", "zone_defense"),
+    ],
+)
+def test_unexpected_capture_variant_raises(tmp_path, endpoint, stem, key):
+    root = _one(tmp_path, endpoint, stem, lambda r: r)
+    with pytest.raises(ValueError, match="unexpected capture variant"):
+        build_inside_the_game(root, BY_KEY[key], 2026)
