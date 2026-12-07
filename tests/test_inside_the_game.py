@@ -88,6 +88,11 @@ def test_dunk_scores_null_the_zero_ids():
     assert (df["passer_id"] == 0).sum() == 0 and (df["shooter_id"] == 0).sum() == 0
     # in this sample every dunk is unassisted and not a tip-in
     assert df["passer_id"].null_count() == df.height
+    # the names that go with a nulled id are nulled too, not left as ""
+    for side in ("passer", "shooter"):
+        for col in (f"{side}_name", f"{side}_first_name", f"{side}_last_name"):
+            assert df[col].is_null().to_list() == df[f"{side}_id"].is_null().to_list()
+    assert df["shooter_id"].null_count() < df.height  # one tip-in keeps its shooter
 
 
 def test_dunk_passer_survives_when_present(tmp_path):
@@ -209,3 +214,42 @@ def test_unexpected_capture_variant_raises(tmp_path, endpoint, stem, key):
     root = _one(tmp_path, endpoint, stem, lambda r: r)
     with pytest.raises(ValueError, match="unexpected capture variant"):
         build_inside_the_game(root, BY_KEY[key], 2026)
+
+
+def test_float_game_id_is_not_stringified_as_a_float(tmp_path):
+    root = _one(tmp_path, "handlescore", "regular-season", lambda r: {**r, "GAME_ID": 22500001.0})
+    df = build_inside_the_game(root, BY_KEY["handle_scores"], 2026)
+    assert df["game_id"].to_list() == ["0022500001", "0022500001"]
+
+
+def test_all_null_new_column_is_typed_string(tmp_path):
+    root = _one(tmp_path, "gravityleaders", "playoffs", lambda r: {**r, "NEWTHING": None})
+    df = build_inside_the_game(root, BY_KEY["gravity"], 2026)
+    assert df.schema["newthing"] == pl.String
+
+
+@pytest.mark.parametrize("body", ["{not json", '{"message": "An error has occurred."}'])
+def test_unreadable_variant_raises_instead_of_dropping_its_rows(tmp_path, body):
+    root = _one(tmp_path, "gravityleaders", "regular-season", lambda r: r)
+    (root / "gravityleaders" / "2026" / "playoffs.json").write_text(body)
+    with pytest.raises(ValueError, match="playoffs.json: no 'leaders' list"):
+        build_inside_the_game(root, BY_KEY["gravity"], 2026)
+
+
+def test_explicit_empty_variant_is_skipped(tmp_path):
+    root = _one(tmp_path, "gravityleaders", "playoffs", lambda r: r)
+    (root / "gravityleaders" / "2026" / "regular-season.json").write_text('{"leaders": []}')
+    df = build_inside_the_game(root, BY_KEY["gravity"], 2026)
+    assert df["season_type"].unique().to_list() == ["playoffs"]
+
+
+def test_one_variant_losing_its_id_raises_even_when_another_has_it(tmp_path):
+    def drop(r):
+        r.pop("PLAYERID")
+        return r
+
+    root = _one(tmp_path, "gravityleaders", "playoffs", drop)
+    src = RAW / "gravityleaders" / "2026" / "regular-season.json"
+    (root / "gravityleaders" / "2026" / "regular-season.json").write_text(src.read_text())
+    with pytest.raises(ValueError, match="playoffs.json: player_id is missing or all null"):
+        build_inside_the_game(root, BY_KEY["gravity"], 2026)

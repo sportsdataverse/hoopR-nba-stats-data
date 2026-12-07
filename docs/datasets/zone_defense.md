@@ -2,7 +2,7 @@
 
 NBA Stats Team Zone Defense from hoopR data repository — `zonedefenseteamleaders` (season-level).
 
-From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Inside the Game team zone defense page. One row per team per season type per `type`: `defense` is the team playing zone, `offense` the team facing one -- possessions, zone share, points per possession and the zone vs man shot mix, turnover, rebound and FG% splits, with ranks. `season_type` is `regular-season` or `playoffs`. Every team is listed. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
+From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Inside the Game team zone defense page. One row per team per season type per `type`: `defense` is the team playing zone, `offense` the team facing one -- possessions, zone share, points per possession and the zone vs man shot mix, turnover, rebound and FG% splits, with ranks. `season_type` is `regular-season` or `playoffs` (`playin` / `ist` when captured). Every team is listed. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
 
 | | |
 |---|---|
@@ -16,15 +16,15 @@ From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Insid
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
 | col_name | type | description |
 |---|---|---|
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
-| `season_type` | String | Season type the capture was made under ("Regular Season", "Playoffs", ...). |
-| `type` | String | zone_defense only: "defense" = the team playing zone defense, "offense" = the team on offense against a zone. The same 30 teams appear once per type. |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
+| `type` | String | zone_defense only: "defense" = the team playing zone defense, "offense" = the team on offense against a zone. Each participating team appears once per type (30 in the regular season, the playoff teams in the playoffs). |
 | `team_id` | Int64 | stats.nba.com team id (e.g. 1610612737 = Atlanta Hawks). |
 | `team_city` | String | Team city name. |
 | `team_name` | String | Team nickname or full name as the source endpoint ships it. |

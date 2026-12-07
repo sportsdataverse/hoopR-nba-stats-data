@@ -98,8 +98,9 @@ MASTERS = {
 PAGES: tuple[str, ...] = tuple(d.key for d in DATASETS) + tuple(MASTERS)
 
 AUTOMATION = (
-    "`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + "
-    "publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the "
+    "`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from "
+    "the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no "
+    "stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the "
     "stage-99 schedule master is restamped at the end of every run."
 )
 

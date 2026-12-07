@@ -28,7 +28,9 @@ season_id: >-
   stats.nba.com composite season id: season-type digit + start year
   ("22023" = 2023-24 regular season).
 season_type: >-
-  Season type the capture was made under ("Regular Season", "Playoffs", ...).
+  Season type the capture was made under, as the raw store's slug
+  (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when
+  captured).
 season_type_id: >-
   Season-type digit: the 3rd character of game_id (and the leading digit of
   season_id). 1 = preseason, 2 = regular season, 3 = All-Star, 4 = playoffs,
@@ -474,7 +476,8 @@ match_method: >-
 #     dunk_scores; stages 21-26) ----------------------------------------------------
 type: >-
   zone_defense only: "defense" = the team playing zone defense, "offense" = the
-  team on offense against a zone. The same 30 teams appear once per type.
+  team on offense against a zone. Each participating team appears once per type
+  (30 in the regular season, the playoff teams in the playoffs).
 avg_shot_quality: >-
   Mean expected field-goal percentage of the player's shot attempts (nba.com's
   shot quality model), all attempts; `_2pt` / `_3pt` split by shot value and
@@ -485,9 +488,10 @@ fg_pct_above_expected: >-
   than the shots' difficulty predicts. `fg3_pct_above_expected` for threes.
 avg_defender_pressure_score: Mean defender pressure score on the player's attempts.
 gravity_score: >-
-  nba.com gravity: how much defensive attention the player draws, summed over
-  his tracked frames (`frames`); `avg_gravity_score` is per frame. The on/off
-  ball x perimeter/interior columns split it by situation.
+  nba.com gravity: how much defensive attention the player draws over his
+  tracked frames (`frames`); `avg_gravity_score` is nba.com's average form (it
+  is not `gravity_score / frames`; nba.com does not publish the definition).
+  The on/off ball x perimeter/interior columns split it by situation.
 full: Leverage overall (nba.com's FULL, the headline leverage number).
 offense: Leverage on offense.
 defense: Leverage on defense.
@@ -514,7 +518,7 @@ fg2a_rank: Rank of `fg2a` among the endpoint's rows of the same season type (and
 avg_shot_quality_rank: Rank of `avg_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
 avg_made_shot_quality_rank: Rank of `avg_made_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
 avg_missed_shot_quality_rank: Rank of `avg_missed_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
-min_shot_quality_on_make_rank: Rank of `min_shot_quality_on_make` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+min_shot_quality_on_make_rank: Rank of `min_shot_quality_on_make` among the endpoint's rows of the same season type (and `type`), 1 = the LOWEST value.
 avg_shot_quality_2pt_rank: Rank of `avg_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
 avg_made_shot_quality_2pt_rank: Rank of `avg_made_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
 avg_missed_shot_quality_2pt_rank: Rank of `avg_missed_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
@@ -528,7 +532,7 @@ avg_defender_ball_distance_rank: Rank of `avg_defender_ball_distance` among the 
 avg_shooter_speed_rank: Rank of `avg_shooter_speed` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
 avg_rotation_degrees_rank: Rank of `avg_rotation_degrees` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
 avg_defender_pressure_score_rank: Rank of `avg_defender_pressure_score` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
-frames: Tracking frames the player's gravity is measured over (the denominator of `avg_gravity_score`).
+frames: Tracking frames the player's gravity is measured over.
 shooting: Leverage from shooting.
 rebounds: Leverage from rebounding.
 creation: Leverage from shot creation.

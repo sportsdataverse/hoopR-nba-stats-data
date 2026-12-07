@@ -8,13 +8,13 @@ NBA Stats Coaches from hoopR data repository — `commonteamroster` (season-leve
 | **Release tag** | [`nba_stats_coaches`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_coaches) |
 | **File stem** | `coaches_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-08-13 (newest release asset) |
+| **Last published** | 2026-12-04 (newest release asset) |
 | **Tag created** | 2026-07-24 |
-| **Release assets** | 90 |
+| **Release assets** | 97 |
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
@@ -30,7 +30,7 @@ NBA Stats Coaches from hoopR data repository — `commonteamroster` (season-leve
 | `coach_type` | String |  |
 | `sort_sequence` | Int64 |  |
 | `sub_sort_sequence` | Int64 |  |
-| `season_type` | String | Season type the capture was made under ("Regular Season", "Playoffs", ...). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
 
 ## Coverage
 

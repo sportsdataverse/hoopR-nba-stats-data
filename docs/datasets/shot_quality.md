@@ -2,7 +2,7 @@
 
 NBA Stats Shot Quality Leaders from hoopR data repository — `shotqualityleaders` (season-level).
 
-From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside the Game shot difficulty page. One row per qualified shooter per season type: average shot quality (all, made, missed; 2PT and 3PT), FG% above expected, defender distance, hand height and pressure, with the league rank of each. `season_type` is `regular-season` or `playoffs`. The endpoint filters to qualified players server-side and no parameter lifts it (FGA >= 455 over 2025-26), so a player missing here was below the bar, not untracked. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
+From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside the Game shot difficulty page. One row per qualified shooter per season type: average shot quality (all, made, missed; 2PT and 3PT), FG% above expected, defender distance, hand height and pressure, with the league rank of each. `season_type` is `regular-season` or `playoffs` (`playin` / `ist` when captured). The endpoint filters to qualified players server-side and no parameter lifts it (the 2025-26 regular-season rows bottom out at FGA 455; the playoff bar is lower), so a player missing here was below the bar, not untracked. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
 
 | | |
 |---|---|
@@ -16,14 +16,14 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
 | col_name | type | description |
 |---|---|---|
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
-| `season_type` | String | Season type the capture was made under ("Regular Season", "Playoffs", ...). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `first_name` | String |  |
 | `last_name` | String |  |
@@ -68,7 +68,7 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 | `avg_shot_quality_rank` | Int64 | Rank of `avg_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `avg_made_shot_quality_rank` | Int64 | Rank of `avg_made_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `avg_missed_shot_quality_rank` | Int64 | Rank of `avg_missed_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
-| `min_shot_quality_on_make_rank` | Int64 | Rank of `min_shot_quality_on_make` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `min_shot_quality_on_make_rank` | Int64 | Rank of `min_shot_quality_on_make` among the endpoint's rows of the same season type (and `type`), 1 = the LOWEST value. |
 | `avg_shot_quality_2pt_rank` | Int64 | Rank of `avg_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `avg_made_shot_quality_2pt_rank` | Int64 | Rank of `avg_made_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `avg_missed_shot_quality_2pt_rank` | Int64 | Rank of `avg_missed_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |

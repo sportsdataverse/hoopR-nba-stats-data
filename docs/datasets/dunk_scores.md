@@ -2,7 +2,7 @@
 
 NBA Stats Dunk Scores from hoopR data repository — `dunkscoreleaders` (season-level).
 
-From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (no page of its own). One row per dunk: dunk score and its jump, power, style and contest subscores, ball and body tracking, the lob passer on an alley-oop (`passer_id`) and the shooter whose miss a tip-in dunk put back (`shooter_id`), each null otherwise. `season_type` is `regular-season` or `playoffs`. Every dunk is listed. `game_id` is the zero-padded text id. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2024-25-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
+From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (no page of its own). One row per dunk: dunk score and its jump, power, style and contest subscores, ball and body tracking, the lob passer on an alley-oop (`passer_id`) and the shooter whose miss a tip-in dunk put back (`shooter_id`), each null otherwise. `season_type` is `regular-season` or `playoffs` (`playin` / `ist` when captured). Every dunk is listed. `game_id` is the zero-padded text id. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2024-25-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
 
 | | |
 |---|---|
@@ -16,14 +16,14 @@ From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (n
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
 | col_name | type | description |
 |---|---|---|
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
-| `season_type` | String | Season type the capture was made under ("Regular Season", "Playoffs", ...). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
 | `game_id` | String | stats.nba.com game id, zero-padded 10-char string ("0022300001"; the "00" prefix is the NBA league id, so the id must never round-trip through int). |
 | `game_date` | Date | Game date as the source ships it (calendar date, US Eastern). |
 | `matchup` | String | Matchup string from the log ("ATL @ BOS" away, "ATL vs. BOS" home). |

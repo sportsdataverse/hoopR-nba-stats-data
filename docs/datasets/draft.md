@@ -8,13 +8,13 @@ NBA Stats Draft History from hoopR data repository — `drafthistory` (season-le
 | **Release tag** | [`nba_stats_draft`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_draft) |
 | **File stem** | `draft_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-08-13 (newest release asset) |
+| **Last published** | 2026-11-08 (newest release asset) |
 | **Tag created** | 2026-08-12 |
-| **Release assets** | 90 |
+| **Release assets** | 95 |
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 

@@ -7,14 +7,14 @@ NBA Stats Game Rosters from hoopR data repository — `boxscoresummaryv2` (game-
 | **Builder** | [`python/nba_stats_11_game_rosters_creation.py`](../../python/nba_stats_11_game_rosters_creation.py) |
 | **Release tag** | [`nba_stats_game_rosters`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_rosters) |
 | **File stem** | `game_rosters_{season}.{parquet,csv,rds}` |
-| **Seasons built** | 1997–2026 (30 seasons) |
-| **Last published** | 2026-10-01 (newest release asset) |
+| **Seasons built** | 1997–2027 (31 seasons) |
+| **Last published** | 2026-12-06 (newest release asset) |
 | **Tag created** | 2026-07-24 |
-| **Release assets** | 94 |
+| **Release assets** | 97 |
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
@@ -66,3 +66,4 @@ NBA Stats Game Rosters from hoopR data repository — `boxscoresummaryv2` (game-
 | 2024 | 1,313 | 1,396 |
 | 2025 | 1,301 | 1,400 |
 | 2026 | 1,305 | 1,400 |
+| 2027 | 324 | 330 |

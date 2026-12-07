@@ -381,13 +381,15 @@ RELEASE_NOTES["nba_stats_injury_report"] = (
 
 _ITG = (
     "From stats.nba.com `{ep}`, {page}. "
-    "{grain} `season_type` is `regular-season` or `playoffs`. {qual}Ids are stats.nba.com "
+    "{grain} `season_type` is `regular-season` or `playoffs` (`playin` / `ist` when "
+    "captured). {qual}Ids are stats.nba.com "
     "ids (`player_id` / `team_id` Int64). Span {span}-present; nba.com serves no earlier "
     "season (HTTP 500). Seasons are END years (2026 = 2025-26)."
 )
 _LEADERS_QUAL = (
     "The endpoint filters to qualified players server-side and no parameter lifts it "
-    "({cut} over 2025-26), so a player missing here was below the bar, not untracked. "
+    "(the 2025-26 regular-season rows bottom out at {cut}; the playoff bar is lower), so "
+    "a player missing here was below the bar, not untracked. "
 )
 RELEASE_NOTES["nba_stats_shot_quality"] = _ITG.format(
     ep="shotqualityleaders",
@@ -395,15 +397,15 @@ RELEASE_NOTES["nba_stats_shot_quality"] = _ITG.format(
     grain="One row per qualified shooter per season type: average shot quality (all, made, "
     "missed; 2PT and 3PT), FG% above expected, defender distance, hand height and pressure, "
     "with the league rank of each.",
-    qual=_LEADERS_QUAL.format(cut="FGA >= 455"),
+    qual=_LEADERS_QUAL.format(cut="FGA 455"),
     span="2025-26",
 )
 RELEASE_NOTES["nba_stats_gravity"] = _ITG.format(
     ep="gravityleaders",
     page="the endpoint behind nba.com's Inside the Game gravity page",
     grain="One row per qualified player per season type: gravity score overall and on/off "
-    "ball x perimeter/interior (frames, total and per-frame average).",
-    qual=_LEADERS_QUAL.format(cut="GP >= 55 and 8.4 MPG"),
+    "ball x perimeter/interior (frames, score and average score).",
+    qual=_LEADERS_QUAL.format(cut="GP 55 and 8.4 MPG"),
     span="2025-26",
 )
 RELEASE_NOTES["nba_stats_leverage"] = _ITG.format(
@@ -411,7 +413,7 @@ RELEASE_NOTES["nba_stats_leverage"] = _ITG.format(
     page="the endpoint behind nba.com's Inside the Game leverage page",
     grain="One row per qualified player per season type: leverage overall (`full`), offense, "
     "defense and the shooting, creation, turnover, rebounding and on-ball-defense components.",
-    qual=_LEADERS_QUAL.format(cut="GP >= 57 and 8.5 MPG"),
+    qual=_LEADERS_QUAL.format(cut="GP 57 and 8.5 MPG"),
     span="2025-26",
 )
 RELEASE_NOTES["nba_stats_zone_defense"] = _ITG.format(
