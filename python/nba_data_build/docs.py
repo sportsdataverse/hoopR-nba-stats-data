@@ -76,6 +76,12 @@ BUILDER = {
     "metric_curves": "python/nba_stats_18_metric_curves_creation.py",
     "injury_report": "python/nba_stats_19_injury_report_creation.py",
     "team_game_logs": "python/nba_stats_20_team_game_logs_creation.py",
+    "shot_quality": "python/nba_stats_21_shot_quality_creation.py",
+    "gravity": "python/nba_stats_22_gravity_creation.py",
+    "leverage": "python/nba_stats_23_leverage_creation.py",
+    "zone_defense": "python/nba_stats_24_zone_defense_creation.py",
+    "handle_scores": "python/nba_stats_25_handle_scores_creation.py",
+    "dunk_scores": "python/nba_stats_26_dunk_scores_creation.py",
     "schedule_master": "python/nba_stats_99_schedule_master_creation.py",
     "games_in_data_repo": "python/nba_stats_99_schedule_master_creation.py",
 }

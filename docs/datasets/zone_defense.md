@@ -1,0 +1,76 @@
+# `zone_defense`
+
+NBA Stats Team Zone Defense from hoopR data repository — `zonedefenseteamleaders` (season-level).
+
+From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Inside the Game team zone defense page. One row per team per season type per `type`: `defense` is the team playing zone, `offense` the team facing one -- possessions, zone share, points per possession and the zone vs man shot mix, turnover, rebound and FG% splits, with ranks. `season_type` is `regular-season` or `playoffs`. Every team is listed. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
+
+| | |
+|---|---|
+| **Builder** | [`python/nba_stats_24_zone_defense_creation.py`](../../python/nba_stats_24_zone_defense_creation.py) |
+| **Release tag** | [`nba_stats_zone_defense`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_zone_defense) |
+| **File stem** | `zone_defense_{season}.{parquet,csv,rds}` |
+| **Seasons built** | — |
+| **Last published** | — (newest release asset) |
+| **Tag created** | — |
+| **Release assets** | — |
+
+## Automation
+
+`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+
+## Columns
+
+| col_name | type | description |
+|---|---|---|
+| `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
+| `season_type` | String | Season type the capture was made under ("Regular Season", "Playoffs", ...). |
+| `type` | String | zone_defense only: "defense" = the team playing zone defense, "offense" = the team on offense against a zone. The same 30 teams appear once per type. |
+| `team_id` | Int64 | stats.nba.com team id (e.g. 1610612737 = Atlanta Hawks). |
+| `team_city` | String | Team city name. |
+| `team_name` | String | Team nickname or full name as the source endpoint ships it. |
+| `team_abbreviation` | String | Three-letter team code ("ATL"). |
+| `gp` | Int64 |  |
+| `poss` | Int64 |  |
+| `poss_zone` | Int64 |  |
+| `pct_poss_zone` | Float64 | Share of the team's possessions in zone (`poss_zone` / `poss`). |
+| `poss_zone_pts` | Int64 |  |
+| `pts_per_poss_zone` | Float64 | Points per possession on zone possessions (`_no_zone` for man). |
+| `pct_fga_2pt_zone` | Float64 |  |
+| `pct_fga_3pt_zone` | Float64 |  |
+| `pct_tov_zone` | Float64 |  |
+| `dreb_pct_zone` | Float64 |  |
+| `oreb_pct_zone` | Float64 |  |
+| `fg_pct_zone` | Float64 |  |
+| `fg3_pct_zone` | Float64 |  |
+| `pct_poss_no_zone` | Float64 |  |
+| `pts_per_poss_no_zone` | Float64 |  |
+| `pct_fga_2pt_no_zone` | Float64 |  |
+| `pct_fga_3pt_no_zone` | Float64 |  |
+| `pct_tov_no_zone` | Float64 |  |
+| `dreb_pct_no_zone` | Float64 |  |
+| `oreb_pct_no_zone` | Float64 |  |
+| `fg_pct_no_zone` | Float64 |  |
+| `fg3_pct_no_zone` | Float64 |  |
+| `gp_rank` | Int64 |  |
+| `pct_poss_zone_rank` | Int64 |  |
+| `pts_per_poss_zone_rank` | Int64 |  |
+| `pct_fga_2pt_zone_rank` | Int64 |  |
+| `pct_fga_3pt_zone_rank` | Int64 |  |
+| `pct_tov_zone_rank` | Int64 |  |
+| `dreb_pct_zone_rank` | Int64 |  |
+| `oreb_pct_zone_rank` | Int64 |  |
+| `fg_pct_zone_rank` | Int64 |  |
+| `fg3_pct_zone_rank` | Int64 |  |
+| `pct_poss_no_zone_rank` | Int64 |  |
+| `pts_per_poss_no_zone_rank` | Int64 |  |
+| `pct_fga_2pt_no_zone_rank` | Int64 |  |
+| `pct_fga_3pt_no_zone_rank` | Int64 |  |
+| `pct_tov_no_zone_rank` | Int64 |  |
+| `dreb_pct_no_zone_rank` | Int64 |  |
+| `oreb_pct_no_zone_rank` | Int64 |  |
+| `fg_pct_no_zone_rank` | Int64 |  |
+| `fg3_pct_no_zone_rank` | Int64 |  |
+
+## Coverage
+
+_Coverage is tracked per release asset on [`nba_stats_zone_defense`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_zone_defense)._

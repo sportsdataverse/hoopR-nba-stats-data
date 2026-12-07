@@ -240,6 +240,75 @@ DATASETS: tuple[Dataset, ...] = (
         f"NBA Stats Team Game Logs {_R}",
         player_or_team="T",
     ),
+    # -- nba.com Inside the Game (stages 21-26, 2026-12-07) --------------------------
+    #
+    # Flat `{params, <rows key>: [...]}` payloads, not resultSets: built by
+    # reshape/inside_the_game.py, `result_set` naming the rows key. Every one answers
+    # HTTP 500 before 2025-26 (dunk score: 2024-25), hence the floors.
+    Dataset(
+        "shot_quality",
+        "shotqualityleaders",
+        "shots",
+        "shot_quality",
+        "nba_stats_shot_quality",
+        f"NBA Stats Shot Quality Leaders {_R}",
+        season_floor=2026,
+    ),
+    Dataset(
+        "gravity",
+        "gravityleaders",
+        "leaders",
+        "gravity",
+        "nba_stats_gravity",
+        f"NBA Stats Gravity Leaders {_R}",
+        season_floor=2026,
+    ),
+    Dataset(
+        "leverage",
+        "leverageleaders",
+        "leaders",
+        "leverage",
+        "nba_stats_leverage",
+        f"NBA Stats Leverage Leaders {_R}",
+        season_floor=2026,
+    ),
+    Dataset(
+        "zone_defense",
+        "zonedefenseteamleaders",
+        "teamZoneDefense",
+        "zone_defense",
+        "nba_stats_zone_defense",
+        f"NBA Stats Team Zone Defense {_R}",
+        season_floor=2026,
+    ),
+    Dataset(
+        "handle_scores",
+        "handlescore",
+        "handleScores",
+        "handle_scores",
+        "nba_stats_handle_scores",
+        f"NBA Stats Handle Scores {_R}",
+        season_floor=2026,
+    ),
+    Dataset(
+        "dunk_scores",
+        "dunkscoreleaders",
+        "dunks",
+        "dunk_scores",
+        "nba_stats_dunk_scores",
+        f"NBA Stats Dunk Scores {_R}",
+        season_floor=2025,
+    ),
+)
+
+#: The Inside the Game datasets (reshape/inside_the_game.py builds them).
+INSIDE_THE_GAME: tuple[str, ...] = (
+    "shot_quality",
+    "gravity",
+    "leverage",
+    "zone_defense",
+    "handle_scores",
+    "dunk_scores",
 )
 
 #: Reader-facing description per release tag: the body a tag is created with
@@ -308,6 +377,69 @@ RELEASE_NOTES["nba_stats_injury_report"] = (
     "(`match_method` exact / family / league / roster, null when unmatched). Span "
     "2018-12-17 (the archive's first report) to present; seasons are END years "
     "(2019 = 2018-19)."
+)
+
+_ITG = (
+    "From stats.nba.com `{ep}`, {page}. "
+    "{grain} `season_type` is `regular-season` or `playoffs`. {qual}Ids are stats.nba.com "
+    "ids (`player_id` / `team_id` Int64). Span {span}-present; nba.com serves no earlier "
+    "season (HTTP 500). Seasons are END years (2026 = 2025-26)."
+)
+_LEADERS_QUAL = (
+    "The endpoint filters to qualified players server-side and no parameter lifts it "
+    "({cut} over 2025-26), so a player missing here was below the bar, not untracked. "
+)
+RELEASE_NOTES["nba_stats_shot_quality"] = _ITG.format(
+    ep="shotqualityleaders",
+    page="the endpoint behind nba.com's Inside the Game shot difficulty page",
+    grain="One row per qualified shooter per season type: average shot quality (all, made, "
+    "missed; 2PT and 3PT), FG% above expected, defender distance, hand height and pressure, "
+    "with the league rank of each.",
+    qual=_LEADERS_QUAL.format(cut="FGA >= 455"),
+    span="2025-26",
+)
+RELEASE_NOTES["nba_stats_gravity"] = _ITG.format(
+    ep="gravityleaders",
+    page="the endpoint behind nba.com's Inside the Game gravity page",
+    grain="One row per qualified player per season type: gravity score overall and on/off "
+    "ball x perimeter/interior (frames, total and per-frame average).",
+    qual=_LEADERS_QUAL.format(cut="GP >= 55 and 8.4 MPG"),
+    span="2025-26",
+)
+RELEASE_NOTES["nba_stats_leverage"] = _ITG.format(
+    ep="leverageleaders",
+    page="the endpoint behind nba.com's Inside the Game leverage page",
+    grain="One row per qualified player per season type: leverage overall (`full`), offense, "
+    "defense and the shooting, creation, turnover, rebounding and on-ball-defense components.",
+    qual=_LEADERS_QUAL.format(cut="GP >= 57 and 8.5 MPG"),
+    span="2025-26",
+)
+RELEASE_NOTES["nba_stats_zone_defense"] = _ITG.format(
+    ep="zonedefenseteamleaders",
+    page="the endpoint behind nba.com's Inside the Game team zone defense page",
+    grain="One row per team per season type per `type`: `defense` is the team playing zone, "
+    "`offense` the team facing one -- possessions, zone share, points per possession and the "
+    "zone vs man shot mix, turnover, rebound and FG% splits, with ranks.",
+    qual="Every team is listed. ",
+    span="2025-26",
+)
+RELEASE_NOTES["nba_stats_handle_scores"] = _ITG.format(
+    ep="handlescore",
+    page="the endpoint behind nba.com's Inside the Game handle score page",
+    grain="One row per handle (a ball-handler's possession segment): game, period and clock, "
+    "handle score, dribbles and moves, distance and speed, defender distance, and the clip "
+    "(`video_*` URLs).",
+    qual="Only handles scoring 60 or more are served. `game_id` is the zero-padded text id. ",
+    span="2025-26",
+)
+RELEASE_NOTES["nba_stats_dunk_scores"] = _ITG.format(
+    ep="dunkscoreleaders",
+    page="the Inside the Game family's dunk feed (no page of its own)",
+    grain="One row per dunk: dunk score and its jump, power, style and contest subscores, "
+    "ball and body tracking, the lob passer on an alley-oop (`passer_id`) and the shooter "
+    "whose miss a tip-in dunk put back (`shooter_id`), each null otherwise.",
+    qual="Every dunk is listed. `game_id` is the zero-padded text id. ",
+    span="2024-25",
 )
 
 BY_KEY: dict[str, Dataset] = {d.key: d for d in DATASETS}

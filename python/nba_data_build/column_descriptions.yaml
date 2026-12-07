@@ -469,3 +469,41 @@ match_method: >-
   that season), family (family name + first initial, unique on the team),
   league (name unique league-wide that season), roster (name on the team's
   roster, which also lists players who have not played), or null (unmatched).
+
+# --- Inside the Game (shot_quality, gravity, leverage, zone_defense, handle_scores,
+#     dunk_scores; stages 21-26) ----------------------------------------------------
+type: >-
+  zone_defense only: "defense" = the team playing zone defense, "offense" = the
+  team on offense against a zone. The same 30 teams appear once per type.
+avg_shot_quality: >-
+  Mean expected field-goal percentage of the player's shot attempts (nba.com's
+  shot quality model), all attempts; `_2pt` / `_3pt` split by shot value and
+  `avg_made_` / `avg_missed_` by result.
+min_shot_quality_on_make: Lowest shot quality among the player's made shots.
+fg_pct_above_expected: >-
+  Actual FG% minus the mean shot quality (expected FG%); positive = making more
+  than the shots' difficulty predicts. `fg3_pct_above_expected` for threes.
+avg_defender_pressure_score: Mean defender pressure score on the player's attempts.
+gravity_score: >-
+  nba.com gravity: how much defensive attention the player draws, summed over
+  his tracked frames (`frames`); `avg_gravity_score` is per frame. The on/off
+  ball x perimeter/interior columns split it by situation.
+full: Leverage overall (nba.com's FULL, the headline leverage number).
+offense: Leverage on offense.
+defense: Leverage on defense.
+on_ball_def: Leverage from on-ball defense.
+pct_poss_zone: Share of the team's possessions in zone (`poss_zone` / `poss`).
+pts_per_poss_zone: Points per possession on zone possessions (`_no_zone` for man).
+handle_score: >-
+  nba.com handle score of one handle (a ball-handler's possession segment);
+  the endpoint serves only handles scoring 60 or more.
+video_guid: >-
+  nba.com clip id of the handle; the other `video_*` columns are the clip's
+  MP4 / HLS / thumbnail / caption URLs and `video_duration` its length (ms).
+dunk_score: >-
+  nba.com dunk score; `jump_subscore`, `power_subscore`, `style_subscore` and
+  `defensive_contest_subscore` are its components.
+passer_id: Player id of the lob passer on an alley-oop; null on every other dunk.
+shooter_id: >-
+  Player id of the shooter whose miss the dunk tipped in (`tip_in`); null on
+  every other dunk.

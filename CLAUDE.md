@@ -177,6 +177,27 @@ is `datasets.RELEASE_NOTES`) and commits `nba_stats/metric_curves/parquet/` thro
 the processor's generic sync loop -- no driver change. Backfill 1997-2026 per
 season from the committed tree; no sdv-py loader yet (`PKG_FUNCTION` unlisted).
 
+**Inside the Game is stages 21-26** (2026-12-07): `shot_quality`, `gravity`,
+`leverage`, `zone_defense`, `handle_scores`, `dunk_scores`, from nba.com's tracking
+leaderboards (`shotqualityleaders`, `gravityleaders`, `leverageleaders`,
+`zonedefenseteamleaders`, `handlescore`, `dunkscoreleaders`). Their payloads are flat
+`{params, <rows key>: [...]}`, not `resultSets`, so `reshape/inside_the_game.py` builds
+them (`Dataset.result_set` names the rows key). The raw store files them as
+`{endpoint}/{E}/{regular-season|playoffs}.json`; zone defense adds the API's `type` as
+`_{defense|offense}` and publishes it as a `type` column, because the same 30 teams are
+measured twice. `season_floor` 2026 (every earlier season is HTTP 500; dunk score 2025).
+The leaders endpoints filter to qualified players server-side (2025-26: FGA >= 455 for
+shot quality, about 55 GP for gravity and leverage) and handle score serves only
+handles scoring 60+, so absence from these tables is not absence of tracking. Ids are
+Int64 (`passer_id` / `shooter_id` 0 publish as null), `game_id` zero-padded text,
+`game_date` a Date, handle score's `VIDEO_DATA` flattened to `video_*`. Tests run on
+real 2025-26 payloads in `tests/fixtures/inside_the_game/`. The tags carry nothing until
+`hoopR-nba-stats-raw` captures these endpoints (its sdv-py pin and `ENDPOINT_MIN_SEASON`
+floors); the daily processor then picks them up like any registry dataset. Backfill once
+captured: `python -m nba_data_build.reshape --root <raw>/nba_stats/json --seasons 2025 2026
+2027 --datasets shot_quality gravity leverage zone_defense handle_scores dunk_scores
+--publish`.
+
 **`boxscorematchupsv3` is stage 16, `game_matchups`, in the reshaper** -- not in
 `matchups_cli`. Its 25,732 PER-GAME payloads are the v3 envelope
 (`{meta, boxScoreMatchups}`), not the `resultSets` shape the season compiles
@@ -511,6 +532,12 @@ is a valid cadence but must be stated explicitly.
 | [`python/nba_stats_18_metric_curves_creation.py`](python/nba_stats_18_metric_curves_creation.py) | [`metric_curves`](docs/datasets/metric_curves.md) | [`nba_stats_metric_curves`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_metric_curves) | 2026-11-12 |
 | [`python/nba_stats_19_injury_report_creation.py`](python/nba_stats_19_injury_report_creation.py) | [`injury_report`](docs/datasets/injury_report.md) | [`nba_stats_injury_report`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_injury_report) | 2026-11-12 |
 | [`python/nba_stats_20_team_game_logs_creation.py`](python/nba_stats_20_team_game_logs_creation.py) | [`team_game_logs`](docs/datasets/team_game_logs.md) | [`nba_stats_team_game_logs`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_game_logs) | — |
+| [`python/nba_stats_21_shot_quality_creation.py`](python/nba_stats_21_shot_quality_creation.py) | [`shot_quality`](docs/datasets/shot_quality.md) | [`nba_stats_shot_quality`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_shot_quality) | — |
+| [`python/nba_stats_22_gravity_creation.py`](python/nba_stats_22_gravity_creation.py) | [`gravity`](docs/datasets/gravity.md) | [`nba_stats_gravity`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_gravity) | — |
+| [`python/nba_stats_23_leverage_creation.py`](python/nba_stats_23_leverage_creation.py) | [`leverage`](docs/datasets/leverage.md) | [`nba_stats_leverage`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_leverage) | — |
+| [`python/nba_stats_24_zone_defense_creation.py`](python/nba_stats_24_zone_defense_creation.py) | [`zone_defense`](docs/datasets/zone_defense.md) | [`nba_stats_zone_defense`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_zone_defense) | — |
+| [`python/nba_stats_25_handle_scores_creation.py`](python/nba_stats_25_handle_scores_creation.py) | [`handle_scores`](docs/datasets/handle_scores.md) | [`nba_stats_handle_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_handle_scores) | — |
+| [`python/nba_stats_26_dunk_scores_creation.py`](python/nba_stats_26_dunk_scores_creation.py) | [`dunk_scores`](docs/datasets/dunk_scores.md) | [`nba_stats_dunk_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_dunk_scores) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`schedule_master`](docs/datasets/schedule_master.md) | `nba_stats/nba_stats_schedule_master.parquet` (committed) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`games_in_data_repo`](docs/datasets/games_in_data_repo.md) | `nba_stats/nba_stats_games_in_data_repo.parquet` (committed) | — |
 <!-- END GENERATED: datasets -->
