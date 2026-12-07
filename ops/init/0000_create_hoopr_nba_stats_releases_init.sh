@@ -46,6 +46,13 @@ create_release "nba_stats_coaches"             "NBA Coaches Data (from stats.nba
 create_release "nba_stats_draft"               "NBA Draft Data (from stats.nba.com)"
 create_release "nba_stats_player_game_logs"    "NBA Player Game Logs Data (from stats.nba.com)"
 create_release "nba_stats_team_game_logs"      "NBA Team Game Logs Data (from stats.nba.com)"
+# Stages 21-26 (2026-12-07): nba.com Inside the Game, 2025-26 on (dunk score 2024-25).
+create_release "nba_stats_shot_quality"        "NBA Shot Quality Leaders Data (from stats.nba.com Inside the Game)"
+create_release "nba_stats_gravity"             "NBA Gravity Leaders Data (from stats.nba.com Inside the Game)"
+create_release "nba_stats_leverage"            "NBA Leverage Leaders Data (from stats.nba.com Inside the Game)"
+create_release "nba_stats_zone_defense"        "NBA Team Zone Defense Data (from stats.nba.com Inside the Game)"
+create_release "nba_stats_handle_scores"       "NBA Handle Scores Data (from stats.nba.com Inside the Game)"
+create_release "nba_stats_dunk_scores"         "NBA Dunk Scores Data (from stats.nba.com Inside the Game)"
 create_release "nba_stats_game_rosters"        "NBA Game Rosters Data (from stats.nba.com)"
 create_release "nba_stats_officials"           "NBA Officials Data (from stats.nba.com)"
 create_release "nba_stats_shots"               "NBA Shots Data (from stats.nba.com)"

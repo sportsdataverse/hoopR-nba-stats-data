@@ -1247,6 +1247,306 @@ class InjuryReport(NbaStatsDataset):
     match_method: Optional[str] = None
 
 
+class ShotQuality(NbaStatsDataset):
+    """`shot_quality` -- `shotqualityleaders`, one row per qualified shooter per season type."""
+
+    season: Optional[int] = None
+    season_type: Optional[str] = None
+    player_id: Optional[int] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    player_name: Optional[str] = None
+    jersey_num: Optional[str] = None
+    position: Optional[str] = None
+    team_id: Optional[int] = None
+    team_city: Optional[str] = None
+    team_name: Optional[str] = None
+    team_abbreviation: Optional[str] = None
+    avg_shot_quality: Optional[float] = None
+    avg_made_shot_quality: Optional[float] = None
+    avg_missed_shot_quality: Optional[float] = None
+    min_shot_quality_on_make: Optional[float] = None
+    avg_shot_quality_2pt: Optional[float] = None
+    avg_made_shot_quality_2pt: Optional[float] = None
+    avg_missed_shot_quality_2pt: Optional[float] = None
+    avg_shot_quality_3pt: Optional[float] = None
+    avg_made_shot_quality_3pt: Optional[float] = None
+    avg_missed_shot_quality_3pt: Optional[float] = None
+    fg2m: Optional[int] = None
+    fg2m_rank: Optional[int] = None
+    fg2a: Optional[int] = None
+    fg2a_rank: Optional[int] = None
+    fg3m: Optional[int] = None
+    fg3m_rank: Optional[int] = None
+    fg3a: Optional[int] = None
+    fg3a_rank: Optional[int] = None
+    fgm: Optional[int] = None
+    fgm_rank: Optional[int] = None
+    fga: Optional[int] = None
+    fga_rank: Optional[int] = None
+    fg_pct: Optional[float] = None
+    fg_pct_above_expected: Optional[float] = None
+    fg3_pct: Optional[float] = None
+    fg3_pct_above_expected: Optional[float] = None
+    avg_defensive_hand_height: Optional[float] = None
+    avg_defender_ball_distance: Optional[float] = None
+    avg_shooter_speed: Optional[float] = None
+    avg_rotation_degrees: Optional[float] = None
+    avg_defender_pressure_score: Optional[float] = None
+    avg_shot_quality_rank: Optional[int] = None
+    avg_made_shot_quality_rank: Optional[int] = None
+    avg_missed_shot_quality_rank: Optional[int] = None
+    min_shot_quality_on_make_rank: Optional[int] = None
+    avg_shot_quality_2pt_rank: Optional[int] = None
+    avg_made_shot_quality_2pt_rank: Optional[int] = None
+    avg_missed_shot_quality_2pt_rank: Optional[int] = None
+    avg_shot_quality_3pt_rank: Optional[int] = None
+    avg_made_shot_quality_3pt_rank: Optional[int] = None
+    avg_missed_shot_quality_3pt_rank: Optional[int] = None
+    fg_pct_rank: Optional[int] = None
+    fg_pct_above_expected_rank: Optional[int] = None
+    fg3_pct_rank: Optional[int] = None
+    fg3_pct_above_expected_rank: Optional[int] = None
+    avg_defensive_hand_height_rank: Optional[int] = None
+    avg_defender_ball_distance_rank: Optional[int] = None
+    avg_shooter_speed_rank: Optional[int] = None
+    avg_rotation_degrees_rank: Optional[int] = None
+    avg_defender_pressure_score_rank: Optional[int] = None
+
+
+class Gravity(NbaStatsDataset):
+    """`gravity` -- `gravityleaders`, one row per qualified player per season type."""
+
+    season: Optional[int] = None
+    season_type: Optional[str] = None
+    player_id: Optional[int] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    jersey_num: Optional[str] = None
+    team_id: Optional[int] = None
+    team_abbreviation: Optional[str] = None
+    team_name: Optional[str] = None
+    team_city: Optional[str] = None
+    frames: Optional[int] = None
+    gravity_score: Optional[float] = None
+    avg_gravity_score: Optional[float] = None
+    on_ball_perimeter_frames: Optional[int] = None
+    on_ball_perimeter_gravity_score: Optional[float] = None
+    avg_on_ball_perimeter_gravity_score: Optional[float] = None
+    off_ball_perimeter_frames: Optional[int] = None
+    off_ball_perimeter_gravity_score: Optional[float] = None
+    avg_off_ball_perimeter_gravity_score: Optional[float] = None
+    on_ball_interior_frames: Optional[int] = None
+    on_ball_interior_gravity_score: Optional[float] = None
+    avg_on_ball_interior_gravity_score: Optional[float] = None
+    off_ball_interior_frames: Optional[int] = None
+    off_ball_interior_gravity_score: Optional[float] = None
+    avg_off_ball_interior_gravity_score: Optional[float] = None
+    games_played: Optional[int] = None
+    minutes: Optional[float] = None
+    pts: Optional[float] = None
+    reb: Optional[float] = None
+    ast: Optional[float] = None
+
+
+class Leverage(NbaStatsDataset):
+    """`leverage` -- `leverageleaders`, one row per qualified player per season type."""
+
+    season: Optional[int] = None
+    season_type: Optional[str] = None
+    player_id: Optional[int] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    team_id: Optional[int] = None
+    team_abbreviation: Optional[str] = None
+    team_name: Optional[str] = None
+    team_city: Optional[str] = None
+    offense: Optional[float] = None
+    defense: Optional[float] = None
+    full: Optional[float] = None
+    shooting: Optional[float] = None
+    turnovers: Optional[float] = None
+    rebounds: Optional[float] = None
+    creation: Optional[float] = None
+    on_ball_def: Optional[float] = None
+    games_played: Optional[int] = None
+    minutes: Optional[float] = None
+    pts: Optional[float] = None
+    reb: Optional[float] = None
+    ast: Optional[float] = None
+
+
+class ZoneDefense(NbaStatsDataset):
+    """`zone_defense` -- `zonedefenseteamleaders`, one row per team per season type per `type` (defense/offense)."""
+
+    season: Optional[int] = None
+    season_type: Optional[str] = None
+    type: Optional[str] = None
+    team_id: Optional[int] = None
+    team_city: Optional[str] = None
+    team_name: Optional[str] = None
+    team_abbreviation: Optional[str] = None
+    gp: Optional[int] = None
+    poss: Optional[int] = None
+    poss_zone: Optional[int] = None
+    pct_poss_zone: Optional[float] = None
+    poss_zone_pts: Optional[int] = None
+    pts_per_poss_zone: Optional[float] = None
+    pct_fga_2pt_zone: Optional[float] = None
+    pct_fga_3pt_zone: Optional[float] = None
+    pct_tov_zone: Optional[float] = None
+    dreb_pct_zone: Optional[float] = None
+    oreb_pct_zone: Optional[float] = None
+    fg_pct_zone: Optional[float] = None
+    fg3_pct_zone: Optional[float] = None
+    pct_poss_no_zone: Optional[float] = None
+    pts_per_poss_no_zone: Optional[float] = None
+    pct_fga_2pt_no_zone: Optional[float] = None
+    pct_fga_3pt_no_zone: Optional[float] = None
+    pct_tov_no_zone: Optional[float] = None
+    dreb_pct_no_zone: Optional[float] = None
+    oreb_pct_no_zone: Optional[float] = None
+    fg_pct_no_zone: Optional[float] = None
+    fg3_pct_no_zone: Optional[float] = None
+    gp_rank: Optional[int] = None
+    pct_poss_zone_rank: Optional[int] = None
+    pts_per_poss_zone_rank: Optional[int] = None
+    pct_fga_2pt_zone_rank: Optional[int] = None
+    pct_fga_3pt_zone_rank: Optional[int] = None
+    pct_tov_zone_rank: Optional[int] = None
+    dreb_pct_zone_rank: Optional[int] = None
+    oreb_pct_zone_rank: Optional[int] = None
+    fg_pct_zone_rank: Optional[int] = None
+    fg3_pct_zone_rank: Optional[int] = None
+    pct_poss_no_zone_rank: Optional[int] = None
+    pts_per_poss_no_zone_rank: Optional[int] = None
+    pct_fga_2pt_no_zone_rank: Optional[int] = None
+    pct_fga_3pt_no_zone_rank: Optional[int] = None
+    pct_tov_no_zone_rank: Optional[int] = None
+    dreb_pct_no_zone_rank: Optional[int] = None
+    oreb_pct_no_zone_rank: Optional[int] = None
+    fg_pct_no_zone_rank: Optional[int] = None
+    fg3_pct_no_zone_rank: Optional[int] = None
+
+
+class HandleScores(NbaStatsDataset):
+    """`handle_scores` -- `handlescore`, one row per handle (possession segment) scoring 60+, clip as `video_*`."""
+
+    season: Optional[int] = None
+    season_type: Optional[str] = None
+    game_id: Optional[str] = None
+    game_date: Optional[date] = None
+    home_team_id: Optional[int] = None
+    home_team_city: Optional[str] = None
+    home_team_name: Optional[str] = None
+    home_team_abbreviation: Optional[str] = None
+    away_team_id: Optional[int] = None
+    away_team_city: Optional[str] = None
+    away_team_name: Optional[str] = None
+    away_team_abbreviation: Optional[str] = None
+    period: Optional[int] = None
+    possession: Optional[int] = None
+    start_game_clock: Optional[str] = None
+    end_game_clock: Optional[str] = None
+    player_id: Optional[int] = None
+    player_name: Optional[str] = None
+    team_id: Optional[int] = None
+    team_city: Optional[str] = None
+    team_name: Optional[str] = None
+    team_abbreviation: Optional[str] = None
+    handle_score: Optional[float] = None
+    dribbles: Optional[int] = None
+    through_legs_count: Optional[int] = None
+    behind_back_count: Optional[int] = None
+    hand_switch_count: Optional[int] = None
+    total_maneuvers: Optional[int] = None
+    spin_count: Optional[int] = None
+    total_distance: Optional[float] = None
+    max_speed: Optional[float] = None
+    start_distance_to_basket: Optional[float] = None
+    end_distance_to_basket: Optional[float] = None
+    net_distance_change: Optional[float] = None
+    avg_primary_defender_distance: Optional[float] = None
+    defender_on_ground: Optional[bool] = None
+    video_guid: Optional[str] = None
+    video_small_url: Optional[str] = None
+    video_med_url: Optional[str] = None
+    video_large_url: Optional[str] = None
+    video_duration: Optional[int] = None
+    video_small_thumb: Optional[str] = None
+    video_med_thumb: Optional[str] = None
+    video_large_thumb: Optional[str] = None
+    video_vtt: Optional[str] = None
+    video_scc: Optional[str] = None
+    video_srt: Optional[str] = None
+    video_small_hls_url: Optional[str] = None
+    video_med_hls_url: Optional[str] = None
+    video_large_hls_url: Optional[str] = None
+    video_playlist: Optional[str] = None
+
+
+class DunkScores(NbaStatsDataset):
+    """`dunk_scores` -- `dunkscoreleaders`, one row per dunk."""
+
+    season: Optional[int] = None
+    season_type: Optional[str] = None
+    game_id: Optional[str] = None
+    game_date: Optional[date] = None
+    matchup: Optional[str] = None
+    period: Optional[int] = None
+    game_clock_time: Optional[str] = None
+    event_num: Optional[int] = None
+    player_id: Optional[int] = None
+    player_name: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    team_id: Optional[int] = None
+    team_name: Optional[str] = None
+    team_city: Optional[str] = None
+    team_abbreviation: Optional[str] = None
+    dunk_score: Optional[float] = None
+    jump_subscore: Optional[float] = None
+    power_subscore: Optional[float] = None
+    style_subscore: Optional[float] = None
+    defensive_contest_subscore: Optional[float] = None
+    max_ball_height: Optional[float] = None
+    ball_speed_through_rim: Optional[float] = None
+    player_vertical: Optional[float] = None
+    hang_time: Optional[float] = None
+    takeoff_distance: Optional[float] = None
+    reverse_dunk: Optional[bool] = None
+    dunk360: Optional[bool] = None
+    through_the_legs: Optional[bool] = None
+    alley_oop: Optional[bool] = None
+    tip_in: Optional[bool] = None
+    self_oop: Optional[bool] = None
+    player_rotation: Optional[float] = None
+    player_lateral_speed: Optional[float] = None
+    ball_distance_traveled: Optional[float] = None
+    ball_reach_back: Optional[float] = None
+    total_ball_acceleration: Optional[float] = None
+    dunking_hand: Optional[str] = None
+    jumping_foot: Optional[str] = None
+    pass_length: Optional[float] = None
+    catching_hand: Optional[str] = None
+    catch_distance: Optional[float] = None
+    lateral_catch_distance: Optional[float] = None
+    passer_id: Optional[int] = None
+    passer_name: Optional[str] = None
+    passer_first_name: Optional[str] = None
+    passer_last_name: Optional[str] = None
+    pass_release_point: Optional[str] = None
+    shooter_id: Optional[int] = None
+    shooter_name: Optional[str] = None
+    shooter_first_name: Optional[str] = None
+    shooter_last_name: Optional[str] = None
+    shot_release_point: Optional[str] = None
+    shot_length: Optional[float] = None
+    defensive_contest_level: Optional[float] = None
+    possible_attempted_charge: Optional[bool] = None
+    video_available: Optional[bool] = None
+
+
 MODELS: dict[str, type[NbaStatsDataset]] = {
     "standings": Standings,
     "player_season_stats": PlayerSeasonStats,
@@ -1266,6 +1566,12 @@ MODELS: dict[str, type[NbaStatsDataset]] = {
     "rolling_windows": RollingWindows,
     "metric_curves": MetricCurves,
     "injury_report": InjuryReport,
+    "shot_quality": ShotQuality,
+    "gravity": Gravity,
+    "leverage": Leverage,
+    "zone_defense": ZoneDefense,
+    "handle_scores": HandleScores,
+    "dunk_scores": DunkScores,
     "schedule_master": ScheduleMaster,
     "games_in_data_repo": GamesInDataRepo,
 }

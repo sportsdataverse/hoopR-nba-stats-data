@@ -28,7 +28,9 @@ season_id: >-
   stats.nba.com composite season id: season-type digit + start year
   ("22023" = 2023-24 regular season).
 season_type: >-
-  Season type the capture was made under ("Regular Season", "Playoffs", ...).
+  Season type the capture was made under, as the raw store's slug
+  (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint
+  captures them).
 season_type_id: >-
   Season-type digit: the 3rd character of game_id (and the leading digit of
   season_id). 1 = preseason, 2 = regular season, 3 = All-Star, 4 = playoffs,
@@ -469,3 +471,121 @@ match_method: >-
   that season), family (family name + first initial, unique on the team),
   league (name unique league-wide that season), roster (name on the team's
   roster, which also lists players who have not played), or null (unmatched).
+
+# --- Inside the Game (shot_quality, gravity, leverage, zone_defense, handle_scores,
+#     dunk_scores; stages 21-26) ----------------------------------------------------
+type: >-
+  zone_defense only: "defense" = the team playing zone defense, "offense" = the
+  team on offense against a zone. Each participating team appears once per type
+  (30 in the regular season, the playoff teams in the playoffs).
+avg_shot_quality: >-
+  Mean expected field-goal percentage of the player's shot attempts (nba.com's
+  shot quality model), all attempts; `_2pt` / `_3pt` split by shot value and
+  `avg_made_` / `avg_missed_` by result.
+min_shot_quality_on_make: Lowest shot quality among the player's made shots.
+fg_pct_above_expected: >-
+  Actual FG% minus the mean shot quality (expected FG%); positive = making more
+  than the shots' difficulty predicts. `fg3_pct_above_expected` for threes.
+avg_defender_pressure_score: Mean defender pressure score on the player's attempts.
+avg_rotation_degrees: >-
+  Mean shooter rotation (degrees). 0.0 on every 2025-26 row: nba.com does not
+  fill it yet, so `avg_rotation_degrees_rank` is 1 for everyone.
+games_played: Games the player appeared in, in this season type.
+avg_gravity_score: nba.com's average gravity score (see `gravity_score`).
+gravity_score: >-
+  nba.com gravity: how much defensive attention the player draws over his
+  tracked frames (`frames`); `avg_gravity_score` is nba.com's average form (it
+  is not `gravity_score / frames`; nba.com does not publish the definition).
+  The on/off ball x perimeter/interior columns split it by situation.
+full: Leverage overall (nba.com's FULL, the headline leverage number).
+offense: Leverage on offense.
+defense: Leverage on defense.
+on_ball_def: Leverage from on-ball defense.
+pct_poss_zone: Share of the team's possessions in zone (`poss_zone` / `poss`).
+pts_per_poss_zone: Points per possession on zone possessions (`_no_zone` for man).
+handle_score: >-
+  nba.com handle score of one handle (a ball-handler's possession segment);
+  the endpoint serves only handles scoring 60 or more.
+video_guid: >-
+  nba.com clip id of the handle; the other `video_*` columns are the clip's
+  MP4 / HLS / thumbnail / caption URLs and `video_duration` its length (ms).
+dunk_score: >-
+  nba.com dunk score; `jump_subscore`, `power_subscore`, `style_subscore` and
+  `defensive_contest_subscore` are its components.
+passer_id: Player id of the lob passer on an alley-oop; null on every other dunk.
+shooter_id: >-
+  Player id of the shooter whose miss the dunk tipped in (`tip_in`); null on
+  every other dunk.
+
+# --- Inside the Game, per-dataset columns (names no other dataset uses) ---
+fg2m_rank: >-
+  Meant as the rank of `fg2m` (1 = the highest), but nba.com fills the playoff
+  rows with the `fg2a` rank (equal to `fg2a_rank` on all 71 2025-26 playoff rows);
+  rank `fg2m` yourself for playoff rows.
+fg2a_rank: Rank of `fg2a` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_shot_quality_rank: Rank of `avg_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_made_shot_quality_rank: Rank of `avg_made_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_missed_shot_quality_rank: Rank of `avg_missed_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+min_shot_quality_on_make_rank: Rank of `min_shot_quality_on_make` among the endpoint's rows of the same season type (and `type`), 1 = the LOWEST value.
+avg_shot_quality_2pt_rank: Rank of `avg_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_made_shot_quality_2pt_rank: Rank of `avg_made_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_missed_shot_quality_2pt_rank: Rank of `avg_missed_shot_quality_2pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_shot_quality_3pt_rank: Rank of `avg_shot_quality_3pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_made_shot_quality_3pt_rank: Rank of `avg_made_shot_quality_3pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_missed_shot_quality_3pt_rank: Rank of `avg_missed_shot_quality_3pt` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+fg_pct_above_expected_rank: Rank of `fg_pct_above_expected` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+fg3_pct_above_expected_rank: Rank of `fg3_pct_above_expected` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_defensive_hand_height_rank: Rank of `avg_defensive_hand_height` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_defender_ball_distance_rank: Rank of `avg_defender_ball_distance` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_shooter_speed_rank: Rank of `avg_shooter_speed` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_rotation_degrees_rank: Rank of `avg_rotation_degrees` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+avg_defender_pressure_score_rank: Rank of `avg_defender_pressure_score` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+frames: Tracking frames the player's gravity is measured over.
+shooting: Leverage from shooting.
+rebounds: Leverage from rebounding.
+creation: Leverage from shot creation.
+poss_zone: Possessions in zone (the team playing zone when `type` is defense, facing one when offense).
+poss_zone_pts: Points scored on the zone possessions.
+pct_poss_zone_rank: Rank of `pct_poss_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pts_per_poss_zone_rank: Rank of `pts_per_poss_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_fga_2pt_zone_rank: Rank of `pct_fga_2pt_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_fga_3pt_zone_rank: Rank of `pct_fga_3pt_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_tov_zone_rank: Rank of `pct_tov_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+dreb_pct_zone_rank: Rank of `dreb_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+oreb_pct_zone_rank: Rank of `oreb_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+fg_pct_zone_rank: Rank of `fg_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+fg3_pct_zone_rank: Rank of `fg3_pct_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_poss_no_zone_rank: Rank of `pct_poss_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pts_per_poss_no_zone_rank: Rank of `pts_per_poss_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_fga_2pt_no_zone_rank: Rank of `pct_fga_2pt_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_fga_3pt_no_zone_rank: Rank of `pct_fga_3pt_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+pct_tov_no_zone_rank: Rank of `pct_tov_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+dreb_pct_no_zone_rank: Rank of `dreb_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+oreb_pct_no_zone_rank: Rank of `oreb_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+fg_pct_no_zone_rank: Rank of `fg_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+fg3_pct_no_zone_rank: Rank of `fg3_pct_no_zone` among the endpoint's rows of the same season type (and `type`), 1 = the highest value.
+possession: Possession number within the game, as nba.com numbers it.
+start_game_clock: Game clock (period time left, "M:SS") when the handle starts.
+end_game_clock: Game clock (period time left, "M:SS") when the handle ends.
+dribbles: Dribbles in the handle.
+through_legs_count: Through-the-legs dribbles in the handle.
+behind_back_count: Behind-the-back dribbles in the handle.
+hand_switch_count: Hand switches in the handle.
+total_maneuvers: Total dribble maneuvers nba.com counts in the handle.
+spin_count: Spin moves in the handle.
+start_distance_to_basket: Ball handler's distance from the basket when the handle starts.
+end_distance_to_basket: Ball handler's distance from the basket when the handle ends.
+net_distance_change: Net change in the ball handler's distance to the basket over the handle.
+avg_primary_defender_distance: Mean distance of the primary defender during the handle.
+game_clock_time: Game clock (period time left, "M:SS") at the dunk.
+event_num: Play-by-play event number of the dunk in the game.
+jump_subscore: Dunk score component for the jump.
+power_subscore: Dunk score component for power.
+style_subscore: Dunk score component for style.
+defensive_contest_subscore: Dunk score component for the defensive contest.
+reverse_dunk: True for a reverse dunk.
+dunk360: True for a 360 dunk.
+through_the_legs: True for a through-the-legs dunk.
+alley_oop: True for an alley-oop.
+tip_in: True for a tip-in dunk off a missed shot (`shooter_id` is the shooter).
+self_oop: True for a self-lob.

@@ -7,14 +7,14 @@ NBA Stats Player Boxscores from hoopR data repository — `boxscoretraditionalv3
 | **Builder** | [`python/nba_stats_13_player_boxscores_creation.py`](../../python/nba_stats_13_player_boxscores_creation.py) |
 | **Release tag** | [`nba_stats_player_boxscores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_boxscores) |
 | **File stem** | `player_boxscores_{season}.{parquet,csv,rds}` |
-| **Seasons built** | 1997–2026 (30 seasons) |
-| **Last published** | 2026-10-01 (newest release asset) |
+| **Seasons built** | 1997–2027 (31 seasons) |
+| **Last published** | 2026-12-06 (newest release asset) |
 | **Tag created** | 2023-03-30 |
-| **Release assets** | 94 |
+| **Release assets** | 106 |
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
@@ -92,3 +92,4 @@ NBA Stats Player Boxscores from hoopR data repository — `boxscoretraditionalv3
 | 2024 | 1,319 | 1,396 |
 | 2025 | 1,321 | 1,400 |
 | 2026 | 1,322 | 1,400 |
+| 2027 | 329 | 330 |
