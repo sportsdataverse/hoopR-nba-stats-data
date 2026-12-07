@@ -45,7 +45,7 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 | `avg_made_shot_quality_3pt` | Float64 |  |
 | `avg_missed_shot_quality_3pt` | Float64 |  |
 | `fg2m` | Int64 |  |
-| `fg2m_rank` | Int64 | Rank of `fg2m` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
+| `fg2m_rank` | Int64 | Meant as the rank of `fg2m` (1 = the highest), but nba.com fills the playoff rows with the `fg2a` rank (equal to `fg2a_rank` on all 71 2025-26 playoff rows); rank `fg2m` yourself for playoff rows. |
 | `fg2a` | Int64 |  |
 | `fg2a_rank` | Int64 | Rank of `fg2a` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `fg3m` | Int64 | Three-point field goals made. |
