@@ -86,7 +86,7 @@ def test_dunk_scores_null_the_zero_ids():
     df = _build("dunk_scores")
     assert df["game_date"].dtype == pl.Date and df["game_date"].null_count() == 0
     assert (df["passer_id"] == 0).sum() == 0 and (df["shooter_id"] == 0).sum() == 0
-    # in this sample every dunk is unassisted and not a tip-in
+    # in this sample every dunk is unassisted; one is a tip-in
     assert df["passer_id"].null_count() == df.height
     # the names that go with a nulled id are nulled too, not left as ""
     for side in ("passer", "shooter"):
@@ -226,6 +226,13 @@ def test_all_null_new_column_is_typed_string(tmp_path):
     root = _one(tmp_path, "gravityleaders", "playoffs", lambda r: {**r, "NEWTHING": None})
     df = build_inside_the_game(root, BY_KEY["gravity"], 2026)
     assert df.schema["newthing"] == pl.String
+
+
+def test_variant_name_is_checked_before_an_empty_capture_is_skipped(tmp_path):
+    root = _one(tmp_path, "gravityleaders", "regular-season", lambda r: r)
+    (root / "gravityleaders" / "2026" / "preseason.json").write_text('{"leaders": []}')
+    with pytest.raises(ValueError, match="preseason.json: unexpected capture variant"):
+        build_inside_the_game(root, BY_KEY["gravity"], 2026)
 
 
 @pytest.mark.parametrize("body", ["{not json", '{"message": "An error has occurred."}'])

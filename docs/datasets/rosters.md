@@ -36,7 +36,7 @@ NBA Stats Rosters from hoopR data repository — `commonteamroster` (season-leve
 | `school` | String |  |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `how_acquired` | String |  |
-| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). |
 
 ## Coverage
 

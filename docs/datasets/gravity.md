@@ -2,7 +2,7 @@
 
 NBA Stats Gravity Leaders from hoopR data repository — `gravityleaders` (season-level).
 
-From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Game gravity page. One row per qualified player per season type: gravity score overall and on/off ball x perimeter/interior (frames, score and average score). `season_type` is `regular-season` or `playoffs` (`playin` / `ist` when captured). The endpoint filters to qualified players server-side and no parameter lifts it (the 2025-26 regular-season rows bottom out at GP 55 and 8.4 MPG; the playoff bar is lower), so a player missing here was below the bar, not untracked. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
+From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Game gravity page. One row per qualified player per season type: gravity score overall and on/off ball x perimeter/interior (frames, score and average score); `minutes` and the box columns (`pts`, `reb`, `ast`, ...) are per-game averages. `season_type` is `regular-season` or `playoffs` (`playin` / `ist` when captured). The endpoint filters to qualified players server-side and no parameter lifts it (the 2025-26 regular-season rows bottom out at GP 55 and 8.4 MPG; the playoff bar is lower), so a player missing here was below the bar, not untracked. Ids are stats.nba.com ids (`player_id` / `team_id` Int64). Span 2025-26-present; nba.com serves no earlier season (HTTP 500). Seasons are END years (2026 = 2025-26).
 
 | | |
 |---|---|
@@ -23,7 +23,7 @@ From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Ga
 | col_name | type | description |
 |---|---|---|
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
-| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `first_name` | String |  |
 | `last_name` | String |  |
@@ -34,7 +34,7 @@ From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Ga
 | `team_city` | String | Team city name. |
 | `frames` | Int64 | Tracking frames the player's gravity is measured over. |
 | `gravity_score` | Float64 | nba.com gravity: how much defensive attention the player draws over his tracked frames (`frames`); `avg_gravity_score` is nba.com's average form (it is not `gravity_score / frames`; nba.com does not publish the definition). The on/off ball x perimeter/interior columns split it by situation. |
-| `avg_gravity_score` | Float64 |  |
+| `avg_gravity_score` | Float64 | nba.com's average gravity score (see `gravity_score`). |
 | `on_ball_perimeter_frames` | Int64 |  |
 | `on_ball_perimeter_gravity_score` | Float64 |  |
 | `avg_on_ball_perimeter_gravity_score` | Float64 |  |
@@ -47,7 +47,7 @@ From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Ga
 | `off_ball_interior_frames` | Int64 |  |
 | `off_ball_interior_gravity_score` | Float64 |  |
 | `avg_off_ball_interior_gravity_score` | Float64 |  |
-| `games_played` | Int64 |  |
+| `games_played` | Int64 | Games the player appeared in, in this season type. |
 | `minutes` | Float64 |  |
 | `pts` | Float64 | Points. |
 | `reb` | Float64 | Total rebounds. |

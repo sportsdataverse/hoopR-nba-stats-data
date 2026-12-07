@@ -184,11 +184,11 @@ leaderboards (`shotqualityleaders`, `gravityleaders`, `leverageleaders`,
 `{params, <rows key>: [...]}`, not `resultSets`, so `reshape/inside_the_game.py` builds
 them (`Dataset.result_set` names the rows key). The raw store files them as
 `{endpoint}/{E}/{regular-season|playoffs}.json`; zone defense adds the API's `type` as
-`_{defense|offense}` and publishes it as a `type` column, because the same 30 teams are
-measured twice. `season_floor` 2026 (every earlier season is HTTP 500; dunk score 2025).
+`_{defense|offense}` and publishes it as a `type` column, because each participating team is
+measured twice (30 in the regular season, 16 in the 2025-26 playoffs). `season_floor` 2026 (every earlier season is HTTP 500; dunk score 2025).
 The leaders endpoints filter to qualified players server-side (observed 2025-26
-regular-season minima: FGA >= 455 for shot quality, about 55 GP for gravity and
-leverage; the playoff bar is lower) and handle score serves only
+regular-season minima: FGA >= 455 for shot quality, GP 55 for gravity and GP 57
+for leverage; the playoff bar is lower) and handle score serves only
 handles scoring 60+, so absence from these tables is not absence of tracking. Ids are
 Int64 (`passer_id` / `shooter_id` 0 publish as null), `game_id` zero-padded text,
 `game_date` a Date, handle score's `VIDEO_DATA` flattened to `video_*`. Tests run on
@@ -200,7 +200,10 @@ captured: `python -m nba_data_build.reshape --root <raw>/nba_stats/json --season
 --out <fresh empty dir> --publish` (a fresh `--out` so a stale asset left in `build_out`
 cannot be published over a good one), then copy each built `<key>_<E>.parquet` into
 `nba_stats/<key>/parquet/` and commit it, as the daily processor does (or run
-`scripts/daily_nba_stats_python_processor.sh` for those seasons, which does both).
+`scripts/daily_nba_stats_python_processor.sh` for those seasons, which does both). A capture
+the builder cannot read (unparseable, an error envelope, an unknown variant, a lost id
+column) raises and halts that season's whole run, like any builder failure here: a failed
+run is recoverable, a release quietly missing a season type is not.
 
 **`boxscorematchupsv3` is stage 16, `game_matchups`, in the reshaper** -- not in
 `matchups_cli`. Its 25,732 PER-GAME payloads are the v3 envelope

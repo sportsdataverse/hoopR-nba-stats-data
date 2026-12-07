@@ -29,8 +29,8 @@ season_id: >-
   ("22023" = 2023-24 regular season).
 season_type: >-
   Season type the capture was made under, as the raw store's slug
-  (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when
-  captured).
+  (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint
+  captures them).
 season_type_id: >-
   Season-type digit: the 3rd character of game_id (and the leading digit of
   season_id). 1 = preseason, 2 = regular season, 3 = All-Star, 4 = playoffs,
@@ -487,6 +487,11 @@ fg_pct_above_expected: >-
   Actual FG% minus the mean shot quality (expected FG%); positive = making more
   than the shots' difficulty predicts. `fg3_pct_above_expected` for threes.
 avg_defender_pressure_score: Mean defender pressure score on the player's attempts.
+avg_rotation_degrees: >-
+  Mean shooter rotation (degrees). 0.0 on every 2025-26 row: nba.com does not
+  fill it yet, so `avg_rotation_degrees_rank` is 1 for everyone.
+games_played: Games the player appeared in, in this season type.
+avg_gravity_score: nba.com's average gravity score (see `gravity_score`).
 gravity_score: >-
   nba.com gravity: how much defensive attention the player draws over his
   tracked frames (`frames`); `avg_gravity_score` is nba.com's average form (it

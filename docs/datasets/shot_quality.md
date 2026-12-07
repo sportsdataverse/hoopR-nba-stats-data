@@ -23,7 +23,7 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 | col_name | type | description |
 |---|---|---|
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
-| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`; Inside the Game also `playin` / `ist` when captured). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `first_name` | String |  |
 | `last_name` | String |  |
@@ -63,7 +63,7 @@ From stats.nba.com `shotqualityleaders`, the endpoint behind nba.com's Inside th
 | `avg_defensive_hand_height` | Float64 |  |
 | `avg_defender_ball_distance` | Float64 |  |
 | `avg_shooter_speed` | Float64 |  |
-| `avg_rotation_degrees` | Float64 |  |
+| `avg_rotation_degrees` | Float64 | Mean shooter rotation (degrees). 0.0 on every 2025-26 row: nba.com does not fill it yet, so `avg_rotation_degrees_rank` is 1 for everyone. |
 | `avg_defender_pressure_score` | Float64 | Mean defender pressure score on the player's attempts. |
 | `avg_shot_quality_rank` | Int64 | Rank of `avg_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |
 | `avg_made_shot_quality_rank` | Int64 | Rank of `avg_made_shot_quality` among the endpoint's rows of the same season type (and `type`), 1 = the highest value. |

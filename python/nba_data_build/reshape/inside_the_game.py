@@ -14,8 +14,8 @@ The raw store keeps one payload per season type, swept by the shared engine
 
 The filename is the provenance: its first ``_`` part publishes as ``season_type``
 (the slug every other dataset here carries), and zone defense's second part as
-``type`` -- the same 30 teams are measured once as the zone DEFENSE and once as the
-OFFENSE facing a zone, so dropping it would stack two different measurements.
+``type`` -- each participating team is measured once as the zone DEFENSE and once as
+the OFFENSE facing a zone, so dropping it would stack two different measurements.
 
 Upstream names are normalised to snake_case: the leaders endpoints run their words
 together (``AVGSHOTQUALITY``), so those carry an explicit map; handle score is already
@@ -154,7 +154,7 @@ def _conform(df: pl.DataFrame, key: str) -> pl.DataFrame:
         # being whole is an upstream change to look at, not to round away
         if (t == pl.Int64 or c == "game_id") and c in df.columns and df.schema[c].is_float():
             if df.filter(pl.col(c) % 1 != 0).height:
-                raise ValueError(f"{key}: {c} has fractional values, declared Int64")
+                raise ValueError(f"{key}: {c} has fractional values; ids and counts must be whole")
     if "game_id" in df.columns:
         gid = pl.col("game_id")
         if df.schema["game_id"].is_float():  # 22500001.0 must not publish as "22500001.0"

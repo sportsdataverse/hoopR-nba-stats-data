@@ -404,7 +404,8 @@ RELEASE_NOTES["nba_stats_gravity"] = _ITG.format(
     ep="gravityleaders",
     page="the endpoint behind nba.com's Inside the Game gravity page",
     grain="One row per qualified player per season type: gravity score overall and on/off "
-    "ball x perimeter/interior (frames, score and average score).",
+    "ball x perimeter/interior (frames, score and average score); `minutes` and the box "
+    "columns (`pts`, `reb`, `ast`, ...) are per-game averages.",
     qual=_LEADERS_QUAL.format(cut="GP 55 and 8.4 MPG"),
     span="2025-26",
 )
@@ -412,7 +413,8 @@ RELEASE_NOTES["nba_stats_leverage"] = _ITG.format(
     ep="leverageleaders",
     page="the endpoint behind nba.com's Inside the Game leverage page",
     grain="One row per qualified player per season type: leverage overall (`full`), offense, "
-    "defense and the shooting, creation, turnover, rebounding and on-ball-defense components.",
+    "defense and the shooting, creation, turnover, rebounding and on-ball-defense components; "
+    "`minutes` and the box columns (`pts`, `reb`, `ast`, ...) are per-game averages.",
     qual=_LEADERS_QUAL.format(cut="GP 57 and 8.5 MPG"),
     span="2025-26",
 )
@@ -422,7 +424,8 @@ RELEASE_NOTES["nba_stats_zone_defense"] = _ITG.format(
     grain="One row per team per season type per `type`: `defense` is the team playing zone, "
     "`offense` the team facing one -- possessions, zone share, points per possession and the "
     "zone vs man shot mix, turnover, rebound and FG% splits, with ranks.",
-    qual="Every team is listed. ",
+    qual="Every participating team is listed (30 in the regular season, the playoff teams in "
+    "the playoffs). ",
     span="2025-26",
 )
 RELEASE_NOTES["nba_stats_handle_scores"] = _ITG.format(
