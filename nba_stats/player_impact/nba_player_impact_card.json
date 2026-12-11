@@ -362,11 +362,11 @@
       "season_types": [
         "Regular Season"
       ],
-      "generated_at": "2026-12-10T09:00:14+00:00",
+      "generated_at": "2026-12-11T09:00:17+00:00",
       "rows": 492
     }
   ],
-  "generated_at": "2026-12-11T00:56:55+00:00",
+  "generated_at": "2026-12-11T09:00:17+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -734,7 +734,7 @@
       "2027": {
         "rs_rows": 492,
         "r_rapm_adj": 0.9969860003365174,
-        "r_spm_rapm": 0.40720665528633476,
+        "r_spm_rapm": 0.40726156978829,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
