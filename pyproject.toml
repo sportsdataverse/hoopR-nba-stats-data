@@ -3,8 +3,8 @@ name = "hoopr-nba-stats-data-build"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@main",
-    "polars>=1.29",  # Expr.round(mode=) -- 1.28 raises TypeError
+    "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@6ea18e6e1bf2c8356656e2198d5fb67c4cd549ec",
+    "polars>=2.0,<3",  # Expr.round(mode=) needs >=1.29; SDV floor is 2.0
     "pyarrow>=15.0",
     "scikit-learn>=1.0",
     "numpy>=1.24",
