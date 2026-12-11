@@ -25,6 +25,12 @@
     B[hoopR-nba-stats-data]-->C16[nba_stats_coaches];
     B[hoopR-nba-stats-data]-->C17[nba_stats_draft];
     B[hoopR-nba-stats-data]-->C18[nba_stats_leaguedash];
+    B[hoopR-nba-stats-data]-->C19[nba_stats_shot_quality];
+    B[hoopR-nba-stats-data]-->C20[nba_stats_gravity];
+    B[hoopR-nba-stats-data]-->C21[nba_stats_leverage];
+    B[hoopR-nba-stats-data]-->C22[nba_stats_zone_defense];
+    B[hoopR-nba-stats-data]-->C23[nba_stats_handle_scores];
+    B[hoopR-nba-stats-data]-->C24[nba_stats_dunk_scores];
 ```
 
 ```mermaid
@@ -67,6 +73,12 @@ flowchart TB;
         C16[nba_stats_coaches];
         C17[nba_stats_draft];
         C18[nba_stats_leaguedash];
+        C19[nba_stats_shot_quality];
+        C20[nba_stats_gravity];
+        C21[nba_stats_leverage];
+        C22[nba_stats_zone_defense];
+        C23[nba_stats_handle_scores];
+        C24[nba_stats_dunk_scores];
     end;
 
     A-->B;
@@ -181,24 +193,30 @@ hoopR-nba-stats-data/
 <!-- BEGIN GENERATED: datasets -->
 | Script | Dataset | Release tag | Last published |
 |---|---|---|---|
-| [`python/nba_stats_01_standings_creation.py`](python/nba_stats_01_standings_creation.py) | [`standings`](docs/datasets/standings.md) | [`nba_stats_standings`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_standings) | 2026-11-12 |
-| [`python/nba_stats_02_player_season_stats_creation.py`](python/nba_stats_02_player_season_stats_creation.py) | [`player_season_stats`](docs/datasets/player_season_stats.md) | [`nba_stats_player_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_season_stats) | 2026-11-12 |
-| [`python/nba_stats_03_team_season_stats_creation.py`](python/nba_stats_03_team_season_stats_creation.py) | [`team_season_stats`](docs/datasets/team_season_stats.md) | [`nba_stats_team_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_season_stats) | 2026-11-12 |
-| [`python/nba_stats_04_lineups_creation.py`](python/nba_stats_04_lineups_creation.py) | [`lineups`](docs/datasets/lineups.md) | [`nba_stats_lineups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_lineups) | 2026-11-12 |
-| [`python/nba_stats_05_rosters_creation.py`](python/nba_stats_05_rosters_creation.py) | [`rosters`](docs/datasets/rosters.md) | [`nba_stats_rosters`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_rosters) | 2026-11-12 |
-| [`python/nba_stats_06_coaches_creation.py`](python/nba_stats_06_coaches_creation.py) | [`coaches`](docs/datasets/coaches.md) | [`nba_stats_coaches`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_coaches) | 2026-11-12 |
+| [`python/nba_stats_01_standings_creation.py`](python/nba_stats_01_standings_creation.py) | [`standings`](docs/datasets/standings.md) | [`nba_stats_standings`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_standings) | 2026-12-06 |
+| [`python/nba_stats_02_player_season_stats_creation.py`](python/nba_stats_02_player_season_stats_creation.py) | [`player_season_stats`](docs/datasets/player_season_stats.md) | [`nba_stats_player_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_season_stats) | 2026-12-06 |
+| [`python/nba_stats_03_team_season_stats_creation.py`](python/nba_stats_03_team_season_stats_creation.py) | [`team_season_stats`](docs/datasets/team_season_stats.md) | [`nba_stats_team_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_season_stats) | 2026-12-06 |
+| [`python/nba_stats_04_lineups_creation.py`](python/nba_stats_04_lineups_creation.py) | [`lineups`](docs/datasets/lineups.md) | [`nba_stats_lineups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_lineups) | 2026-12-06 |
+| [`python/nba_stats_05_rosters_creation.py`](python/nba_stats_05_rosters_creation.py) | [`rosters`](docs/datasets/rosters.md) | [`nba_stats_rosters`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_rosters) | 2026-12-06 |
+| [`python/nba_stats_06_coaches_creation.py`](python/nba_stats_06_coaches_creation.py) | [`coaches`](docs/datasets/coaches.md) | [`nba_stats_coaches`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_coaches) | 2026-12-04 |
 | [`python/nba_stats_07_draft_creation.py`](python/nba_stats_07_draft_creation.py) | [`draft`](docs/datasets/draft.md) | [`nba_stats_draft`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_draft) | 2026-11-08 |
-| [`python/nba_stats_09_player_game_logs_creation.py`](python/nba_stats_09_player_game_logs_creation.py) | [`player_game_logs`](docs/datasets/player_game_logs.md) | [`nba_stats_player_game_logs`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_game_logs) | 2026-11-12 |
-| [`python/nba_stats_11_game_rosters_creation.py`](python/nba_stats_11_game_rosters_creation.py) | [`game_rosters`](docs/datasets/game_rosters.md) | [`nba_stats_game_rosters`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_rosters) | 2026-11-12 |
-| [`python/nba_stats_12_officials_creation.py`](python/nba_stats_12_officials_creation.py) | [`officials`](docs/datasets/officials.md) | [`nba_stats_officials`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_officials) | 2026-11-12 |
-| [`python/nba_stats_13_player_boxscores_creation.py`](python/nba_stats_13_player_boxscores_creation.py) | [`player_boxscores`](docs/datasets/player_boxscores.md) | [`nba_stats_player_boxscores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_boxscores) | 2026-11-13 |
-| [`python/nba_stats_14_team_boxscores_creation.py`](python/nba_stats_14_team_boxscores_creation.py) | [`team_boxscores`](docs/datasets/team_boxscores.md) | [`nba_stats_team_boxscores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_boxscores) | 2026-11-13 |
-| [`python/nba_stats_15_shots_creation.py`](python/nba_stats_15_shots_creation.py) | [`shots`](docs/datasets/shots.md) | [`nba_stats_shots`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_shots) | 2026-11-12 |
-| [`python/nba_stats_16_game_matchups_creation.py`](python/nba_stats_16_game_matchups_creation.py) | [`game_matchups`](docs/datasets/game_matchups.md) | [`nba_stats_game_matchups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_matchups) | 2026-11-12 |
-| [`python/nba_stats_17_rolling_windows_creation.py`](python/nba_stats_17_rolling_windows_creation.py) | [`rolling_windows`](docs/datasets/rolling_windows.md) | [`nba_stats_rolling_windows`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_rolling_windows) | 2026-11-12 |
-| [`python/nba_stats_18_metric_curves_creation.py`](python/nba_stats_18_metric_curves_creation.py) | [`metric_curves`](docs/datasets/metric_curves.md) | [`nba_stats_metric_curves`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_metric_curves) | 2026-11-12 |
-| [`python/nba_stats_19_injury_report_creation.py`](python/nba_stats_19_injury_report_creation.py) | [`injury_report`](docs/datasets/injury_report.md) | [`nba_stats_injury_report`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_injury_report) | 2026-11-12 |
-| [`python/nba_stats_20_team_game_logs_creation.py`](python/nba_stats_20_team_game_logs_creation.py) | [`team_game_logs`](docs/datasets/team_game_logs.md) | [`nba_stats_team_game_logs`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_game_logs) | — |
+| [`python/nba_stats_09_player_game_logs_creation.py`](python/nba_stats_09_player_game_logs_creation.py) | [`player_game_logs`](docs/datasets/player_game_logs.md) | [`nba_stats_player_game_logs`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_game_logs) | 2026-12-06 |
+| [`python/nba_stats_11_game_rosters_creation.py`](python/nba_stats_11_game_rosters_creation.py) | [`game_rosters`](docs/datasets/game_rosters.md) | [`nba_stats_game_rosters`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_rosters) | 2026-12-06 |
+| [`python/nba_stats_12_officials_creation.py`](python/nba_stats_12_officials_creation.py) | [`officials`](docs/datasets/officials.md) | [`nba_stats_officials`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_officials) | 2026-12-06 |
+| [`python/nba_stats_13_player_boxscores_creation.py`](python/nba_stats_13_player_boxscores_creation.py) | [`player_boxscores`](docs/datasets/player_boxscores.md) | [`nba_stats_player_boxscores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_boxscores) | 2026-12-06 |
+| [`python/nba_stats_14_team_boxscores_creation.py`](python/nba_stats_14_team_boxscores_creation.py) | [`team_boxscores`](docs/datasets/team_boxscores.md) | [`nba_stats_team_boxscores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_boxscores) | 2026-12-06 |
+| [`python/nba_stats_15_shots_creation.py`](python/nba_stats_15_shots_creation.py) | [`shots`](docs/datasets/shots.md) | [`nba_stats_shots`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_shots) | 2026-12-06 |
+| [`python/nba_stats_16_game_matchups_creation.py`](python/nba_stats_16_game_matchups_creation.py) | [`game_matchups`](docs/datasets/game_matchups.md) | [`nba_stats_game_matchups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_matchups) | 2026-12-06 |
+| [`python/nba_stats_17_rolling_windows_creation.py`](python/nba_stats_17_rolling_windows_creation.py) | [`rolling_windows`](docs/datasets/rolling_windows.md) | [`nba_stats_rolling_windows`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_rolling_windows) | 2026-12-06 |
+| [`python/nba_stats_18_metric_curves_creation.py`](python/nba_stats_18_metric_curves_creation.py) | [`metric_curves`](docs/datasets/metric_curves.md) | [`nba_stats_metric_curves`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_metric_curves) | 2026-12-06 |
+| [`python/nba_stats_19_injury_report_creation.py`](python/nba_stats_19_injury_report_creation.py) | [`injury_report`](docs/datasets/injury_report.md) | [`nba_stats_injury_report`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_injury_report) | 2026-12-06 |
+| [`python/nba_stats_20_team_game_logs_creation.py`](python/nba_stats_20_team_game_logs_creation.py) | [`team_game_logs`](docs/datasets/team_game_logs.md) | [`nba_stats_team_game_logs`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_game_logs) | 2026-12-06 |
+| [`python/nba_stats_21_shot_quality_creation.py`](python/nba_stats_21_shot_quality_creation.py) | [`shot_quality`](docs/datasets/shot_quality.md) | [`nba_stats_shot_quality`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_shot_quality) | — |
+| [`python/nba_stats_22_gravity_creation.py`](python/nba_stats_22_gravity_creation.py) | [`gravity`](docs/datasets/gravity.md) | [`nba_stats_gravity`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_gravity) | — |
+| [`python/nba_stats_23_leverage_creation.py`](python/nba_stats_23_leverage_creation.py) | [`leverage`](docs/datasets/leverage.md) | [`nba_stats_leverage`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_leverage) | — |
+| [`python/nba_stats_24_zone_defense_creation.py`](python/nba_stats_24_zone_defense_creation.py) | [`zone_defense`](docs/datasets/zone_defense.md) | [`nba_stats_zone_defense`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_zone_defense) | — |
+| [`python/nba_stats_25_handle_scores_creation.py`](python/nba_stats_25_handle_scores_creation.py) | [`handle_scores`](docs/datasets/handle_scores.md) | [`nba_stats_handle_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_handle_scores) | — |
+| [`python/nba_stats_26_dunk_scores_creation.py`](python/nba_stats_26_dunk_scores_creation.py) | [`dunk_scores`](docs/datasets/dunk_scores.md) | [`nba_stats_dunk_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_dunk_scores) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`schedule_master`](docs/datasets/schedule_master.md) | `nba_stats/nba_stats_schedule_master.parquet` (committed) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`games_in_data_repo`](docs/datasets/games_in_data_repo.md) | `nba_stats/nba_stats_games_in_data_repo.parquet` (committed) | — |
 <!-- END GENERATED: datasets -->
@@ -291,3 +309,11 @@ Every numbered pipeline stage in `python/` (auto-listed; run subsets with the `s
 - `python/nba_stats_99_schedule_master_creation.py`
 
 Model release tags published from here: `nba_player_impact`
+
+## License
+
+The data in this repository and its releases is licensed under the [Creative Commons Attribution 4.0 International license (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/); see [LICENSE](LICENSE). You may share and adapt SportsDataverse's part of it for any purpose, including commercially, as long as you give credit. Suggested credit: "Data: SportsDataverse (sportsdataverse.org), CC BY 4.0."
+
+The license covers SportsDataverse's rights in the data: how it was collected, cleaned, joined and modeled. It doesn't grant rights a source holds itself, such as league or team names and logos or a provider's own terms, and it doesn't cover betting lines or odds that appear in the data.
+
+How this applies to private research, commercial use and upstream providers' terms: see [DATA-USE.md](https://github.com/sportsdataverse/sportsdataverse-data/blob/main/DATA-USE.md).

@@ -352,7 +352,7 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-11-15T23:07:10+00:00",
+      "generated_at": "2026-12-11T00:56:55+00:00",
       "rows": 812
     },
     {
@@ -362,11 +362,11 @@
       "season_types": [
         "Regular Season"
       ],
-      "generated_at": "2026-12-05T09:00:19+00:00",
-      "rows": 490
+      "generated_at": "2026-12-10T09:00:14+00:00",
+      "rows": 492
     }
   ],
-  "generated_at": "2026-12-05T09:00:19+00:00",
+  "generated_at": "2026-12-11T00:56:55+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -724,17 +724,17 @@
       },
       "2026": {
         "rs_rows": 582,
-        "r_rapm_adj": 0.9093433930711114,
-        "r_spm_rapm": 0.43489950002149863,
+        "r_rapm_adj": 0.9968610492101452,
+        "r_spm_rapm": 0.5118168941128901,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
         "immature": false
       },
       "2027": {
-        "rs_rows": 490,
-        "r_rapm_adj": 0.9970102836981735,
-        "r_spm_rapm": 0.4150948772096241,
+        "rs_rows": 492,
+        "r_rapm_adj": 0.9969860003365174,
+        "r_spm_rapm": 0.40720665528633476,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -1905,7 +1905,7 @@
       {
         "season": 2026,
         "gate": "mean_rapm",
-        "observed": 0.163855039931969,
+        "observed": 0.16497721095067405,
         "band": [
           -1.0,
           1.0
@@ -1915,7 +1915,7 @@
       {
         "season": 2026,
         "gate": "sd_rapm",
-        "observed": 1.9814140681414336,
+        "observed": 1.978600989888711,
         "band": [
           0.5,
           3.5
@@ -1925,7 +1925,7 @@
       {
         "season": 2026,
         "gate": "mean_adj_rapm",
-        "observed": 0.38024741195585327,
+        "observed": 0.2407293706628239,
         "band": [
           -3.0,
           3.0
@@ -1935,7 +1935,7 @@
       {
         "season": 2026,
         "gate": "sd_adj_rapm",
-        "observed": 1.9976953991193356,
+        "observed": 1.7692717088702588,
         "band": [
           1.0,
           3.0
@@ -1945,7 +1945,7 @@
       {
         "season": 2027,
         "gate": "mean_rapm",
-        "observed": 0.11577513017737438,
+        "observed": 0.11754994595946405,
         "band": [
           -1.0,
           1.0
@@ -1955,7 +1955,7 @@
       {
         "season": 2027,
         "gate": "sd_rapm",
-        "observed": 1.4443348686370623,
+        "observed": 1.4572063064018794,
         "band": [
           0.5,
           3.5
@@ -1965,7 +1965,7 @@
       {
         "season": 2027,
         "gate": "mean_adj_rapm",
-        "observed": 0.08776013575526644,
+        "observed": 0.08858410751768024,
         "band": [
           -3.0,
           3.0
@@ -1975,7 +1975,7 @@
       {
         "season": 2027,
         "gate": "sd_adj_rapm",
-        "observed": 1.1724282963572192,
+        "observed": 1.1835759814988986,
         "band": [
           1.0,
           3.0

@@ -96,6 +96,12 @@ here so the manifest keeps matching what this repo publishes.
 | `game_matchups` (stage 16) | `nba_stats_game_matchups` | `boxscorematchupsv3` | `nba_data_build.reshape` | 27 | 2,160,589 | 2018–2026 |
 | `rolling_windows` (stage 17) | `nba_stats_rolling_windows` | derived from the committed `shots` + schedule master (sdv-py `shot_events` + `rolling_windows`) | `nba_data_build.reshape` | — | — | 1997–2026 once backfilled (F3b-T2) |
 | `metric_curves` (stage 18) | `nba_stats_metric_curves` | derived from the committed `shots` (sdv-py `metric_curves`) | `nba_data_build.reshape` | — | — | 1997–2026 once backfilled (F4-T4) |
+| `shot_quality` (stage 21) | `nba_stats_shot_quality` | `shotqualityleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
+| `gravity` (stage 22) | `nba_stats_gravity` | `gravityleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
+| `leverage` (stage 23) | `nba_stats_leverage` | `leverageleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
+| `zone_defense` (stage 24) | `nba_stats_zone_defense` | `zonedefenseteamleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
+| `handle_scores` (stage 25) | `nba_stats_handle_scores` | `handlescore` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
+| `dunk_scores` (stage 26) | `nba_stats_dunk_scores` | `dunkscoreleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2025–present once captured |
 
 The first three are season-level compiles on `raw_compile.py`: parquet only,
 asset names carrying the **START** year, no `Dataset` registry row. `game_matchups`

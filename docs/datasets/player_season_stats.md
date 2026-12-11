@@ -8,13 +8,13 @@ NBA Stats Player Season Stats from hoopR data repository — `leaguedashplayerst
 | **Release tag** | [`nba_stats_player_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_season_stats) |
 | **File stem** | `player_season_stats_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-08-13 (newest release asset) |
+| **Last published** | 2026-12-06 (newest release asset) |
 | **Tag created** | 2026-07-24 |
-| **Release assets** | 90 |
+| **Release assets** | 97 |
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
@@ -100,7 +100,7 @@ NBA Stats Player Season Stats from hoopR data repository — `leaguedashplayerst
 | `fg_pct_rank` | Int64 |  |
 | `team_count` | Int64 |  |
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
-| `season_type` | String | Season type the capture was made under ("Regular Season", "Playoffs", ...). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). |
 | `measure_type` | String |  |
 | `per_mode` | String |  |
 | `fg3m` | Float64 | Three-point field goals made. |

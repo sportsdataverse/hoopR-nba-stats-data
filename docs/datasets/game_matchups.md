@@ -8,13 +8,13 @@ NBA Stats Game Matchups from hoopR data repository — `boxscorematchupsv3` (gam
 | **Release tag** | [`nba_stats_game_matchups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_matchups) |
 | **File stem** | `game_matchups_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-10-01 (newest release asset) |
+| **Last published** | 2026-12-06 (newest release asset) |
 | **Tag created** | 2026-10-01 |
-| **Release assets** | 31 |
+| **Release assets** | 34 |
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 

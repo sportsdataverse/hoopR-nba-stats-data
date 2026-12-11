@@ -9,7 +9,7 @@ Stage-99 schedule-master artifact (spec D34/D36): only games present in at least
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly scrape + reshape + publish. Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
 
 ## Columns
 
@@ -75,4 +75,4 @@ Stage-99 schedule-master artifact (spec D34/D36): only games present in at least
 
 ## Coverage
 
-_39,359 games across 30 seasons (committed)._
+_39,689 games across 31 seasons (committed)._
