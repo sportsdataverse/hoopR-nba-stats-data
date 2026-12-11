@@ -248,3 +248,21 @@ def test_a_degraded_rotation_falls_back_to_quarter_box(tmp_path):
     rot["resultSets"] = rot["resultSets"][:1]  # one team's stints only
     pg = process_game(_copy_game(tmp_path, rotation=rot), _ROTATION_GAME)
     assert pg.possessions["lineup_source"].unique().to_list() == ["quarter_box"]
+
+
+@pytest.mark.parametrize("game_id", ["0022300001", _ROTATION_GAME])
+def test_lineups_carry_the_pbp_order_index(game_id):
+    """B3 (NM-0064): one lineup row per pbp row, keyed on ``(game_id, order_index)``.
+
+    ``action_number`` repeats on paired events (block + miss, steal + turnover), so a join on it multiplied
+    those rows. Needs an sdv-py pin with ``order_index`` in ``LINEUPS_SCHEMA``.
+    """
+    pg = process_game(_ROOT, game_id)
+    key = ["game_id", "order_index"]
+    assert pg.lineups.schema["order_index"] == pg.enriched_pbp.schema["order_index"] == pl.Int64
+    assert pg.lineups["order_index"].null_count() == 0
+    joined = pg.enriched_pbp.select(*key, "action_number").join(
+        pg.lineups.select(*key, "action_number"), on=key, how="inner"
+    )
+    assert joined.height == pg.enriched_pbp.height == pg.lineups.height
+    assert (joined["action_number"] == joined["action_number_right"]).all()

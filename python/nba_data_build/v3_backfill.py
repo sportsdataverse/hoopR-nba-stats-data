@@ -91,6 +91,43 @@ def with_possession_flags(poss: pl.DataFrame, pbp: pl.DataFrame) -> pl.DataFrame
     return add_two_for_one_flags(add_possession_flags(bare, pbp), pbp)
 
 
+def with_canonical_pbp_columns(pbp: pl.DataFrame) -> pl.DataFrame:
+    """The NCAA release's names on the season's pbp (sportsdataverse-py ``nba_pbp_canonical``, NM-0064).
+
+    Running score as Int64 (``home_score`` / ``away_score``), ``home_team_id`` / ``away_team_id``,
+    ``turnover_type``, ``assist_player_id``, ``is_paint`` and the on-floor ten under the NCAA names
+    (``off_player_n_id`` / ``def_player_n_id``, ``home_n_player_id`` / ``away_n_player_id``). Run on the season,
+    not per game: it groups by ``game_id`` (identical output) at about a tenth of the per-game cost.
+    """
+    from sportsdataverse.nba.nba_pbp_canonical import nba_pbp_canonical
+
+    if "order_index" not in pbp.columns:  # the empty-season placeholder frame
+        return pbp
+    # rechunk: a many-chunk season concat panics inside the canonical builder (polars, 2026-12-11)
+    return nba_pbp_canonical(pbp.rechunk())
+
+
+def with_canonical_possession_columns(poss: pl.DataFrame, pbp: pl.DataFrame) -> pl.DataFrame:
+    """The NCAA possessions view's remaining names (sportsdataverse-py ``nba_possessions_canonical``, NM-0064).
+
+    ``home_team_id`` / ``away_team_id``, ``is_home_offense``, ``start_score_off`` / ``start_score_def``,
+    ``duration_seconds``, ``is_assisted``, ``first_shot_type`` and ``off_player_n_id`` / ``def_player_n_id``.
+    No ``game_date``: neither input carries one (a schedule join, PLAN decision 5). Runs after
+    :func:`with_possession_flags`, so the flags it would fill as nulls are already there.
+    """
+    from sportsdataverse.nba.nba_pbp_canonical import nba_possessions_canonical
+
+    if (
+        "start_order_index" not in poss.columns or "order_index" not in pbp.columns
+    ):  # empty-season placeholders
+        return poss
+    if poss.schema["game_id"] != pbp.schema["game_id"]:
+        raise ValueError(
+            f"game_id dtypes differ: possessions {poss.schema['game_id']} vs pbp {pbp.schema['game_id']}"
+        )
+    return nba_possessions_canonical(poss.rechunk(), pbp.rechunk())
+
+
 #: The only two season types ``leaguegamelog`` was ever captured at. Everything
 #: else (preseason / All-Star / play-in / NBA Cup final) reaches the universe via
 #: :func:`schedule_from_league_schedule` instead.
@@ -557,7 +594,11 @@ def build_season(
             df = pl.DataFrame({"game_id": pl.Series([], dtype=pl.Utf8)})
         if fam == "possessions":
             df = with_possession_flags(df, built["play_by_play"])
+            df = with_canonical_possession_columns(df, built["play_by_play"])
         built[fam] = df
+        if fam == "play_by_play":
+            # the possessions read the engine's own columns (above); only the written pbp gets the canonical ones
+            df = with_canonical_pbp_columns(df)
         df.write_parquet(paths[fam])
         rows[fam] = df.height
 

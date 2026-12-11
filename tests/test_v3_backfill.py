@@ -433,3 +433,64 @@ def test_main_exits_nonzero_when_an_earlier_season_failed(tmp_path: Path, monkey
 def test_main_passes_allow_unpinned_cache_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _main_kwargs(tmp_path / "a", monkeypatch)["allow_unpinned"] is False
     assert _main_kwargs(tmp_path / "b", monkeypatch, "--allow-unpinned-cache")["allow_unpinned"] is True
+
+
+def test_build_season_publishes_the_canonical_columns(tmp_path: Path) -> None:
+    """NM-0064: the staged pbp and possessions carry the NCAA release's names, typed, rows unchanged."""
+    raw = tmp_path / "raw"
+    shutil.copytree(FIXTURE_RAW, raw)
+    _write_gamelog(
+        raw,
+        2024,
+        "regular-season",
+        [
+            ["22023", 1610612754, "IND", "Pacers", "0022300001", "2023-10-24", "IND vs. CLE", "W", 121],
+            ["22023", 1610612739, "CLE", "Cavaliers", "0022300001", "2023-10-24", "CLE @ IND", "L", 116],
+        ],
+    )
+    out = vb.build_season(raw, 2024, tmp_path / "staging", tmp_path / "cache", identity=IDENT)
+    assert (out["games_processed"], out["games_failed"]) == (1, 0)
+    paths = vb.season_paths(tmp_path / "staging", 2024)
+    pbp, poss = pl.read_parquet(paths["play_by_play"]), pl.read_parquet(paths["possessions"])
+
+    pbp_cols = {
+        "home_score": pl.Int64, "away_score": pl.Int64, "home_team_id": pl.Int64, "away_team_id": pl.Int64,
+        "turnover_type": pl.String, "assist_player_id": pl.Int64, "is_paint": pl.Boolean,
+        **{f"{r}_player_{n}_id": pl.Int64 for r in ("off", "def") for n in range(1, 6)},
+        **{f"{s}_{n}_player_id": pl.Int64 for s in ("home", "away") for n in range(1, 6)},
+    }  # fmt: skip
+    poss_cols = {
+        "home_team_id": pl.Int64, "away_team_id": pl.Int64, "is_home_offense": pl.Boolean,
+        "start_score_off": pl.Int64, "start_score_def": pl.Int64, "duration_seconds": pl.Float64,
+        "is_assisted": pl.Boolean, "first_shot_type": pl.String,
+        **{f"{r}_player_{n}_id": pl.Int64 for r in ("off", "def") for n in range(1, 6)},
+    }  # fmt: skip
+    assert {c: pbp.schema.get(c) for c in pbp_cols} == pbp_cols
+    assert {c: poss.schema.get(c) for c in poss_cols} == poss_cols
+    assert out["rows"]["play_by_play"] == pbp.height and out["rows"]["possessions"] == poss.height
+    # the box score's final (IND 121, CLE 116) is the running score's last value
+    last = pbp.sort("order_index").select("home_score", "away_score").row(-1)
+    assert last == (121, 116)
+    assert pbp["home_team_id"].unique().to_list() == [1610612754]
+    assert poss["is_home_offense"].null_count() == 0 and poss["first_shot_type"].is_not_null().sum() > 0
+    # the canonical step fills missing flags with nulls; the real ones survive it
+    assert poss["is_transition"].sum() > 0
+
+
+def test_canonical_columns_on_a_many_chunk_concat() -> None:
+    """The season concat is one chunk per game; the canonical builders panic on that without a rechunk."""
+    from nba_data_build.process.from_raw import process_game
+
+    games = [process_game(str(FIXTURE_RAW), g) for g in ("0022300001", "0022500175")]
+    pbp = pl.concat([g.enriched_pbp for g in games], how="diagonal_relaxed")
+    poss = pl.concat([g.possessions for g in games], how="diagonal_relaxed")
+    assert pbp.n_chunks() > 1
+    out = vb.with_canonical_possession_columns(poss, pbp)
+    assert out.height == poss.height and out["is_home_offense"].null_count() == 0
+    assert vb.with_canonical_pbp_columns(pbp).height == pbp.height
+
+
+def test_canonical_columns_skip_the_empty_season_placeholder() -> None:
+    empty = pl.DataFrame({"game_id": pl.Series([], dtype=pl.Utf8)})
+    assert vb.with_canonical_pbp_columns(empty).equals(empty)
+    assert vb.with_canonical_possession_columns(empty, empty).equals(empty)

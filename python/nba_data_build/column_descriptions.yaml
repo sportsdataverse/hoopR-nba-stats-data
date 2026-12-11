@@ -105,6 +105,57 @@ shot_value: >-
   Point value of a shot attempt (2 or 3; 1 for free throws, 0 for non-shots).
 video_available: >-
   1 when the feed links video for the action/game row.
+order_index: >-
+  Event order of the pbp row within the game (0-based, the engine's repaired
+  order). The row key of `nba_play_by_play` and `game_lineups`: `action_number`
+  repeats on paired events (block + miss, steal + turnover), so join the two on
+  (`game_id`, `order_index`).
+
+# --- canonical cross-league names (sportsdataverse-py nba_pbp_canonical /
+# nba_possessions_canonical, NM-0064): the NCAA release's names on the v3 pbp
+# and possessions, so one consumer reads both leagues.
+home_score: >-
+  Home team's running score after the row, Int64: the last posted score carried
+  forward in `order_index` order, 0 before the first basket.
+away_score: Away team's running score after the row, Int64 (as `home_score`).
+turnover_type: >-
+  Turnover kind in the NCAA release's words, from `sub_type` (`badpass`,
+  `lostball`, `travel`, ...; `other` for a kind the NCAA has no word for).
+assist_player_id: >-
+  stats.nba.com person id of the assister, matched by name to the shooter's
+  teammate; null when no teammate (or two) carries the name.
+is_paint: True for a two-point field-goal attempt in the lane.
+is_home_offense: True when the home team has the ball on the possession.
+start_score_off: Offense's score before the possession's first row.
+start_score_def: Defense's score before the possession's first row.
+duration_seconds: >-
+  Game-clock seconds from the change of possession (the previous possession's
+  end, or the period's start) to the possession's end.
+is_assisted: True when the offense scored a basket with an assister on the possession.
+first_shot_type: >-
+  The offense's first field-goal attempt of the possession in the NCAA
+  release's classes (`Three Point Jumper`, `Two Point Jumper`, `Layup`, `Dunk`,
+  `Hook`); null without one (a heave does not count).
+off_player_1_id: Offense on-floor player 1 of 5 (stats.nba.com person id); `off_player_1` under the NCAA name.
+off_player_2_id: Offense on-floor player 2 of 5 (stats.nba.com person id).
+off_player_3_id: Offense on-floor player 3 of 5 (stats.nba.com person id).
+off_player_4_id: Offense on-floor player 4 of 5 (stats.nba.com person id).
+off_player_5_id: Offense on-floor player 5 of 5 (stats.nba.com person id).
+def_player_1_id: Defense on-floor player 1 of 5 (stats.nba.com person id); `def_player_1` under the NCAA name.
+def_player_2_id: Defense on-floor player 2 of 5 (stats.nba.com person id).
+def_player_3_id: Defense on-floor player 3 of 5 (stats.nba.com person id).
+def_player_4_id: Defense on-floor player 4 of 5 (stats.nba.com person id).
+def_player_5_id: Defense on-floor player 5 of 5 (stats.nba.com person id).
+home_1_player_id: Home on-floor player 1 of 5 (stats.nba.com person id), from the offense/defense slots.
+home_2_player_id: Home on-floor player 2 of 5 (stats.nba.com person id).
+home_3_player_id: Home on-floor player 3 of 5 (stats.nba.com person id).
+home_4_player_id: Home on-floor player 4 of 5 (stats.nba.com person id).
+home_5_player_id: Home on-floor player 5 of 5 (stats.nba.com person id).
+away_1_player_id: Away on-floor player 1 of 5 (stats.nba.com person id), from the offense/defense slots.
+away_2_player_id: Away on-floor player 2 of 5 (stats.nba.com person id).
+away_3_player_id: Away on-floor player 3 of 5 (stats.nba.com person id).
+away_4_player_id: Away on-floor player 4 of 5 (stats.nba.com person id).
+away_5_player_id: Away on-floor player 5 of 5 (stats.nba.com person id).
 
 # --- schedules / game logs (leaguegamelog) ------------------------------------
 game_date: >-
