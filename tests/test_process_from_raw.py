@@ -251,6 +251,7 @@ def test_a_degraded_rotation_falls_back_to_quarter_box(tmp_path):
 
 
 @pytest.mark.parametrize("game_id", ["0022300001", _ROTATION_GAME])
+@pytest.mark.xfail(strict=True, reason="needs sdv-py >= B3 pin")
 def test_lineups_carry_the_pbp_order_index(game_id):
     """B3 (NM-0064): one lineup row per pbp row, keyed on ``(game_id, order_index)``.
 

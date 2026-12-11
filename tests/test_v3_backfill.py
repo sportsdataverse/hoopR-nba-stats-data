@@ -223,6 +223,7 @@ def _summary(**over) -> dict:
         "games_uncaptured": 0,
         "games_no_pbp": 0,
         "games_processed": 2,
+        "season_schema": vb.SEASON_SCHEMA,
     }
     base.update(over)
     return base
@@ -494,3 +495,18 @@ def test_canonical_columns_skip_the_empty_season_placeholder() -> None:
     empty = pl.DataFrame({"game_id": pl.Series([], dtype=pl.Utf8)})
     assert vb.with_canonical_pbp_columns(empty).equals(empty)
     assert vb.with_canonical_possession_columns(empty, empty).equals(empty)
+
+
+def test_a_season_staged_under_another_schema_is_not_done(tmp_path: Path) -> None:
+    """Same sdv-py pin, older producer output (before SEASON_SCHEMA): rebuilt, not skipped."""
+    staging = tmp_path / "v3_staging"
+    staging.mkdir()
+    for p in vb.season_paths(staging, 2006).values():
+        p.touch()
+    old = _summary(cache_key=cache_key(IDENT))
+    del old["season_schema"]
+    vb.summary_path(staging, 2006).write_text(json.dumps(old), encoding="utf-8")
+    assert not vb.season_done(staging, 2006, cache_key(IDENT))
+    stale = _summary(cache_key=cache_key(IDENT), season_schema=vb.SEASON_SCHEMA - 1)
+    vb.summary_path(staging, 2006).write_text(json.dumps(stale), encoding="utf-8")
+    assert not vb.season_done(staging, 2006, cache_key(IDENT))

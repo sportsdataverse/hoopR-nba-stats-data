@@ -59,6 +59,11 @@ from .scrape.raw_store import resolve_raw_path
 
 FAMILIES = ("schedule", "play_by_play", "possessions", "lineups")
 
+#: The staged seasons' own schema, beside the sdv-py identity in the build stamp: bump it when this module
+#: changes what a season writes, so a season staged at the same sdv-py pin is rebuilt, not skipped.
+#: 1 = the canonical cross-league columns (NM-0064).
+SEASON_SCHEMA = 1
+
 #: ProcessedGame attribute backing each non-schedule family.
 _FRAME_OF = {
     "play_by_play": "enriched_pbp",
@@ -104,7 +109,9 @@ def with_canonical_pbp_columns(pbp: pl.DataFrame) -> pl.DataFrame:
     if "order_index" not in pbp.columns:  # the empty-season placeholder frame
         return pbp
     # rechunk: a many-chunk season concat panics inside the canonical builder (polars, 2026-12-11)
-    return nba_pbp_canonical(pbp.rechunk())
+    out = nba_pbp_canonical(pbp.rechunk())
+    # the released columns keep their order (the builder re-derives some at the end); the new ones follow
+    return out.select(*pbp.columns, *(c for c in out.columns if c not in pbp.columns))
 
 
 def with_canonical_possession_columns(poss: pl.DataFrame, pbp: pl.DataFrame) -> pl.DataFrame:
@@ -125,7 +132,8 @@ def with_canonical_possession_columns(poss: pl.DataFrame, pbp: pl.DataFrame) -> 
         raise ValueError(
             f"game_id dtypes differ: possessions {poss.schema['game_id']} vs pbp {pbp.schema['game_id']}"
         )
-    return nba_possessions_canonical(poss.rechunk(), pbp.rechunk())
+    out = nba_possessions_canonical(poss.rechunk(), pbp.rechunk())
+    return out.select(*poss.columns, *(c for c in out.columns if c not in poss.columns))
 
 
 #: The only two season types ``leaguegamelog`` was ever captured at. Everything
@@ -209,12 +217,17 @@ def season_done(staging: Union[str, Path], season_end: int, key: str) -> bool:
     one is a season whose per-game failures nobody can see, and the gate treats
     it as unverified rather than passing it. The summary must also record the
     same :func:`~nba_data_build.cache_guard.cache_key` as *key*: a season staged by
-    another sportsdataverse-py (or before summaries carried a key) is not done.
+    another sportsdataverse-py (or before summaries carried a key) is not done, nor is one staged under
+    another :data:`SEASON_SCHEMA` (this module's own output changed at the same pin).
     """
     if not all(p.exists() for p in season_paths(staging, season_end).values()):
         return False
     summary = read_summary(staging, season_end)
-    return summary is not None and summary.get("cache_key") == key
+    return (
+        summary is not None
+        and summary.get("cache_key") == key
+        and summary.get("season_schema") == SEASON_SCHEMA
+    )
 
 
 def _read_gamelog(
@@ -616,6 +629,7 @@ def build_season(
         "no_pbp_sample": no_pbp[:5],
         "rows": rows,
         "cache_key": key,
+        "season_schema": SEASON_SCHEMA,
         "sdv_pinned": pinned,
         "cache_hits": hits,
         "cache_misses": misses,
