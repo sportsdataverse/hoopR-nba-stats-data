@@ -22,7 +22,7 @@
     "darko": "sportsdataverse.nba.nba_darko on a SEASON-GRANULAR panel: one row per player-season whose rating is the possession-weighted blend of Regular Season + Playoffs (DARKO's aging curve and process variance are per-season quantities, so playoffs enter as a blend, not a second time step). DARKO projects the NEXT season, so both season_type rows carry the same projection; boban_* (renamed from darko_*) columns are null until the panel spans >= 2 seasons",
     "box_prior_v2": "BB-D38, Regular Season rows only (null on Playoffs rows): o_box_prior / d_box_prior / box_prior = sportsdataverse.nba.nba_box_prior.apply_box_prior with the season's walk-forward model (models/box_prior_v2.json, fitted by sportsdataverse-py tools/fit_box_prior_v2.py on earlier seasons only; leave-one-season-out through 2005); o_reml_rapm / d_reml_rapm / reml_rapm = sportsdataverse.nba.nba_reml_rapm(penalty='fixed'): RAPM shrunk toward that prior at the adjusted-RAPM penalty. Per 100, d positive = good defense."
   },
-  "possession_pipeline_version": 7,
+  "possession_pipeline_version": "mixed: see seasons[]",
   "lineup_source": "auto",
   "seasons": [
     {
@@ -358,15 +358,15 @@
     {
       "season": 2027,
       "lineup_source": "auto",
-      "possession_pipeline_version": 7,
+      "possession_pipeline_version": 8,
       "season_types": [
         "Regular Season"
       ],
-      "generated_at": "2026-12-11T09:00:17+00:00",
+      "generated_at": "2026-12-12T09:04:25+00:00",
       "rows": 492
     }
   ],
-  "generated_at": "2026-12-11T09:00:17+00:00",
+  "generated_at": "2026-12-12T09:04:25+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -733,8 +733,8 @@
       },
       "2027": {
         "rs_rows": 492,
-        "r_rapm_adj": 0.9969860003365174,
-        "r_spm_rapm": 0.40726156978829,
+        "r_rapm_adj": 0.9969773624742232,
+        "r_spm_rapm": 0.3969064670503057,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -1945,7 +1945,7 @@
       {
         "season": 2027,
         "gate": "mean_rapm",
-        "observed": 0.11754994595946405,
+        "observed": 0.1216546243180482,
         "band": [
           -1.0,
           1.0
@@ -1955,7 +1955,7 @@
       {
         "season": 2027,
         "gate": "sd_rapm",
-        "observed": 1.4572063064018794,
+        "observed": 1.461285061409102,
         "band": [
           0.5,
           3.5
@@ -1965,7 +1965,7 @@
       {
         "season": 2027,
         "gate": "mean_adj_rapm",
-        "observed": 0.08858410751768024,
+        "observed": 0.09217121447629445,
         "band": [
           -3.0,
           3.0
@@ -1975,7 +1975,7 @@
       {
         "season": 2027,
         "gate": "sd_adj_rapm",
-        "observed": 1.1835759814988986,
+        "observed": 1.1848077454515562,
         "band": [
           1.0,
           3.0
