@@ -80,12 +80,21 @@ def test_a_report_filed_under_another_game_raises(tmp_path):
         build_game_report(tmp_path, BY_KEY["game_report_shots"], 2027)
 
 
+def test_a_stored_page_without_a_report_adds_no_rows(tmp_path):
+    shutil.copytree(RAW / "blueprint", tmp_path / "blueprint")
+    (tmp_path / "blueprint" / "2027" / "0022600301.json").write_text(
+        json.dumps({"props": {"pageProps": {}}}), encoding="utf-8"
+    )
+    df = build_game_report(tmp_path, BY_KEY["game_report_moments"], 2027)
+    assert df.height == 10
+
+
 def test_a_url_root_reads_the_schedule_masters_finished_games(tmp_path, monkeypatch):
     # A URL root cannot be listed: the ids come from the committed master, and a
     # finished game nobody captured (404 -> None) adds no rows.
     pl.DataFrame(
         {
-            "game_id": [*GAMES, "0022600999", "0022601000"],
+            "game_id": [12600002, 22600300, 22600999, 22601000],  # an Int64 master still pads
             "season": [2027, 2027, 2027, 2027],
             "game_status": [3, 3, 3, 1],
         }

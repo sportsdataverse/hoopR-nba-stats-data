@@ -245,21 +245,23 @@ def _game_report_ids(root: str | Path, season: int, base: str | Path) -> list[st
         return raw.available_games(root, _BLUEPRINT, season)
     master = pl.read_parquet(Path(base) / "nba_stats_schedule_master.parquet")
     done = master.filter((pl.col("season") == season) & (pl.col("game_status") == 3))
-    return done["game_id"].unique(maintain_order=True).to_list()
+    return done["game_id"].cast(pl.Utf8).str.zfill(10).unique(maintain_order=True).to_list()
 
 
 @functools.lru_cache(maxsize=1)
 def _game_report_season(root: str | Path, season: int, base: str | Path) -> dict[str, pl.DataFrame]:
     """Every captured report of one season, parsed once for all three datasets."""
     ids = _game_report_ids(root, season, base)
-    with ThreadPoolExecutor(max_workers=8) as pool:  # a URL root is one HTTP GET per game
+    with ThreadPoolExecutor(max_workers=4) as pool:  # a URL root is one HTTP GET per game
         payloads = list(pool.map(lambda gid: raw.read_game(root, _BLUEPRINT, gid), ids))
     parts: dict[str, list[pl.DataFrame]] = {name: [] for name in GAME_REPORT_FRAMES.values()}
     for gid, payload in zip(ids, payloads):
-        if not payload:  # not captured (or a page with no report): no rows
+        if not payload:  # not captured: no rows
             continue
         frames = parse_nba_game_report(payload)
         header = frames["header"]["game_id"].to_list()
+        if not header:  # a page with no report: no rows
+            continue
         if header != [gid]:
             # a report filed under another game's id would publish its rows on the wrong game
             raise ValueError(f"{_BLUEPRINT}/{season}/{gid}.json: report header is game {header}")
@@ -279,4 +281,5 @@ def build_game_report(
 ) -> pl.DataFrame:
     """One game-report dataset for one END-year season (zero rows when nothing is captured)."""
     df = _game_report_season(root, season, base)[dataset.key]
-    return df.select(polars_schema(dataset.key).names())
+    # the declared model fixes order and dtypes; a column sdv-py stops emitting raises here
+    return df.select(pl.col(c).cast(t) for c, t in polars_schema(dataset.key).items())
