@@ -144,14 +144,18 @@ fi
 
 # Persistent out dir, not scratch: the megas assemble from on-disk tables, so a
 # variant that fails today keeps yesterday's file instead of narrowing the mega.
-if "$PY" -m nba_data_build.leaguedash_cli --seasons "$SEASON" \
-     --out build_out/leaguedash "${LD_MODE}"; then
+# --strict: no proxy pool = exit 1 before any stats.nba.com call (a droplet never
+# goes direct); a skipped table = exit 3 AFTER the publish of what landed, so the
+# tree still takes those and the run fails loudly (it used to exit 0, NM-0288).
+"$PY" -m nba_data_build.leaguedash_cli --seasons "$SEASON" \
+  --out build_out/leaguedash "${LD_MODE}" --strict
+ld_rc=$?
+if [ "${ld_rc}" -eq 0 ] || [ "${ld_rc}" -eq 3 ]; then
   for src in build_out/leaguedash/nba_stats_leaguedash/*_"${SEASON}".parquet; do
     tree_copy "$src" nba_stats/leaguedash/parquet
   done
-else
-  rc=1
 fi
+[ "${ld_rc}" -eq 0 ] || rc=1
 
 # Raw-store compiles (no network): hoopR-nba-stats-raw's 08:00 daily re-fetches
 # these season-level payloads for the current season, but nothing compiled them

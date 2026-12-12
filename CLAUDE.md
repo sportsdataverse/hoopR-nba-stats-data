@@ -451,8 +451,15 @@ is a valid cadence but must be stated explicitly.
   `scripts/nightly_nba_season_refresh.sh` (droplet cron `15 10` ET over the NBA
   window): v3 backfill (fresh per-game cache) -> this cutover for one season with
   `--no-readme --execute` (no allowlist file: an in-season DIFF must page, not
-  pass) -> `leaguedash_cli --publish`. The v3 half is a logged no-op until the
-  raw store holds a `playbyplayv3/{season}/` capture, so it is inert while the
+  pass) -> `leaguedash_cli --publish --strict` (no proxy pool = exit 1 before any
+  stats.nba.com call; a skipped table, or one that came back empty after an
+  earlier run wrote it, = exit 3 after publishing what landed, so the cron alert
+  fires; the nightly still copies the published files into the tree on 3). A variant
+  stats.nba.com retires mid-season alerts nightly until its
+  `build_out/leaguedash/nba_stats_leaguedash/<table>_<season>.parquet` is deleted on
+  the droplet or the variant is dropped from `variants()`. The
+  v3 half is a logged no-op until the raw store holds a `playbyplayv3/{season}/`
+  capture, so it is inert while the
   `hoopR-nba-stats-raw` scrape cron stays disabled; leaguedash scrapes live
   through the proxy pool regardless. `--no-readme` keeps a one-season run from
   rewriting each tag's README season range; empty (0-row) staged families are
