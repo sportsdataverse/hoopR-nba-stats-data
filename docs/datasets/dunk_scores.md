@@ -10,9 +10,9 @@ From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (n
 | **Release tag** | [`nba_stats_dunk_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_dunk_scores) |
 | **File stem** | `dunk_scores_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | — (newest release asset) |
-| **Tag created** | — |
-| **Release assets** | — |
+| **Last published** | 2026-12-12 (newest release asset) |
+| **Tag created** | 2026-12-07 |
+| **Release assets** | 11 |
 
 ## Automation
 
@@ -29,7 +29,7 @@ From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (n
 | `matchup` | String | Matchup string from the log ("ATL @ BOS" away, "ATL vs. BOS" home). |
 | `period` | Int64 | Period number (1-4; 5+ = overtime). |
 | `game_clock_time` | String | Game clock (period time left, "M:SS") at the dunk. |
-| `event_num` | Int64 | Play-by-play event number of the dunk in the game. |
+| `event_num` | Int64 | Play-by-play event number of the dunk in the game. In `game_report_moments`: the play- by-play event number of the clip's play. |
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `player_name` | String | Player display name as the stats API ships it ("LeBron James"). |
 | `first_name` | String |  |
@@ -72,8 +72,8 @@ From stats.nba.com `dunkscoreleaders`, the Inside the Game family's dunk feed (n
 | `pass_release_point` | String |  |
 | `shooter_id` | Int64 | Player id of the shooter whose miss the dunk tipped in (`tip_in`); null on every other dunk. |
 | `shooter_name` | String |  |
-| `shooter_first_name` | String |  |
-| `shooter_last_name` | String |  |
+| `shooter_first_name` | String | Shooter's first name. |
+| `shooter_last_name` | String | Shooter's last name. |
 | `shot_release_point` | String |  |
 | `shot_length` | Float64 |  |
 | `defensive_contest_level` | Float64 |  |

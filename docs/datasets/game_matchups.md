@@ -8,7 +8,7 @@ NBA Stats Game Matchups from hoopR data repository — `boxscorematchupsv3` (gam
 | **Release tag** | [`nba_stats_game_matchups`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_matchups) |
 | **File stem** | `game_matchups_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-12-06 (newest release asset) |
+| **Last published** | 2026-12-09 (newest release asset) |
 | **Tag created** | 2026-10-01 |
 | **Release assets** | 34 |
 
@@ -26,7 +26,7 @@ NBA Stats Game Matchups from hoopR data repository — `boxscorematchupsv3` (gam
 | `off_team_tricode` | String | Three-letter abbreviation of the offensive player's team ("IND"). |
 | `off_team_slug` | String | URL slug of the offensive player's team ("pacers"). |
 | `def_team_id` | Int64 | Team id of the defender, read from the game envelope's homeTeamId/awayTeamId rather than the nested team object, which is 0 on uncovered captures. |
-| `side` | String | Which side of the game the row's team was on: "home" or "away". In `game_matchups`, where a row carries two teams, it is the OFFENSIVE player's team (`off_team_id`) -- the defender is always the other side. |
+| `side` | String | Which side of the game the row's team was on: "home" or "away". In `game_matchups`, where a row carries two teams, it is the OFFENSIVE player's team (`off_team_id`) -- the defender is always the other side. In `game_report_spotlights`: the side ("home" / "away") of the spotlighted player's team. |
 | `off_person_id` | Int64 | stats.nba.com person id of the offensive player -- the one being guarded. |
 | `off_first_name` | String | First name of the offensive player. |
 | `off_family_name` | String | Family name of the offensive player. |
@@ -50,7 +50,7 @@ NBA Stats Game Matchups from hoopR data repository — `boxscorematchupsv3` (gam
 | `switches_on` | Int64 | Times the defense switched this defender onto the offensive player. |
 | `player_points` | Int64 | Points the offensive player scored while guarded by this defender. |
 | `team_points` | Int64 | Points the offensive player's team scored while this matchup was on. |
-| `matchup_assists` | Int64 | Assists by the offensive player while guarded by this defender. |
+| `matchup_assists` | Int64 | Assists by the offensive player while guarded by this defender. In `game_report_spotlights` (`defensive` rows): the same, for the defender's primary matchup. |
 | `matchup_potential_assists` | Int64 | Passes by the offensive player that would have been assists had the shot fallen, while guarded by this defender. |
 | `matchup_turnovers` | Int64 | Turnovers by the offensive player while guarded by this defender. |
 | `matchup_blocks` | Int64 | Shots by the offensive player blocked by this defender. |

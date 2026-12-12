@@ -205,6 +205,18 @@ the builder cannot read (unparseable, an error envelope, an unknown variant, a l
 column) raises and halts that season's whole run, like any builder failure here: a failed
 run is recoverable, a release quietly missing a season type is not.
 
+**The www.nba.com game reports are stages 27-29** (2026-12-12): `game_report_shots`,
+`game_report_spotlights`, `game_report_moments`, from nba.com's Inside the Game "blueprint"
+page per game (www.nba.com, not stats.nba.com). hoopR-nba-stats-raw stage 05 captures one
+report per finished game as `blueprint/{E}/{game_id}.json` from a Windows scheduled task
+(www.nba.com is verified only from a residential connection); `reshape/inside_the_game.py`
+parses each with sdv-py's `parse_nba_game_report` (the frames publish as sdv-py documents them,
+plus `season`) and reads a season once for all three datasets. A local root lists the captured
+files; the nightly's URL root cannot list, so it reads the committed schedule master's finished
+games (`game_status` 3) and skips the ones never captured. A report whose header names another
+game raises. `season_floor` 2027 (no earlier game has a report). Tags `nba_stats_game_report_*`
+(init script); sdv-db's catalog already carries the three tables (Hobby tier and up).
+
 **`boxscorematchupsv3` is stage 16, `game_matchups`, in the reshaper** -- not in
 `matchups_cli`. Its 25,732 PER-GAME payloads are the v3 envelope
 (`{meta, boxScoreMatchups}`), not the `resultSets` shape the season compiles
@@ -552,6 +564,9 @@ is a valid cadence but must be stated explicitly.
 | [`python/nba_stats_24_zone_defense_creation.py`](python/nba_stats_24_zone_defense_creation.py) | [`zone_defense`](docs/datasets/zone_defense.md) | [`nba_stats_zone_defense`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_zone_defense) | — |
 | [`python/nba_stats_25_handle_scores_creation.py`](python/nba_stats_25_handle_scores_creation.py) | [`handle_scores`](docs/datasets/handle_scores.md) | [`nba_stats_handle_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_handle_scores) | — |
 | [`python/nba_stats_26_dunk_scores_creation.py`](python/nba_stats_26_dunk_scores_creation.py) | [`dunk_scores`](docs/datasets/dunk_scores.md) | [`nba_stats_dunk_scores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_dunk_scores) | — |
+| [`python/nba_stats_27_game_report_shots_creation.py`](python/nba_stats_27_game_report_shots_creation.py) | [`game_report_shots`](docs/datasets/game_report_shots.md) | [`nba_stats_game_report_shots`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_report_shots) | — |
+| [`python/nba_stats_28_game_report_spotlights_creation.py`](python/nba_stats_28_game_report_spotlights_creation.py) | [`game_report_spotlights`](docs/datasets/game_report_spotlights.md) | [`nba_stats_game_report_spotlights`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_report_spotlights) | — |
+| [`python/nba_stats_29_game_report_moments_creation.py`](python/nba_stats_29_game_report_moments_creation.py) | [`game_report_moments`](docs/datasets/game_report_moments.md) | [`nba_stats_game_report_moments`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_report_moments) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`schedule_master`](docs/datasets/schedule_master.md) | `nba_stats/nba_stats_schedule_master.parquet` (committed) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`games_in_data_repo`](docs/datasets/games_in_data_repo.md) | `nba_stats/nba_stats_games_in_data_repo.parquet` (committed) | — |
 <!-- END GENERATED: datasets -->

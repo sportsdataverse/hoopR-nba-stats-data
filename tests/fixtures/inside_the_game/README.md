@@ -13,3 +13,9 @@ shared engine's season sweep (`sportsdataverse.scrape.stats`) writes
 
 No capture of these endpoints exists in `hoopR-nba-stats-raw` yet; when one lands, the
 stages read it unchanged.
+
+`blueprint/2027/` holds two real www.nba.com Inside the Game game reports for
+`tests/test_game_reports.py`, fetched 2026-12-12 with sdv-py's
+`nba_game_report(game_id, raw=True)` and stored the way hoopR-nba-stats-raw stage 05
+files them (`blueprint/{END year}/{game_id}.json`, the bare report): `0012600002`
+(preseason; no gravity or defensive spotlight) and `0022600300` (all three spotlights).

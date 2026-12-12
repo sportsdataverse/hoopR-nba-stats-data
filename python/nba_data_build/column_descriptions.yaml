@@ -78,13 +78,15 @@ y_legacy: >-
   basket toward half court, so 0 at the basket and negative for a shot from
   behind it; 0 for non-shot actions).
 shot_distance: >-
-  Shot distance in whole feet as the stats.nba.com play-by-play feed reports it
-  (0 for non-shots). The feed reports every three under 23.5 ft (the corner) as
-  0; those threes are restored as sqrt(x_legacy^2 + y_legacy^2) / 10 rounded half
-  up, the feed's own rounding, and are null when the three has no location
-  (legacy 0, 0).
+  Shot distance in whole feet as the stats.nba.com play-by-play feed reports it (0 for
+  non-shots). The feed reports every three under 23.5 ft (the corner) as 0; those threes
+  are restored as sqrt(x_legacy^2 + y_legacy^2) / 10 rounded half up, the feed's own
+  rounding, and are null when the three has no location (legacy 0, 0). In
+  `game_report_shots`: nba.com's tracked shot distance in feet, one decimal, for every
+  shot.
 shot_result: >-
-  "Made" / "Missed" for shot actions; empty otherwise.
+  "Made" / "Missed" for shot actions; empty otherwise. In `game_report_shots`: "MADE" /
+  "MISS".
 is_field_goal: >-
   1 when the action is a field-goal attempt, else 0.
 score_home: >-
@@ -244,9 +246,10 @@ player_profile_flag: >-
 # boxscore, not taken from the payload's field order (see
 # `reshape/build.py::matchup_rows`).
 side: >-
-  Which side of the game the row's team was on: "home" or "away". In
-  `game_matchups`, where a row carries two teams, it is the OFFENSIVE player's
-  team (`off_team_id`) -- the defender is always the other side.
+  Which side of the game the row's team was on: "home" or "away". In `game_matchups`,
+  where a row carries two teams, it is the OFFENSIVE player's team (`off_team_id`) --
+  the defender is always the other side. In `game_report_spotlights`: the side ("home" /
+  "away") of the spotlighted player's team.
 off_person_id: >-
   stats.nba.com person id of the offensive player -- the one being guarded.
 def_person_id: >-
@@ -279,7 +282,9 @@ player_points: >-
 team_points: >-
   Points the offensive player's team scored while this matchup was on.
 matchup_assists: >-
-  Assists by the offensive player while guarded by this defender.
+  Assists by the offensive player while guarded by this defender. In
+  `game_report_spotlights` (`defensive` rows): the same, for the defender's primary
+  matchup.
 matchup_potential_assists: >-
   Passes by the offensive player that would have been assists had the shot
   fallen, while guarded by this defender.
@@ -461,8 +466,9 @@ reason: >-
   Reason as printed ("Injury/Illness - Left Ankle; Sprain", "G League -
   Two-Way", "NOT YET SUBMITTED" for a team that had not filed).
 category: >-
-  Category column of the early report format; last printed 2019-11-14, null
-  after.
+  Category column of the early report format; last printed 2019-11-14, null after. In
+  `game_report_moments`: nba.com's label for the defining moment ("Scoring",
+  "Highlight", ...).
 previous_status: >-
   Previous Status column of the early report format (the player's status in
   the prior version); last printed 2019-12-17, null after.
@@ -578,7 +584,9 @@ end_distance_to_basket: Ball handler's distance from the basket when the handle 
 net_distance_change: Net change in the ball handler's distance to the basket over the handle.
 avg_primary_defender_distance: Mean distance of the primary defender during the handle.
 game_clock_time: Game clock (period time left, "M:SS") at the dunk.
-event_num: Play-by-play event number of the dunk in the game.
+event_num: >-
+  Play-by-play event number of the dunk in the game. In `game_report_moments`: the play-
+  by-play event number of the clip's play.
 jump_subscore: Dunk score component for the jump.
 power_subscore: Dunk score component for power.
 style_subscore: Dunk score component for style.
@@ -589,3 +597,177 @@ through_the_legs: True for a through-the-legs dunk.
 alley_oop: True for an alley-oop.
 tip_in: True for a tip-in dunk off a missed shot (`shooter_id` is the shooter).
 self_oop: True for a self-lob.
+
+# --- Inside the Game game reports (game_report_shots, game_report_spotlights,
+#     game_report_moments; stages 27-29) -- www.nba.com blueprint pages, 2026-27 on --
+game_clock: >-
+  Game clock at the shot, "MM:SS" remaining in the period.
+shot_clock: >-
+  Shot clock at the shot, seconds.
+shot_type: >-
+  game_report_shots: "2pt" or "3pt".
+home_score: >-
+  Home team's score after the shot.
+away_score: >-
+  Away team's score after the shot.
+shot_made: >-
+  True when the shot went in (`shot_result` "MADE").
+featured: >-
+  game_report_shots: nba.com's featured flag on the shot (true on every shot of
+  the 2026-27 reports seen so far).
+shooter_player_id: >-
+  stats.nba.com person id of the shooter (Int64).
+shooter_first_name: >-
+  Shooter's first name.
+shooter_last_name: >-
+  Shooter's last name.
+shooter_name_i: >-
+  Shooter's initial-and-last-name label ("S. Gilgeous-Alexander").
+shooter_team_id: >-
+  stats.nba.com team id of the shooter's team.
+shooter_team_city: >-
+  Shooter's team city.
+shooter_team_name: >-
+  Shooter's team name.
+shooter_team_abbreviation: >-
+  Shooter's team three-letter code.
+defender_player_id: >-
+  stats.nba.com person id of the closest defender at the shot (Int64).
+defender_first_name: >-
+  Closest defender's first name.
+defender_last_name: >-
+  Closest defender's last name.
+defender_name_i: >-
+  Closest defender's initial-and-last-name label.
+defender_team_id: >-
+  stats.nba.com team id of the closest defender's team.
+defender_team_city: >-
+  Closest defender's team city.
+defender_team_name: >-
+  Closest defender's team name.
+defender_team_abbreviation: >-
+  Closest defender's team three-letter code.
+contest_distance: >-
+  Distance from the closest defender to the shooter at the release, as nba.com's
+  tracking serves it (units not documented upstream).
+contest_height: >-
+  Height of the closest defender's contest at the release, as nba.com serves it.
+shot_vertical: >-
+  Shooter's vertical leap on the shot, as nba.com serves it.
+shooter_speed: >-
+  Shooter's speed going into the shot, as nba.com serves it.
+release_time: >-
+  Time from catch or gather to release, seconds, as nba.com serves it.
+exp_fg_pct: >-
+  nba.com's expected field-goal percentage for the shot (0-1), from its shot
+  quality model; compare with `shot_made`.
+ngss_event_id: >-
+  nba.com tracking (NGSS) event id of the shot.
+x: >-
+  game_report_shots: court x of the shot as the report serves it (about -250 to
+  250 across the court, the basket at 0).
+y: >-
+  game_report_shots: court y of the shot as the report serves it (distance up the
+  court from the baseline end, about -50 to 350+).
+module: >-
+  game_report_spotlights: which spotlight the row is: "gravity", "leverage" or
+  "defensive". Only that module's columns are filled; the others are null.
+player_first_name: >-
+  Spotlighted player's first name.
+player_last_name: >-
+  Spotlighted player's last name.
+player_jersey: >-
+  Spotlighted player's jersey number (text).
+player_position: >-
+  Spotlighted player's position.
+summary: >-
+  game_report_spotlights / game_report_moments: nba.com's one-sentence write-up of
+  the spotlight or the moment.
+gravity_overall: >-
+  Gravity spotlight: the player's game gravity score, overall.
+gravity_on_ball_perimeter: >-
+  Gravity spotlight: gravity on the ball, on the perimeter.
+gravity_off_ball_perimeter: >-
+  Gravity spotlight: gravity off the ball, on the perimeter.
+gravity_on_ball_interior: >-
+  Gravity spotlight: gravity on the ball, in the interior.
+gravity_off_ball_interior: >-
+  Gravity spotlight: gravity off the ball, in the interior.
+gravity_frames_total: >-
+  Gravity spotlight: tracked frames behind the score.
+gravity_frames_on_ball: >-
+  Gravity spotlight: tracked frames with the ball.
+gravity_heat_maps: >-
+  Gravity spotlight: the report's heat-map grids, as a JSON string.
+leverage_overall: >-
+  Leverage spotlight: the player's game leverage, overall.
+leverage_shooting: >-
+  Leverage spotlight: shooting component.
+leverage_creation: >-
+  Leverage spotlight: creation component.
+leverage_on_ball_defense: >-
+  Leverage spotlight: on-ball defense component.
+leverage_rebounding: >-
+  Leverage spotlight: rebounding component.
+leverage_turnovers: >-
+  Leverage spotlight: turnovers component.
+matchup_player_id: >-
+  Defensive spotlight: person id of the offensive player the defender guarded most.
+matchup_player_first_name: >-
+  Defensive spotlight: that offensive player's first name.
+matchup_player_last_name: >-
+  Defensive spotlight: that offensive player's last name.
+matchup_team_id: >-
+  Defensive spotlight: that offensive player's team id.
+matchup_time: >-
+  Defensive spotlight: time the defender spent on that player, "M:SS".
+total_defense_time: >-
+  Defensive spotlight: the defender's total time on defense, "MM:SS".
+matchup_player_points: >-
+  Defensive spotlight: the offensive player's points off field goals in the matchup.
+matchup_team_points: >-
+  Defensive spotlight: his team's points off field goals in the matchup.
+matchup_fgm: >-
+  Defensive spotlight: field goals made in the matchup.
+matchup_fga: >-
+  Defensive spotlight: field goals attempted in the matchup.
+matchup_fg_pct: >-
+  Defensive spotlight: field-goal percentage in the matchup.
+matchup_fg3m: >-
+  Defensive spotlight: threes made in the matchup.
+matchup_fg3a: >-
+  Defensive spotlight: threes attempted in the matchup.
+matchup_fg3_pct: >-
+  Defensive spotlight: three-point percentage in the matchup.
+rank: >-
+  game_report_moments: the moment's order in the report, 1-5.
+guid: >-
+  game_report_moments: nba.com's video id of the clip.
+title: >-
+  game_report_moments: the clip's headline.
+play_list_url: >-
+  game_report_moments: nba.com's playlist URL for the clip.
+large_url: >-
+  Clip video URL, large size (`medium_*` / `small_*` the other sizes).
+large_hls: >-
+  Clip HLS stream URL, large size.
+large_thumbnail: >-
+  Clip thumbnail image URL, large size.
+large_duration: >-
+  Clip duration in milliseconds, large size.
+medium_url: >-
+  Clip video URL, medium size.
+medium_hls: >-
+  Clip HLS stream URL, medium size.
+medium_thumbnail: >-
+  Clip thumbnail image URL, medium size.
+medium_duration: >-
+  Clip duration in milliseconds, medium size.
+small_url: >-
+  Clip video URL, small size.
+small_hls: >-
+  Clip HLS stream URL, small size.
+small_thumbnail: >-
+  Clip thumbnail image URL, small size.
+small_duration: >-
+  Clip duration in milliseconds, small size.

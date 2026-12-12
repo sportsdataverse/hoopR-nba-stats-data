@@ -10,7 +10,7 @@ The NBA's official injury report -- every published version, one row per listing
 | **Release tag** | [`nba_stats_injury_report`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_injury_report) |
 | **File stem** | `injury_report_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-12-06 (newest release asset) |
+| **Last published** | 2026-12-12 (newest release asset) |
 | **Tag created** | 2026-10-30 |
 | **Release assets** | 29 |
 
@@ -33,7 +33,7 @@ The NBA's official injury report -- every published version, one row per listing
 | `report_player_name` | String | Player as the injury report prints it, "Last, First" ("James, LeBron"); null on a team's "NOT YET SUBMITTED" row. |
 | `current_status` | String | Listed status in that version: Available, Probable, Questionable, Doubtful or Out (null on a "NOT YET SUBMITTED" row). |
 | `reason` | String | Reason as printed ("Injury/Illness - Left Ankle; Sprain", "G League - Two-Way", "NOT YET SUBMITTED" for a team that had not filed). |
-| `category` | String | Category column of the early report format; last printed 2019-11-14, null after. |
+| `category` | String | Category column of the early report format; last printed 2019-11-14, null after. In `game_report_moments`: nba.com's label for the defining moment ("Scoring", "Highlight", ...). |
 | `previous_status` | String | Previous Status column of the early report format (the player's status in the prior version); last printed 2019-12-17, null after. |
 | `game_id` | String | stats.nba.com game id, zero-padded 10-char string ("0022300001"; the "00" prefix is the NBA league id, so the id must never round-trip through int). |
 | `team_id` | Int64 | stats.nba.com team id (e.g. 1610612737 = Atlanta Hawks). |
