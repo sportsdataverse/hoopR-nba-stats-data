@@ -181,3 +181,83 @@ def test_fetch_variant_dict_payload_and_empty() -> None:
     assert out["league_id"].unique().to_list() == ["00"]
     empty = _client(lambda m, f, k: pl.DataFrame()).fetch_variant(v, 2024)
     assert empty.is_empty()
+
+
+_POOL = [{"ip": "1.2.3.4", "port": 80, "login": "u", "password": "p"}]
+
+
+def _one_variant(monkeypatch) -> None:
+    from nba_data_build import leaguedash_cli
+
+    v = next(x for x in variants() if x.table == "player_stats_base")
+    monkeypatch.setattr(leaguedash_cli, "variants", lambda: (v,))
+
+
+def _strict_env(monkeypatch, transport) -> tuple[list, list]:
+    """Patch main's globals; return (load_proxies calls, upload calls)."""
+    from nba_data_build import leaguedash_cli
+
+    _one_variant(monkeypatch)
+    pool_calls: list = []
+    uploads: list = []
+    monkeypatch.setattr(leaguedash_cli, "load_proxies", lambda: pool_calls.append(1) or _POOL)
+    monkeypatch.setattr(
+        leaguedash_cli, "LeagueDashClient", lambda pool, bucket: _client(transport)
+    )
+    monkeypatch.setattr(
+        leaguedash_cli, "upload_artifacts", lambda *a, **k: uploads.append(1) or {"failed": []}
+    )
+    return pool_calls, uploads
+
+
+def _always_fail(module: str, fn: str, kwargs: dict):
+    raise TimeoutError("down")
+
+
+def _seed(tmp_path) -> None:
+    # a prior night's file: what --publish ships alongside today's (skipped) scrape
+    d = tmp_path / "nba_stats_leaguedash"
+    d.mkdir(parents=True)
+    _tagged(pl.DataFrame({"player_id": [1], "pts": [30]})).write_parquet(
+        d / "player_stats_base_2024.parquet"
+    )
+
+
+def test_strict_skip_publishes_then_exits_3(tmp_path, monkeypatch, capsys) -> None:
+    # NM-0288: a stats.nba.com timeout skipped tables while the nightly exited 0
+    from nba_data_build import leaguedash_cli
+
+    _seed(tmp_path)
+    pool_calls, uploads = _strict_env(monkeypatch, _always_fail)
+    argv = ["--seasons", "2024", "--out", str(tmp_path), "--publish"]
+    assert leaguedash_cli.main([*argv, "--strict"]) == 3
+    assert "player_stats_base_2024" in capsys.readouterr().out
+    assert pool_calls == [1]  # build() used main's client, not one of its own
+    assert uploads == [1]  # 3 comes after the upload: the nightly copies the tree on 3
+    # a failed upload is 1 (no tree copy), never 3
+    monkeypatch.setattr(leaguedash_cli, "upload_artifacts", lambda *a, **k: {"failed": ["x"]})
+    assert leaguedash_cli.main([*argv, "--strict"]) == 1
+    # without --strict (the operator backfill) a skip stays best-effort
+    monkeypatch.setattr(leaguedash_cli, "upload_artifacts", lambda *a, **k: {"failed": []})
+    assert leaguedash_cli.main(argv) == 0
+
+
+def test_strict_counts_empty_after_data_as_a_skip(tmp_path, monkeypatch) -> None:
+    from nba_data_build import leaguedash_cli
+
+    _strict_env(monkeypatch, lambda m, f, k: pl.DataFrame())
+    argv = ["--seasons", "2024", "--out", str(tmp_path), "--strict"]
+    assert leaguedash_cli.main(argv) == 0  # pre-tip-off: no prior file, empty is fine
+    _seed(tmp_path)
+    assert leaguedash_cli.main(argv) == 3  # had rows before: empty now is an outage
+
+
+def test_strict_refuses_to_scrape_without_a_proxy_pool(tmp_path, monkeypatch) -> None:
+    from nba_data_build import leaguedash_cli
+
+    def no_build(*a, **k):
+        raise AssertionError("scraped stats.nba.com with no proxy pool")
+
+    monkeypatch.setattr(leaguedash_cli, "load_proxies", lambda: [])
+    monkeypatch.setattr(leaguedash_cli, "build", no_build)
+    assert leaguedash_cli.main(["--seasons", "2024", "--out", str(tmp_path), "--strict"]) == 1
