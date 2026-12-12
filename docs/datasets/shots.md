@@ -8,7 +8,7 @@ NBA Stats Shots from hoopR data repository — `derived` (derived-level).
 | **Release tag** | [`nba_stats_shots`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_shots) |
 | **File stem** | `shots_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-12-06 (newest release asset) |
+| **Last published** | 2026-12-12 (newest release asset) |
 | **Tag created** | 2026-07-24 |
 | **Release assets** | 97 |
 
@@ -30,9 +30,9 @@ NBA Stats Shots from hoopR data repository — `derived` (derived-level).
 | `player_name` | String | Player display name as the stats API ships it ("LeBron James"). |
 | `action_type` | String | Action family ("Made Shot", "Rebound", "Turnover", "Foul", ...). |
 | `sub_type` | String | Action detail within the family ("Jump Shot", "Offensive", ...). |
-| `shot_result` | String | "Made" / "Missed" for shot actions; empty otherwise. |
+| `shot_result` | String | "Made" / "Missed" for shot actions; empty otherwise. In `game_report_shots`: "MADE" / "MISS". |
 | `shot_value` | Int64 | Point value of a shot attempt (2 or 3; 1 for free throws, 0 for non-shots). |
-| `shot_distance` | Int64 | Shot distance in whole feet as the stats.nba.com play-by-play feed reports it (0 for non-shots). The feed reports every three under 23.5 ft (the corner) as 0; those threes are restored as sqrt(x_legacy^2 + y_legacy^2) / 10 rounded half up, the feed's own rounding, and are null when the three has no location (legacy 0, 0). |
+| `shot_distance` | Int64 | Shot distance in whole feet as the stats.nba.com play-by-play feed reports it (0 for non-shots). The feed reports every three under 23.5 ft (the corner) as 0; those threes are restored as sqrt(x_legacy^2 + y_legacy^2) / 10 rounded half up, the feed's own rounding, and are null when the three has no location (legacy 0, 0). In `game_report_shots`: nba.com's tracked shot distance in feet, one decimal, for every shot. |
 | `x_legacy` | Int64 | Shot x-coordinate in the legacy stats.nba.com coordinate frame (tenths of feet from the basket centerline; 0 for non-shot actions). |
 | `y_legacy` | Int64 | Shot y-coordinate in the legacy coordinate frame (tenths of feet from the basket toward half court, so 0 at the basket and negative for a shot from behind it; 0 for non-shot actions). |
 | `description` | String | Human-readable action narrative from the feed. |

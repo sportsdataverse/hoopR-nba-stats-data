@@ -53,6 +53,10 @@ create_release "nba_stats_leverage"            "NBA Leverage Leaders Data (from 
 create_release "nba_stats_zone_defense"        "NBA Team Zone Defense Data (from stats.nba.com Inside the Game)"
 create_release "nba_stats_handle_scores"       "NBA Handle Scores Data (from stats.nba.com Inside the Game)"
 create_release "nba_stats_dunk_scores"         "NBA Dunk Scores Data (from stats.nba.com Inside the Game)"
+# Stages 27-29 (2026-12-12): nba.com Inside the Game blueprint game reports (www.nba.com), 2026-27 on.
+create_release "nba_stats_game_report_shots"      "NBA Game Report Shots Data (from www.nba.com Inside the Game game reports)"
+create_release "nba_stats_game_report_spotlights" "NBA Game Report Spotlights Data (from www.nba.com Inside the Game game reports)"
+create_release "nba_stats_game_report_moments"    "NBA Game Report Defining Moments Data (from www.nba.com Inside the Game game reports)"
 create_release "nba_stats_game_rosters"        "NBA Game Rosters Data (from stats.nba.com)"
 create_release "nba_stats_officials"           "NBA Officials Data (from stats.nba.com)"
 create_release "nba_stats_shots"               "NBA Shots Data (from stats.nba.com)"

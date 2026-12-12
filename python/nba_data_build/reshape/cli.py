@@ -66,9 +66,9 @@ import polars as pl
 from nba_data_build.publish import upload_artifacts
 
 from . import build as _build
-from .datasets import BY_KEY, DATASETS, INSIDE_THE_GAME, RELEASE_NOTES, Dataset
+from .datasets import BY_KEY, DATASETS, GAME_REPORTS, INSIDE_THE_GAME, RELEASE_NOTES, Dataset
 from .injury_report import build_injury_report
-from .inside_the_game import build_inside_the_game
+from .inside_the_game import build_game_report, build_inside_the_game
 from .io import write_release_formats
 from .raw import _is_url
 
@@ -168,6 +168,8 @@ def build_dataset(
         return _build.build_matchups(root, season)
     if dataset.key in INSIDE_THE_GAME:
         return build_inside_the_game(root, dataset, season)
+    if dataset.key in GAME_REPORTS:
+        return build_game_report(root, dataset, season, base)
     return _build.build(root, dataset, season)
 
 

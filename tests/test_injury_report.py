@@ -150,7 +150,7 @@ def test_stage_19_is_registered_everywhere() -> None:
         None,
         2019,
     )
-    assert datasets.DATASETS[-8] is ds, "stage numbers follow registry order (team_game_logs 20, then 21-26)"
+    assert datasets.DATASETS[-11] is ds, "stage numbers follow registry order (team_game_logs 20, then 21-29)"
     notes = datasets.RELEASE_NOTES["nba_stats_injury_report"]
     for phrase in ("report_datetime", "NOT YET SUBMITTED", "match_method", "2018-12-17"):
         assert phrase in notes

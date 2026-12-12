@@ -1547,6 +1547,120 @@ class DunkScores(NbaStatsDataset):
     video_available: Optional[bool] = None
 
 
+class GameReportShots(NbaStatsDataset):
+    """`game_report_shots` -- www.nba.com blueprint `shot_difficulty`, one row per shot."""
+
+    game_id: Optional[str] = None
+    season: Optional[int] = None
+    period: Optional[int] = None
+    game_clock: Optional[str] = None
+    shot_clock: Optional[float] = None
+    shot_type: Optional[str] = None
+    home_score: Optional[int] = None
+    away_score: Optional[int] = None
+    shot_made: Optional[bool] = None
+    featured: Optional[bool] = None
+    shooter_player_id: Optional[int] = None
+    shooter_first_name: Optional[str] = None
+    shooter_last_name: Optional[str] = None
+    shooter_name_i: Optional[str] = None
+    shooter_team_id: Optional[int] = None
+    shooter_team_city: Optional[str] = None
+    shooter_team_name: Optional[str] = None
+    shooter_team_abbreviation: Optional[str] = None
+    defender_player_id: Optional[int] = None
+    defender_first_name: Optional[str] = None
+    defender_last_name: Optional[str] = None
+    defender_name_i: Optional[str] = None
+    defender_team_id: Optional[int] = None
+    defender_team_city: Optional[str] = None
+    defender_team_name: Optional[str] = None
+    defender_team_abbreviation: Optional[str] = None
+    contest_distance: Optional[float] = None
+    contest_height: Optional[float] = None
+    shot_vertical: Optional[float] = None
+    shooter_speed: Optional[float] = None
+    shot_distance: Optional[float] = None
+    release_time: Optional[float] = None
+    shot_result: Optional[str] = None
+    exp_fg_pct: Optional[float] = None
+    ngss_event_id: Optional[int] = None
+    x: Optional[float] = None
+    y: Optional[float] = None
+
+
+class GameReportSpotlights(NbaStatsDataset):
+    """`game_report_spotlights` -- blueprint gravity / leverage / defensive spotlights, one row per game x team x module."""
+
+    game_id: Optional[str] = None
+    season: Optional[int] = None
+    module: Optional[str] = None
+    side: Optional[str] = None
+    team_id: Optional[int] = None
+    player_id: Optional[int] = None
+    player_first_name: Optional[str] = None
+    player_last_name: Optional[str] = None
+    player_jersey: Optional[str] = None
+    player_position: Optional[str] = None
+    summary: Optional[str] = None
+    gravity_overall: Optional[float] = None
+    gravity_on_ball_perimeter: Optional[float] = None
+    gravity_off_ball_perimeter: Optional[float] = None
+    gravity_on_ball_interior: Optional[float] = None
+    gravity_off_ball_interior: Optional[float] = None
+    gravity_frames_total: Optional[int] = None
+    gravity_frames_on_ball: Optional[int] = None
+    gravity_heat_maps: Optional[str] = None
+    leverage_overall: Optional[float] = None
+    leverage_shooting: Optional[float] = None
+    leverage_creation: Optional[float] = None
+    leverage_on_ball_defense: Optional[float] = None
+    leverage_rebounding: Optional[float] = None
+    leverage_turnovers: Optional[float] = None
+    matchup_player_id: Optional[int] = None
+    matchup_player_first_name: Optional[str] = None
+    matchup_player_last_name: Optional[str] = None
+    matchup_team_id: Optional[int] = None
+    matchup_time: Optional[str] = None
+    total_defense_time: Optional[str] = None
+    matchup_player_points: Optional[int] = None
+    matchup_team_points: Optional[int] = None
+    matchup_fgm: Optional[int] = None
+    matchup_fga: Optional[int] = None
+    matchup_fg_pct: Optional[float] = None
+    matchup_fg3m: Optional[int] = None
+    matchup_fg3a: Optional[int] = None
+    matchup_fg3_pct: Optional[float] = None
+    matchup_assists: Optional[int] = None
+
+
+class GameReportMoments(NbaStatsDataset):
+    """`game_report_moments` -- blueprint `defining_moments`, one row per clip (five per game)."""
+
+    game_id: Optional[str] = None
+    season: Optional[int] = None
+    rank: Optional[int] = None
+    guid: Optional[str] = None
+    title: Optional[str] = None
+    summary: Optional[str] = None
+    category: Optional[str] = None
+    event_num: Optional[int] = None
+    player_id: Optional[int] = None
+    play_list_url: Optional[str] = None
+    large_url: Optional[str] = None
+    large_hls: Optional[str] = None
+    large_thumbnail: Optional[str] = None
+    large_duration: Optional[int] = None
+    medium_url: Optional[str] = None
+    medium_hls: Optional[str] = None
+    medium_thumbnail: Optional[str] = None
+    medium_duration: Optional[int] = None
+    small_url: Optional[str] = None
+    small_hls: Optional[str] = None
+    small_thumbnail: Optional[str] = None
+    small_duration: Optional[int] = None
+
+
 MODELS: dict[str, type[NbaStatsDataset]] = {
     "standings": Standings,
     "player_season_stats": PlayerSeasonStats,
@@ -1572,6 +1686,9 @@ MODELS: dict[str, type[NbaStatsDataset]] = {
     "zone_defense": ZoneDefense,
     "handle_scores": HandleScores,
     "dunk_scores": DunkScores,
+    "game_report_shots": GameReportShots,
+    "game_report_spotlights": GameReportSpotlights,
+    "game_report_moments": GameReportMoments,
     "schedule_master": ScheduleMaster,
     "games_in_data_repo": GamesInDataRepo,
 }

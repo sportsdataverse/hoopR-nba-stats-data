@@ -299,6 +299,41 @@ DATASETS: tuple[Dataset, ...] = (
         f"NBA Stats Dunk Scores {_R}",
         season_floor=2025,
     ),
+    # -- nba.com Inside the Game blueprint game reports (stages 27-29, 2026-12-12) ------
+    #
+    # www.nba.com, not stats.nba.com: one report per game (`blueprint/{E}/{game_id}.json`,
+    # hoopR-nba-stats-raw stage 05), parsed by sdv-py's parse_nba_game_report and built by
+    # reshape/inside_the_game.py. Reports start with 2026-27, hence the floor.
+    Dataset(
+        "game_report_shots",
+        "blueprint",
+        None,
+        "game_report_shots",
+        "nba_stats_game_report_shots",
+        f"NBA Stats Game Report Shots {_R}",
+        level="game",
+        season_floor=2027,
+    ),
+    Dataset(
+        "game_report_spotlights",
+        "blueprint",
+        None,
+        "game_report_spotlights",
+        "nba_stats_game_report_spotlights",
+        f"NBA Stats Game Report Spotlights {_R}",
+        level="game",
+        season_floor=2027,
+    ),
+    Dataset(
+        "game_report_moments",
+        "blueprint",
+        None,
+        "game_report_moments",
+        "nba_stats_game_report_moments",
+        f"NBA Stats Game Report Moments {_R}",
+        level="game",
+        season_floor=2027,
+    ),
 )
 
 #: The Inside the Game datasets (reshape/inside_the_game.py builds them).
@@ -309,6 +344,13 @@ INSIDE_THE_GAME: tuple[str, ...] = (
     "zone_defense",
     "handle_scores",
     "dunk_scores",
+)
+
+#: The blueprint game-report datasets (reshape/inside_the_game.py builds them).
+GAME_REPORTS: tuple[str, ...] = (
+    "game_report_shots",
+    "game_report_spotlights",
+    "game_report_moments",
 )
 
 #: Reader-facing description per release tag: the body a tag is created with
@@ -445,6 +487,31 @@ RELEASE_NOTES["nba_stats_dunk_scores"] = _ITG.format(
     "whose miss a tip-in dunk put back (`shooter_id`), each null otherwise.",
     qual="Every dunk is listed. `game_id` is the zero-padded text id. ",
     span="2024-25",
+)
+
+_GAME_REPORT = (
+    "From nba.com's Inside the Game game reports (www.nba.com/inside-the-game/blueprint/"
+    "{{game_id}}, the page's server-rendered report), one report per finished game, "
+    "preseason included, parsed by sportsdataverse-py's `parse_nba_game_report`. {grain} "
+    "`game_id` is the zero-padded text id; player and team ids are stats.nba.com ids "
+    "(Int64). Span 2026-27-present (no earlier game has a report). Seasons are END years "
+    "(2027 = 2026-27). Refreshed daily from the Windows capture in hoopR-nba-stats-raw."
+)
+RELEASE_NOTES["nba_stats_game_report_shots"] = _GAME_REPORT.format(
+    grain="One row per shot in the game, no qualifier: shooter and closest defender, "
+    "contest distance and height, shot vertical, shooter speed, release time, shot "
+    "distance, court `x` / `y`, the score, and nba.com's expected FG% (`exp_fg_pct`)."
+)
+RELEASE_NOTES["nba_stats_game_report_spotlights"] = _GAME_REPORT.format(
+    grain="One row per game x team x spotlight `module` (`gravity`, `leverage`, "
+    "`defensive`): the spotlighted player and the module's own components (the other "
+    "modules' columns are null). Early preseason reports carry no gravity or defensive "
+    "spotlight."
+)
+RELEASE_NOTES["nba_stats_game_report_moments"] = _GAME_REPORT.format(
+    grain="One row per defining moment (five per game): rank, title, summary, the "
+    "play-by-play `event_num`, the player, and the clip in three sizes (`large_*`, "
+    "`medium_*`, `small_*` URLs, HLS streams, thumbnails, durations)."
 )
 
 BY_KEY: dict[str, Dataset] = {d.key: d for d in DATASETS}

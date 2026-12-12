@@ -8,7 +8,7 @@ NBA Stats Team Boxscores from hoopR data repository — `boxscoretraditionalv3` 
 | **Release tag** | [`nba_stats_team_boxscores`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_boxscores) |
 | **File stem** | `team_boxscores_{season}.{parquet,csv,rds}` |
 | **Seasons built** | 1997–2027 (31 seasons) |
-| **Last published** | 2026-12-06 (newest release asset) |
+| **Last published** | 2026-12-12 (newest release asset) |
 | **Tag created** | 2023-03-30 |
 | **Release assets** | 106 |
 
@@ -25,7 +25,7 @@ NBA Stats Team Boxscores from hoopR data repository — `boxscoretraditionalv3` 
 | `team_name` | String | Team nickname or full name as the source endpoint ships it. |
 | `team_tricode` | String | Three-letter team code as the v3 endpoints name it ("ATL"). |
 | `team_slug` | String |  |
-| `side` | String | Which side of the game the row's team was on: "home" or "away". In `game_matchups`, where a row carries two teams, it is the OFFENSIVE player's team (`off_team_id`) -- the defender is always the other side. |
+| `side` | String | Which side of the game the row's team was on: "home" or "away". In `game_matchups`, where a row carries two teams, it is the OFFENSIVE player's team (`off_team_id`) -- the defender is always the other side. In `game_report_spotlights`: the side ("home" / "away") of the spotlighted player's team. |
 | `minutes` | String |  |
 | `field_goals_made` | Int64 |  |
 | `field_goals_attempted` | Int64 |  |
@@ -84,4 +84,4 @@ NBA Stats Team Boxscores from hoopR data repository — `boxscoretraditionalv3` 
 | 2024 | 1,319 | 1,396 |
 | 2025 | 1,321 | 1,400 |
 | 2026 | 1,322 | 1,400 |
-| 2027 | 330 | 330 |
+| 2027 | 356 | 356 |
