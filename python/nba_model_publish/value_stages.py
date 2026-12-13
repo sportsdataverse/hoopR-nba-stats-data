@@ -24,10 +24,13 @@ Guards (twin of wehoop-wnba-stats-data's stage-09 ``current-impact``):
 
 * the newest requested season with no input is skipped with a message until its due date
   (Nov 15 of the start year, :func:`builders.stale_empty_log_warning`'s rule), and raises
-  after it; an earlier season with no input raises;
+  after it; an earlier season with no input raises. An input that scores to 0 rows is not
+  "no input": it meets the row floors below;
 * every output table has a per-season row floor (below); a season under it raises. Under
-  ``--allow-partial`` (the in-season nightly) the newest season's floors are waived only
-  until its due date, then count floors scale with the games played so far;
+  ``--allow-partial`` (the in-season nightly) the newest season's count and team floors are
+  waived only until its due date, then count floors scale with the games played so far; a
+  waived season whose tables are all empty, or whose team / per-game table is empty, writes
+  nothing (an empty count-floor table, such as no lineup yet at ``lineup_min_poss``, is written);
 * level checks (xfg vs make rate, lineup coverage, Synergy points vs box points) raise in
   every season;
 * nothing built -> exit 0 and upload nothing; no upload without ``--publish``
@@ -42,8 +45,10 @@ import functools
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
+from importlib.metadata import distribution
 from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -208,18 +213,41 @@ def _season_str(end: int) -> str:
 
 
 @functools.lru_cache(maxsize=None)
-def _git_sha(path: str) -> Optional[str]:
-    """HEAD of the git checkout holding *path*, or ``None`` when it is not one."""
+def _git(path: str, *args: str) -> Optional[str]:
+    """``git -C path *args`` stdout (stripped), or ``None`` when *path* is not a git checkout."""
     try:
-        r = subprocess.run(
-            ["git", "-C", path, "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
+        r = subprocess.run(["git", "-C", path, *args], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return None
-    return r.stdout.strip() or None if r.returncode == 0 else None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _git_sha(path: str) -> Optional[str]:
+    """HEAD of the git checkout holding *path*, or ``None`` when it is not one."""
+    return _git(path, "rev-parse", "HEAD") or None
+
+
+def _pc_cache_dir(cache_root: Optional[str], raw: str) -> tuple[Path, bool]:
+    """Play-context's per-game possession cache, scoped to the compiler and to raw-store rewrites.
+
+    The compiler keys a game by (game_id, lineup_source, its PIPELINE_VERSION), which a code change
+    on sdv-py main need not bump, so the scope holds the installed sdv-py commit (the version when
+    not installed from git). Raw captures are added nightly but also deleted or rewritten (665563cbbb
+    deleted 2,734 empty payloads), so it holds the last commit that modified or deleted a
+    playbyplayv3 / gamerotation file. Resume is off (``raw_nogit``) when the store is not a git
+    checkout. The root defaults to stage 01's, but the scope keeps the two apart.
+    """
+    rewrite = _git(
+        raw, "log", "-1", "--diff-filter=MD", "--format=%h", "--", "playbyplayv3", "gamerotation"
+    )
+    try:
+        vcs = json.loads(distribution("sportsdataverse").read_text("direct_url.json") or "{}")
+    except (OSError, ValueError):
+        vcs = {}
+    sdv = (vcs.get("vcs_info") or {}).get("commit_id", "")[:12] or _pkg_version("sportsdataverse")
+    root = cache_root or os.environ.get("SDV_PY_NBA_CACHE_DIR") or Path.home() / ".sdv_py_nba_cache"
+    scope = f"play_context-sdv_{sdv}-raw_{rewrite or 'none' if rewrite is not None else 'nogit'}"
+    return Path(root) / scope, rewrite is not None
 
 
 def _sha256(path: Path) -> str:
@@ -814,7 +842,7 @@ def _check_floors(
         frac = min(1.0, games / _full_games(s))
     low = {}
     for table, (kind, value) in STAGES[stage]["floors"].items():
-        n = rows[table]
+        n = rows.get(table, 0)  # a missing table scores 0 rows
         if kind == "teams":
             if n != teams_in(s):
                 low[table] = (n, f"== {teams_in(s)}")
@@ -855,6 +883,10 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
             )
     elif stage == "play-context":
         cov = meta.get("game_coverage")
+        if not partial and cov is None:
+            raise ValueError(
+                f"play-context: season {s} has no game log to measure game coverage against; not written"
+            )
         if cov is not None and cov < 1.0 and not early:
             raise ValueError(
                 f"play-context: season {s} compiled {cov} of the game log's games (the compiler "
@@ -911,8 +943,7 @@ def build_stage(
     built = []
     for s in sorted(seasons):
         res = build_season(s)
-        tables, meta = res if res is not None else ({}, {})
-        if not tables or all(t.height == 0 for t in tables.values()):
+        if res is None or not res[0]:  # no input (or no tables), not an input scoring 0 rows
             if s != newest:
                 raise ValueError(
                     f"{stage}: season {s} has no input, but a later season was requested"
@@ -924,6 +955,7 @@ def build_stage(
                 )
             print(f"{stage}: season={s} has no input yet; not written", flush=True)
             continue
+        tables, meta = res
         rows = {k.rsplit("_", 1)[0]: t.height for k, t in tables.items()}  # stem minus "_{season}"
         # A season whose game log is full is complete even under --allow-partial (the nightly
         # keeps running into June). ponytail: a shortened season (1999, 2012, 2020 style) built
@@ -945,6 +977,10 @@ def build_stage(
                 f"{stage}: season={s} under its floor {low}; waived before {due_date(s)}",
                 flush=True,
             )
+            empty = [t for t in floors if not rows.get(t)]
+            if empty and (len(empty) == len(floors) or any(floors[t][0] != "count" for t in empty)):
+                print(f"{stage}: season={s} empty tables {empty}; not written", flush=True)
+                continue
         for stem, frame in tables.items():
             _write(frame, out_dir, stem)
         built.append(
@@ -1010,16 +1046,14 @@ def _builder(
 
     from .builders import skip_empty_capture
 
+    cache_dir, resume = _pc_cache_dir(args.cache_dir, raw)
     compile_season = skip_empty_capture(
         lambda s: sdv_nba.compile_nba_season(
             s,
             season_type="Regular Season",
             lineup_source=args.lineup_source,
-            # Per-game captures are write-once in the raw store (no playbyplayv3 / gamerotation
-            # file was ever rewritten), so the cache goes stale only when the compiler changes.
-            cache_dir=Path(args.cache_dir) / f"sdv-{_pkg_version('sportsdataverse')}"
-            if args.cache_dir
-            else None,
+            cache_dir=str(cache_dir),
+            resume=resume,
             delay_s=0.0,
             raw_store_dir=raw,
             raw_store_readonly=True,

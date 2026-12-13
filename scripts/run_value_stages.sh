@@ -23,7 +23,9 @@
 #             that fails also keeps its build dir.
 # Env: VALUE_STAGES_TIMEOUT (default 4h per stage; set 0 = none for a history rebuild,
 #             such as play-context over 1997:2026), NBA_PC_CACHE_DIR
-# (play-context: stage 01's per-game possession cache), HOOPR_NBA_STATS_PYBIN.
+# (play-context: per-game possession cache root; the stage keeps its own subdir keyed by the
+# sdv-py commit and the raw store's last rewrite, under $SDV_PY_NBA_CACHE_DIR when unset),
+# HOOPR_NBA_STATS_PYBIN.
 #
 # Cron (droplet, ET; NOT installed, add by hand once a manual --publish run is
 # checked), after nightly_nba_impact.sh on the same NBA window:

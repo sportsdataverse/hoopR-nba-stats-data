@@ -205,12 +205,13 @@ def test_shot_value_needs_the_raw_store(tmp_path, capsys):
     assert "--raw-store-dir" in capsys.readouterr().err
 
 
-def test_shot_value_coverage_counts_matching_game_ids(monkeypatch):
+@pytest.mark.parametrize("dtype", [pl.Utf8, pl.Int64])
+def test_shot_value_coverage_counts_matching_game_ids(monkeypatch, dtype):
     shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
     ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique().sort()
     # the log replaces one shot game with another id: same count, one game unmatched
-    log_ids = [*ids.cast(pl.Utf8).to_list()[1:], "0022599999"]
-    monkeypatch.setattr(V, "_game_log", lambda raw, s: pl.DataFrame({"game_id": log_ids}))
+    log = pl.Series("game_id", [*ids.cast(pl.Utf8).to_list()[1:], "0022599999"]).cast(dtype)
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: log.to_frame())
     monkeypatch.setattr(V, "_git_sha", lambda path: "x")
     meta = V.shot_value_tables(2025, FIX / "shots", "unused")[1]
     assert meta["games"] == ids.len()
@@ -618,6 +619,45 @@ def test_per_game_floor_not_waived_before_due(tmp_path, monkeypatch):
         V.build_stage("shot-value", [2027], tmp_path / "b", small(1000), allow_partial=True)
 
 
+def test_an_input_scoring_to_zero_rows_meets_the_floor_not_the_no_input_skip(tmp_path, monkeypatch):
+    def pc(team=30, lineup=50, every=None):
+        def build(s):
+            n = {"team": team, "player": 500, "lineup": lineup, "shots": 2000}
+            return (
+                {f"nba_play_context_{t}_{s}": pl.DataFrame({"x": range(every if every is not None else k)}) for t, k in n.items()},
+                {"games": 10, "game_coverage": 1.0},
+            )  # fmt: skip
+
+        return build
+
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
+    with pytest.raises(ValueError, match="row floor"):  # complete: 0 rows meet the floor
+        V.build_stage("play-context", [2027], tmp_path / "a", pc(every=0))
+    # early, the per-game shots floor still raises on an empty input with games played
+    with pytest.raises(ValueError, match="row floor"):
+        V.build_stage("play-context", [2027], tmp_path / "a2", pc(every=0), allow_partial=True)
+
+    # the nightly waives a count floor, but a season of empty tables is never written
+    def empty(s):
+        return {f"nba_tracking_value_{s}": pl.DataFrame(schema={"player_id": pl.Int64})}, {
+            "games": 10
+        }
+
+    with pytest.raises(ValueError, match="row floor"):  # complete
+        V.build_stage("tracking-value", [2027], tmp_path / "t", empty)
+    assert V.build_stage("tracking-value", [2027], tmp_path / "b", empty, allow_partial=True) == []
+    assert not list((tmp_path / "b").iterdir())
+    # nor one with an empty team table; an empty lineup table (no lineup at min_poss yet) is
+    assert (
+        V.build_stage("play-context", [2027], tmp_path / "c", pc(team=0), allow_partial=True) == []
+    )
+    built = V.build_stage("play-context", [2027], tmp_path / "d", pc(lineup=0), allow_partial=True)
+    assert built[0]["rows"]["nba_play_context_lineup"] == 0
+    assert (tmp_path / "d" / "nba_play_context_lineup_2027.parquet").is_file()
+    # a builder that returns no tables is "no input", not a KeyError
+    assert V.build_stage("play-context", [2027], tmp_path / "e", lambda s: ({}, {})) == []
+
+
 def test_partial_floors_waived_only_before_due_then_scaled(tmp_path, monkeypatch):
     def lineups(n, games):
         return lambda s: (
@@ -627,7 +667,7 @@ def test_partial_floors_waived_only_before_due_then_scaled(tmp_path, monkeypatch
                 f"nba_play_context_lineup_{s}": pl.DataFrame({"l": range(n)}),
                 f"nba_play_context_shots_{s}": pl.DataFrame({"x": range(200 * games)}),
             },
-            {"games": games},
+            {"games": games, "game_coverage": 1.0},
         )
 
     monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
@@ -660,25 +700,78 @@ def _cli(stage, out, *extra):
 STAGE_IDS = ["shot-value", "tracking-value", "playtype", "play-context"]
 
 
+def _pc_log(monkeypatch, *extra):
+    """PC_RAW holds no 2026 game log: serve the fixture game's (plus *extra* game ids) for it."""
+    orig = V._game_log
+    ids = [PC_GAME, *extra]
+    log = pl.DataFrame({"game_id": [g for g in ids for _ in (0, 1)]})
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: log if Path(raw) == PC_RAW else orig(raw, s))
+
+
 @pytest.fixture
 def stub_compile(monkeypatch):
-    """play-context's season compile returns the fixture game's possessions (no game log in PC_RAW for 2026)."""
+    """play-context's season compile returns the fixture game's possessions; its log has that game."""
     import sportsdataverse.nba as sdv_nba
 
     poss = _pc_poss()
     monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: poss)
+    _pc_log(monkeypatch)
     return poss
 
 
-def test_play_context_cache_scoped_to_sdv_version(tmp_path, monkeypatch, uploads):
+def test_cli_play_context_game_coverage(tmp_path, monkeypatch, uploads, stub_compile):
+    """The log has a game the compiler did not return: 0.5 coverage."""
+    _set_floors(monkeypatch, "play-context", 1)
+    _pc_log(monkeypatch, "0022500999")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 12, 1))  # past 2026's due date
+    with pytest.raises(ValueError, match="compiled 0.5"):
+        _cli("play-context", tmp_path / "a", "--allow-partial")
+    with pytest.raises(ValueError, match="compiled 0.5"):  # complete season
+        _cli("play-context", tmp_path / "b")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 11, 1))  # before it
+    assert _cli("play-context", tmp_path / "c", "--allow-partial") == 0
+    card = (tmp_path / "c" / "nba_play_context_card.json").read_text(encoding="utf-8")
+    row = json.loads(card)["seasons"][0]
+    assert row["partial"] and row["games"] == 2 and row["game_coverage"] == 0.5
+    assert uploads == []
+
+
+def test_cli_play_context_complete_season_needs_the_game_log(
+    tmp_path, monkeypatch, uploads, stub_compile
+):
+    _set_floors(monkeypatch, "play-context", 1)
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: None)
+    with pytest.raises(ValueError, match="no game log"):
+        _cli("play-context", tmp_path)
+
+
+def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monkeypatch, uploads):
+    import subprocess
+    from importlib.metadata import distribution
+
     import sportsdataverse.nba as sdv_nba
 
     seen = {}
     poss = _pc_poss()
     monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: seen.update(k) or poss)
+    _pc_log(monkeypatch)
     _set_floors(monkeypatch, "play-context", 1)
+    vcs = json.loads(distribution("sportsdataverse").read_text("direct_url.json") or "{}")
+    sdv = (vcs.get("vcs_info") or {}).get("commit_id", "")[:12] or V._pkg_version("sportsdataverse")
+    rev = subprocess.run(
+        ["git", "-C", str(PC_RAW), "log", "-1", "--diff-filter=MD", "--format=%h", "--", "playbyplayv3", "gamerotation"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip() or "none"  # fmt: skip
+    scope = f"play_context-sdv_{sdv}-raw_{rev}"
     assert _cli("play-context", tmp_path / "o", "--cache-dir", str(tmp_path / "c")) == 0
-    assert Path(seen["cache_dir"]) == tmp_path / "c" / f"sdv-{V._pkg_version('sportsdataverse')}"
+    assert Path(seen["cache_dir"]) == tmp_path / "c" / scope and seen["resume"] is True
+    # no --cache-dir: stage 01's root, still scoped (never its unscoped per-game files)
+    monkeypatch.setenv("SDV_PY_NBA_CACHE_DIR", str(tmp_path / "env"))
+    assert _cli("play-context", tmp_path / "o2") == 0
+    assert Path(seen["cache_dir"]) == tmp_path / "env" / scope
+    # a store outside git: unknown rewrites, so never resume
+    d, resume = V._pc_cache_dir(str(tmp_path / "c"), str(tmp_path))
+    assert d.name.endswith("-raw_nogit") and resume is False
     card = (tmp_path / "o" / "nba_play_context_card.json").read_text(encoding="utf-8")
     meta = json.loads(card)["seasons"][0]
     assert meta["lineup_min_poss"] == 5

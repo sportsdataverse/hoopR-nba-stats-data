@@ -371,7 +371,11 @@ def build_parser() -> argparse.ArgumentParser:
                 help="Passed to compile_nba_season (as stage 01).",
             )
             vs.add_argument(
-                "--cache-dir", default=None, help="Stage 01's per-game possession parquet cache."
+                "--cache-dir",
+                default=None,
+                help="Per-game possession cache root (default: $SDV_PY_NBA_CACHE_DIR or "
+                "~/.sdv_py_nba_cache); the stage uses its own subdir keyed by the sdv-py commit "
+                "and the raw store's last rewrite.",
             )
             vs.add_argument(
                 "--lineup-min-poss",
