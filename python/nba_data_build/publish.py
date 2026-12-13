@@ -224,8 +224,9 @@ def upload_artifacts(
     # ponytail: one window stays open. A rebuild whose csv is byte-identical but
     # whose parquet differs skips the csv, uploads the rds, then fails on the
     # parquet; a later rebuild back to the release's parquet skips the stem
-    # over that rds. Identical csv bytes mean identical data, so the rds holds
-    # the same rows; close it (track rds by its source digest) if that changes.
+    # over that rds. Identical csv bytes mean the same values but not the same
+    # dtypes (an Int32 -> Float64 change can keep the csv bytes), so that rds can
+    # differ in type; close it (track rds by its source digest) if that matters.
     order = {".csv": 0, ".rds": 1, ".parquet": 2}
     by_stem: dict[str, list[Path]] = {}
     for f in files:

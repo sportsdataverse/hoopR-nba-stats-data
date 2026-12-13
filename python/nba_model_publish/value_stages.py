@@ -378,7 +378,6 @@ def shot_value_tables(
     log_ids = set(_game_ids(log["game_id"])) if has_log else shot_ids
     meta = {
         "games": len(log_ids),
-        "built_games": len(shot_ids),
         # Shot games that match a logged game; without the log there is nothing to measure against.
         "game_coverage": round(len(shot_ids & log_ids) / len(log_ids), 4) if has_log else None,
         "xfg_gap_before_recenter": round(gap, 5),
@@ -659,7 +658,7 @@ def play_context_tables(
     compile_season: Callable[[int], Optional[pl.DataFrame]],
     fetch_pbp: Callable[[str], dict],
     lineup_min_poss: int = LINEUP_MIN_POSS,
-    log_games: Optional[pl.Series] = None,
+    game_log: Optional[pl.DataFrame] = None,
 ) -> Optional[tuple[dict[str, pl.DataFrame], dict]]:
     """``({team, player, lineup, shots}, meta)`` play-context tables for one regular season.
 
@@ -669,8 +668,10 @@ def play_context_tables(
             lineups attached), or ``None`` when the season has no games yet.
         fetch_pbp: game id -> the raw ``playbyplayv3`` payload (raw store, read-only).
         lineup_min_poss: ``lineup_play_context`` min_poss.
-        log_games: the captured regular-season game log's game ids. The compiler logs and skips a
-            game it cannot build, so coverage is measured against the log (gated in ``_gate``).
+        game_log: the captured regular-season game log (``game_id``, ``game_date``). The compiler
+            logs and skips a game it cannot build, so coverage is measured against the log (gated
+            in ``_gate``), and the per-game floors count every logged game except a missing one
+            dated on the log's newest date (that night's pbp may not be captured yet).
     """
     from sportsdataverse.nba import (
         add_play_context,
@@ -740,10 +741,16 @@ def play_context_tables(
         f"nba_play_context_shots_{season}": pl.concat(shot_frames, how="diagonal_relaxed"),
     }
     compiled = set(_game_ids(poss["game_id"]))
-    logged = set(_game_ids(log_games)) if log_games is not None and log_games.len() else None
+    logged = last_night = None
+    if game_log is not None and game_log.height:
+        logged = set(_game_ids(game_log["game_id"]))
+        newest = game_log.filter(pl.col("game_date") == pl.col("game_date").max())["game_id"]
+        last_night = set(_game_ids(newest))
     meta = {
         "games": len(logged) if logged else len(compiled),
-        "built_games": len(compiled),
+        "built_games": len(logged - ((logged - compiled) & last_night))
+        if logged
+        else len(compiled),
         "game_coverage": round(len(compiled & logged) / len(logged), 5) if logged else None,
         "lineup_coverage": round(coverage, 5),
         "lineup_min_poss": lineup_min_poss,
@@ -1080,12 +1087,15 @@ def _builder(
             raw_store_dir=raw,
             raw_store_readonly=True,
         )
-        # A game whose "auto" lineups fell back (no gamerotation yet) is dropped from the cache, so
-        # it compiles again each night until its rotation lands; an added file never moves the scope.
+        # A game whose "auto" lineups fell back because its gamerotation is not captured yet is
+        # dropped from the cache, so it compiles again until the rotation lands (an added file never
+        # moves the scope). A fallback with a rotation on disk (rejected as degraded) stays cached:
+        # recompiling it would give the same lineups.
         if poss is not None and args.lineup_source == "auto" and "lineup_source" in poss.columns:
             fallback = poss.filter(pl.col("lineup_source") != "rotation")["game_id"].unique()
             for gid in fallback.cast(pl.Utf8).to_list():
-                (cache_dir / _game_cache_key(gid, "auto")).unlink(missing_ok=True)
+                if not (Path(raw) / "gamerotation" / str(s) / f"{gid}.json").is_file():
+                    (cache_dir / _game_cache_key(gid, "auto")).unlink(missing_ok=True)
         return poss
 
     compile_season = skip_empty_capture(
@@ -1104,7 +1114,7 @@ def _builder(
             lineup_min_poss=LINEUP_MIN_POSS
             if args.lineup_min_poss is None
             else args.lineup_min_poss,
-            log_games=None if (log := _game_log(raw, s)) is None else log["game_id"],
+            game_log=_game_log(raw, s),
         )
         if res is not None:
             res[1]["inputs"] = {"raw_store_sha": sha}

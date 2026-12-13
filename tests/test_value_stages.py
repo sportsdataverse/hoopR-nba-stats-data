@@ -487,6 +487,29 @@ def _pc(poss, root=PC_RAW, **kw):
     )
 
 
+def test_shot_value_in_progress_per_game_floor_counts_logged_games(tmp_path, monkeypatch, pt_band):
+    """Partial, past the due date, shots in 1/4 of the logged games: raises (shot coverage is
+    checked for complete seasons only, so this floor is the in-progress guard)."""
+    monkeypatch.setattr(V, "_git_sha", lambda path: "x")
+    shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
+    ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique()
+    n = ids.len()
+    fake = [f"00225{90000 + i:05d}" for i in range(3 * n)]  # 4n < 1230: still in progress
+    log = pl.DataFrame({"game_id": [*ids.cast(pl.Utf8).to_list(), *fake]})
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: log)
+    tables, _ = V.shot_value_tables(2025, FIX / "shots", "x")
+    xfg = tables["nba_shot_xfg_2025"].height
+    # a per-game floor the shot games meet (xfg / 2n per game) but the logged games do not
+    monkeypatch.setitem(V.STAGES["shot-value"]["floors"], "nba_shot_xfg", ("per_game", xfg / n / 2))
+    monkeypatch.setitem(V.STAGES["shot-value"]["floors"], "nba_shot_value", ("count", 1))
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 12, 1))  # past 2025's due date
+    with pytest.raises(ValueError, match="nba_shot_xfg"):
+        V.build_stage(
+            "shot-value", [2025], tmp_path, lambda s: V.shot_value_tables(s, FIX / "shots", "x"),
+            allow_partial=True,
+        )  # fmt: skip
+
+
 def test_play_context_tables():
     tables, meta = _pc(_pc_poss(), lineup_min_poss=5)
     team, player = tables["nba_play_context_team_2026"], tables["nba_play_context_player_2026"]
@@ -505,15 +528,43 @@ def test_play_context_tables():
     assert _pc(None) is None
 
 
+def _glog(*games):
+    """A game log frame (two team rows per game) from ``(game_id, game_date)`` pairs."""
+    return pl.DataFrame(
+        {"game_id": [g for g, _ in games for _ in (0, 1)], "game_date": [d for _, d in games for _ in (0, 1)]}
+    )  # fmt: skip
+
+
+def test_play_context_per_game_floor_tolerates_only_the_newest_night(tmp_path, monkeypatch):
+    """REAL floors, before the due date: 1 of 2 logged games compiled."""
+    poss = _pc_poss()
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 11, 1))  # before 2026's due date
+
+    def build(out, *games):
+        return V.build_stage(
+            "play-context", [2026], tmp_path / out,
+            lambda s: _pc(poss, lineup_min_poss=5, game_log=_glog(*games)), allow_partial=True,
+        )  # fmt: skip
+
+    # the missing game is on the log's newest night (its pbp may land tomorrow): the floor counts 1
+    built = build("a", (PC_GAME, "2025-11-01"), ("0022500999", "2025-11-02"))
+    assert built[0]["games"] == 2 and built[0]["built_games"] == 1
+    # an older missing game counts: 2 x 140 shots > one game's
+    with pytest.raises(ValueError, match="nba_play_context_shots"):
+        build("b", ("0022500999", "2025-10-31"), (PC_GAME, "2025-11-01"))
+
+
 def test_play_context_game_coverage_against_the_log(tmp_path, monkeypatch):
     poss = _pc_poss()
     gid = poss["game_id"].unique().to_list()
-    meta = _pc(poss, lineup_min_poss=5, log_games=pl.Series([*gid, "0022500999"]))[1]
+    two = _glog(*[(g, "2025-11-01") for g in [*gid, "0022500999"]])
+    meta = _pc(poss, lineup_min_poss=5, game_log=two)[1]
     assert meta["games"] == 2 and meta["game_coverage"] == 0.5  # the compiler skipped a game
-    assert _pc(poss, lineup_min_poss=5, log_games=pl.Series(gid))[1]["game_coverage"] == 1.0
+    one = _glog(*[(g, "2025-11-01") for g in gid])
+    assert _pc(poss, lineup_min_poss=5, game_log=one)[1]["game_coverage"] == 1.0
     _set_floors(monkeypatch, "play-context", 1)
     build = lambda out, **kw: V.build_stage(  # noqa: E731
-        "play-context", [2027], tmp_path / out, lambda s: (_pc(poss, lineup_min_poss=1, log_games=pl.Series([*gid, "0022500999"]))[0], meta), **kw
+        "play-context", [2027], tmp_path / out, lambda s: (_pc(poss, lineup_min_poss=1, game_log=two)[0], meta), **kw
     )  # fmt: skip
     with pytest.raises(ValueError, match="compiled 0.5"):
         build("a")
@@ -700,12 +751,12 @@ def _cli(stage, out, *extra):
 STAGE_IDS = ["shot-value", "tracking-value", "playtype", "play-context"]
 
 
-def _pc_log(monkeypatch, *extra):
-    """PC_RAW holds no 2026 game log: serve the fixture game's (plus *extra* game ids) for it."""
+def _pc_log(monkeypatch, *extra, root=PC_RAW):
+    """PC_RAW holds no 2026 game log: serve the fixture game's, plus *extra* game ids on the next
+    (newest) night, for *root*."""
     orig = V._game_log
-    ids = [PC_GAME, *extra]
-    log = pl.DataFrame({"game_id": [g for g in ids for _ in (0, 1)]})
-    monkeypatch.setattr(V, "_game_log", lambda raw, s: log if Path(raw) == PC_RAW else orig(raw, s))
+    log = _glog((PC_GAME, "2025-11-01"), *[(g, "2025-11-02") for g in extra])
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: log if Path(raw) == root else orig(raw, s))
 
 
 @pytest.fixture
@@ -746,6 +797,7 @@ def test_cli_play_context_complete_season_needs_the_game_log(
 
 
 def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monkeypatch, uploads):
+    import subprocess
     from importlib.metadata import distribution
 
     import sportsdataverse.nba as sdv_nba
@@ -759,7 +811,12 @@ def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monk
     sdv = (vcs.get("vcs_info") or {}).get("commit_id", "")[:12] or V._pkg_version("sportsdataverse")
     assert _cli("play-context", tmp_path / "o", "--cache-dir", str(tmp_path / "c")) == 0
     scope = Path(seen["cache_dir"]).name
-    assert Path(seen["cache_dir"]).parent == tmp_path / "c" and seen["resume"] is True
+    shallow = subprocess.run(
+        ["git", "-C", str(PC_RAW), "rev-parse", "--is-shallow-repository"],
+        capture_output=True, text=True,
+    ).stdout.strip()  # fmt: skip
+    assert Path(seen["cache_dir"]).parent == tmp_path / "c"
+    assert seen["resume"] is (shallow == "false")
     assert scope.startswith(f"play_context-sdv_{sdv}-raw_")
     # no --cache-dir: stage 01's root, still scoped (never its unscoped per-game files)
     monkeypatch.setenv("SDV_PY_NBA_CACHE_DIR", str(tmp_path / "env"))
@@ -810,10 +867,26 @@ def test_pc_cache_scope_moves_on_a_rewrite_not_on_an_add(tmp_path, monkeypatch):
     assert d.name.endswith("-raw_nogit") and resume is False
 
 
-@pytest.mark.parametrize("used, kept", [("pbp", False), ("quarter_box", False), ("rotation", True)])
-def test_play_context_evicts_a_fallback_lineup_game(tmp_path, monkeypatch, uploads, used, kept):
+@pytest.mark.parametrize(
+    "used, rotation_on_disk, kept",
+    [
+        ("pbp", False, False),
+        ("quarter_box", False, False),
+        ("pbp", True, True),
+        ("rotation", True, True),
+    ],
+)
+def test_play_context_evicts_a_fallback_lineup_game(
+    tmp_path, monkeypatch, uploads, used, rotation_on_disk, kept
+):
+    """Evicted only while the rotation is not captured; a rejected (degraded) one stays cached."""
     import sportsdataverse.nba as sdv_nba
     from sportsdataverse.nba.nba_season_compile import _game_cache_key
+
+    raw = tmp_path / "raw"
+    shutil.copytree(PC_RAW, raw)
+    if not rotation_on_disk:
+        (raw / "gamerotation" / "2026" / f"{PC_GAME}.json").unlink()
 
     poss = _pc_poss().with_columns(pl.lit(used).alias("lineup_source"))
 
@@ -823,9 +896,10 @@ def test_play_context_evicts_a_fallback_lineup_game(tmp_path, monkeypatch, uploa
         return poss
 
     monkeypatch.setattr(sdv_nba, "compile_nba_season", compile_season)
-    _pc_log(monkeypatch)
+    _pc_log(monkeypatch, root=raw)
     _set_floors(monkeypatch, "play-context", 1)
-    assert _cli("play-context", tmp_path / "o", "--cache-dir", str(tmp_path / "c")) == 0
+    extra = ["--cache-dir", str(tmp_path / "c"), "--raw-store-dir", str(raw)]  # last one wins
+    assert _cli("play-context", tmp_path / "o", *extra) == 0
     cached = list((tmp_path / "c").rglob(_game_cache_key(PC_GAME, "auto")))
     assert bool(cached) is kept
 
