@@ -71,14 +71,18 @@ stage-09 `current-impact`: no upload without `--publish`; nothing built exits 0 
 uploads nothing; an `--out` holding other tables' files is refused; the newest
 requested season with no input is skipped before its due date, an earlier one raises; a season under a
 row floor raises. Under `--allow-partial` (the nightly) the newest season is partial
-while its game log is short of a full season (1230 games; a full log gets the
-complete-season checks). A partial season's floors are waived only until Nov 15 of its
-start year (the due date `stale_empty_log_warning` uses), then count floors scale with
-games / a full season (lineup counts by its square); per-game and team floors always
-apply. Level checks that depend on the season's progress: shot coverage (complete
-seasons only), the xfg gap band (0.03 from 2019, 0.10 before; waived before the due
-date), and the play-type Synergy / box points band [0.70, 1.05] (per team for a complete
-season, league-wide for a partial one past its due date, skipped before it). A newest
+while its game log is short of a full season (1230 games; 1189 through 2004; 725 in 1999,
+990 in 2012, 1059 in 2020, 1080 in 2021; a full log gets the complete-season checks). A
+partial season's floors are waived only until Nov 15 of its start year (the due date
+`stale_empty_log_warning` uses), then count floors scale with games / a full season;
+per-game and team floors always apply. Level checks that depend on the season's progress:
+shot coverage (complete seasons only; a complete season with no game log raises), the xfg
+gap band (0.03 from 2019, 0.10 before; waived before the due date), and the play-type
+Synergy / box points band [0.70, 1.05] (per team for a complete season; for a partial one
+the league-wide ceiling always and the full band plus the per-team ceiling past its due
+date). Play-type input gaps: a complete season raises on any (team, play type) with no
+Synergy row (defense leaves out Transition, Cut, OffRebound and Misc, which Synergy never
+captures; those `adj_def_ppp_` cells are null). A newest
 season with no input past its due date fails the run. Each card season row carries `partial`, `games`, the level
 measurements, `sdv_py_version`, `generated_at` and an input fingerprint (raw-store
 commit sha, shots parquet sha256). The card is uploaded only after every data file

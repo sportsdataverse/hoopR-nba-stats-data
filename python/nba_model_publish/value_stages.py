@@ -134,10 +134,11 @@ PLAYTYPE_PTS_RATIO_BAND = (0.70, 1.05)
 #: nba_play_context_player: (player, offense) rows. Observed min 456 (2003).
 MIN_PLAY_CONTEXT_PLAYERS = 400
 #: nba_play_context_lineup: lineups with >= LINEUP_MIN_POSS possessions. Observed min 470 (1999).
-#: Lineups past 50 possessions grow faster than games, so an in-progress season's floor scales
-#: by (games / full)^2, not linearly: at 150 regular-season games 2025 had 57, 2026 47 and 2027
-#: 66 (linear floor 49, which 2026 fails; squared floor 6); at 200 games 85 / 79 / 90 (squared
-#: floor 11); at 355 games 190 / 183 / 182 (squared floor 34).
+#: An in-progress season's floor scales linearly with games past the due date. Lineups past
+#: 50 possessions grow faster than games, but linear still passes every observed value then:
+#: at 200 regular-season games 2025 / 2026 / 2027 had 85 / 79 / 90 (floor 66), at 355 games
+#: 190 / 183 / 182 (floor 116). At 150 games 2026 had 47 against 49, but 150 games fall before
+#: Nov 15 (2026 had 191 games by Nov 16), where floors are waived.
 MIN_PLAY_CONTEXT_LINEUPS = 400
 #: nba_play_context_shots rows per regular-season game. Observed min 156.4 located FGA per
 #: game (1999) in the committed shots tree (the play-context frame keeps unlocated ones too).
@@ -152,8 +153,13 @@ LINEUP_MIN_POSS = 50
 
 
 #: Regular-season games in a full season (used only to scale an in-progress season's floors).
+#: Shortened seasons (lockouts 1999 and 2012, the 2020 bubble, the 72-game 2021), as
+#: counted in the raw store's regular-season game logs.
+_SHORT_SEASON_GAMES = {1999: 725, 2012: 990, 2020: 1059, 2021: 1080}
+
+
 def _full_games(season: int) -> int:
-    return 1189 if season <= 2004 else 1230
+    return _SHORT_SEASON_GAMES.get(season, 1189 if season <= 2004 else 1230)
 
 
 #: Teams in the league: 29 through 2003-04, 30 from 2004-05 (Charlotte Bobcats).
@@ -481,11 +487,21 @@ def _schedule(log: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+#: Play types Synergy publishes no defensive player rows for: every team, every season 2016-2027
+#: in the raw store. sdv-py still returns an adj_def_ppp value for them; the stage nulls it.
+NO_DEFENSIVE_SYNERGY = ("Transition", "Cut", "OffRebound", "Misc")
+
+
+def _round(x: Any) -> Optional[float]:
+    return None if x is None else round(float(x), 4)
+
+
 def playtype_table(
     season: int, raw_store_dir: str
 ) -> Optional[tuple[dict[str, pl.DataFrame], dict]]:
     """``({nba_playtype}, meta)`` for one season; ``None`` when its synergy or game-log capture is absent or empty."""
     from sportsdataverse.nba.nba_playtype import nba_playtype_ratings
+    from sportsdataverse.nba.nba_playtype_constants import SYNERGY_PLAY_TYPES
 
     log = _game_log(raw_store_dir, season)
     if log is None or log.height == 0:
@@ -521,25 +537,44 @@ def playtype_table(
     ratings = nba_playtype_ratings(
         _season_str(season), off_team=off, def_team=dfn, schedule=_schedule(log)
     )
-    adj = [c for c in ratings.columns if c.startswith("adj_")]
+    totals = ["adj_off", "adj_def", "adj_net"]
+    expected = totals + [
+        f"adj_{side}_ppp_{pt}" for side in ("off", "def") for pt in SYNERGY_PLAY_TYPES
+    ]
+    # sdv-py drops a play type's columns when its offensive rows are all missing, and fills a
+    # missing defensive play type with numbers: checked on the input instead.
+    absent = [c for c in expected if c not in ratings.columns]
+    if set(absent) & set(totals):
+        raise ValueError(f"playtype: season {season} no team adjusted ratings {absent}")
+    adj = [c for c in expected if c in ratings.columns]
     if ratings.select(pl.any_horizontal(pl.col(adj).is_nan()).any()).item():
         raise ValueError(f"playtype: season {season} NaN adjusted ratings")
-    totals = [c for c in adj if "_ppp_" not in c]  # adj_off / adj_def / adj_net
     if ratings.select(pl.any_horizontal(pl.col(totals).is_null()).any()).item():
         raise ValueError(f"playtype: season {season} null team adjusted ratings {totals}")
-    # A per-play-type cell may be null only where that side has no Synergy row for the team
-    # (early season: no player past the capture's minimum); complete seasons have none.
-    missing = 0
+    # A per-play-type cell is null exactly where that side has no Synergy row for the team:
+    # sdv-py's own nulls must sit there, and its filled values there are nulled.
     for col in adj:
         if col in totals:
             continue
         side, pt = col.removeprefix("adj_").split("_ppp_", 1)
         frame = off if side == "off" else dfn
-        have = set(frame.filter(pl.col("play_type") == pt)["team_id"].to_list())
-        nulls = ratings.filter(pl.col(col).is_null())["team_id"].to_list()
-        if have & set(nulls):
+        have = frame.filter(pl.col("play_type") == pt)["team_id"].unique().to_list()
+        if set(have) & set(ratings.filter(pl.col(col).is_null())["team_id"].to_list()):
             raise ValueError(f"playtype: season {season} null {col} for a team with input")
-        missing += len(nulls)
+        ratings = ratings.with_columns(
+            pl.when(pl.col("team_id").is_in(have)).then(pl.col(col)).alias(col)
+        )
+    # (team, play type) pairs with no Synergy row, per side, over the game log's teams, leaving
+    # out NO_DEFENSIVE_SYNERGY on defense: complete seasons 2016-2026 have none; early in a
+    # season no player has passed the capture minimum yet.
+    teams = log["team_id"].unique().to_list()
+    missing = 0
+    for frame, pts in (
+        (off, SYNERGY_PLAY_TYPES),
+        (dfn, [pt for pt in SYNERGY_PLAY_TYPES if pt not in NO_DEFENSIVE_SYNERGY]),
+    ):
+        have = set(zip(frame["team_id"].to_list(), frame["play_type"].to_list()))
+        missing += sum((t, pt) not in have for t in teams for pt in pts)
     abbr = (
         log.sort("game_date").unique("team_id", keep="last").select("team_id", "team_abbreviation")
     )
@@ -551,15 +586,13 @@ def playtype_table(
     )
     meta = {
         "games": log["game_id"].n_unique(),
-        "synergy_pts_ratio_min": None
-        if ratio["ratio"].null_count()
-        else round(float(ratio["ratio"].min()), 4),
-        "synergy_pts_ratio_max": None
-        if ratio["ratio"].null_count()
-        else round(float(ratio["ratio"].max()), 4),
+        # min / max over the teams on both sides (missing teams are in out_of_band_teams)
+        "synergy_pts_ratio_min": _round(ratio["ratio"].min()),
+        "synergy_pts_ratio_max": _round(ratio["ratio"].max()),
         "synergy_pts_ratio_league": round(float(ratio["pts"].sum() / ratio["box_pts"].sum()), 4),
         "synergy_pts_out_of_band_teams": sorted(out_band["team_id"].to_list()),
         "missing_play_type_cells": missing,
+        "absent_play_type_columns": absent,
         "inputs": {"raw_store_sha": _git_sha(raw_store_dir)},
     }
     return {f"nba_playtype_{season}": out}, meta
@@ -670,8 +703,7 @@ def play_context_tables(
 # ---------------------------------------------------------------------------
 
 #: Floor kinds: "count" (absolute; scaled by games / full games for an in-progress season past
-#: its due date), "count_sq" (the same, scaled by (games / full games)^2: lineup counts),
-#: "per_game" (rows >= value x regular-season games), "teams" (exactly teams_in(season)).
+#: its due date), "per_game" (rows >= value x regular-season games), "teams" (exactly teams_in(season)).
 STAGES: dict[str, dict[str, Any]] = {
     "shot-value": {
         "tag": "nba_shot_value",
@@ -719,8 +751,10 @@ STAGES: dict[str, dict[str, Any]] = {
             "Team totals are summed PLAYER rows of the Synergy capture (the store holds player-level play types); "
             f"summed points are checked against game-log points (band {PLAYTYPE_PTS_RATIO_BAND}): per team for a "
             "complete season, league-wide for an in-progress one past its due date, not before it.",
-            "In-progress season: a per-play-type adj_*_ppp_* cell is null where the team has no Synergy row "
-            "for that play type yet (card: missing_play_type_cells); adj_off / adj_def / adj_net are never null.",
+            "A per-play-type adj_*_ppp_* cell is null where the team has no Synergy row for that side and play "
+            f"type: always adj_def_ppp_ for {', '.join(NO_DEFENSIVE_SYNERGY)} (no defensive capture exists), "
+            "and early in a season where no player has passed the capture minimum yet (card: "
+            "missing_play_type_cells). adj_off / adj_def / adj_net are never null.",
             "Regular season only; the schedule is the team game log's opponent pairs.",
         ],
     },
@@ -730,7 +764,7 @@ STAGES: dict[str, dict[str, Any]] = {
         "floors": {
             "nba_play_context_team": ("teams", None),
             "nba_play_context_player": ("count", MIN_PLAY_CONTEXT_PLAYERS),
-            "nba_play_context_lineup": ("count_sq", MIN_PLAY_CONTEXT_LINEUPS),
+            "nba_play_context_lineup": ("count", MIN_PLAY_CONTEXT_LINEUPS),
             "nba_play_context_shots": ("per_game", MIN_PLAY_CONTEXT_SHOTS_PER_GAME),
         },
         "inputs": "hoopR-nba-stats-raw playbyplayv3/{season}/*.json (+ gamerotation / boxscore captures via "
@@ -776,7 +810,7 @@ def _check_floors(
             if n < value * games:
                 low[table] = (n, value * games)
         else:
-            floor = math.ceil(value * (frac**2 if kind == "count_sq" else frac))
+            floor = math.ceil(value * frac)
             if n < floor:
                 low[table] = (n, floor)
     return low
@@ -790,7 +824,12 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
     """Stage level checks that depend on whether the season is complete / past its due date."""
     if stage == "shot-value":
         cov = meta.get("game_coverage")
-        if not partial and cov is not None and cov < MIN_SHOT_GAME_COVERAGE:
+        if not partial and cov is None:
+            raise ValueError(
+                f"shot-value: season {s} has no game log to measure shot coverage against "
+                "(pass --raw-store-dir); not written"
+            )
+        if not partial and cov < MIN_SHOT_GAME_COVERAGE:
             raise ValueError(
                 f"shot-value: season {s} shots cover {cov} of the game log's games; not written"
             )
@@ -809,15 +848,24 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
                     f"playtype: season {s} Synergy points / box points outside [{lo}, {hi}] (or a "
                     f"team missing on one side) for {len(out)} teams, e.g. {out[:3]}; not written"
                 )
-            if meta["missing_play_type_cells"]:
+            if meta["missing_play_type_cells"] or meta["absent_play_type_columns"]:
                 raise ValueError(
                     f"playtype: season {s} has {meta['missing_play_type_cells']} null "
-                    "per-play-type adjusted cells in a complete season; not written"
+                    f"per-play-type adjusted cells (absent columns {meta['absent_play_type_columns']}) "
+                    "in a complete season; not written"
                 )
-        elif not early and not lo <= meta["synergy_pts_ratio_league"] <= hi:
+            return
+        league, top = meta["synergy_pts_ratio_league"], meta["synergy_pts_ratio_max"]
+        # The ceiling always applies: a doubled feed shows from the first capture.
+        if league > hi or (not early and league < lo):
             raise ValueError(
-                f"playtype: season {s} league-wide Synergy points / box points "
-                f"{meta['synergy_pts_ratio_league']} outside [{lo}, {hi}]; not written"
+                f"playtype: season {s} league-wide Synergy points / box points {league} "
+                f"outside [{lo if not early else 0}, {hi}]; not written"
+            )
+        if not early and top is not None and top > hi:
+            raise ValueError(
+                f"playtype: season {s} a team's Synergy points / box points {top} over the "
+                f"ceiling {hi}; not written"
             )
 
 

@@ -127,11 +127,16 @@ def test_shot_value_gap_gate_by_era_and_due_date(tmp_path, monkeypatch):
     _set_floors(monkeypatch, "shot-value", 1)
     assert V._max_xfg_gap(2019) == 0.03 and V._max_xfg_gap(2018) == 0.10
     monkeypatch.setattr(V, "MAX_XFG_GAP_FROM_2019", 0.0)
-    build = lambda out, **kw: V.build_stage(  # noqa: E731
-        "shot-value", [2025], tmp_path / out, lambda s: V.shot_value_tables(s, FIX / "shots"), **kw
+    monkeypatch.setattr(V, "MIN_SHOT_GAME_COVERAGE", 0.0)  # 12 players' shots
+    build = lambda out, raw=None, **kw: V.build_stage(  # noqa: E731
+        "shot-value",
+        [2025],
+        tmp_path / out,
+        lambda s: V.shot_value_tables(s, FIX / "shots", raw),
+        **kw,
     )
     with pytest.raises(ValueError, match="off the make rate"):
-        build("a")
+        build("a", str(RAW))
     # no game log: games = the shots' own games (< 1230), so --allow-partial makes it partial
     monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 11, 1))  # before 2025's due date: waived
     assert build("b", allow_partial=True)[0]["partial"] is True
@@ -172,6 +177,17 @@ def test_shot_value_game_coverage_gate(tmp_path, monkeypatch):
         V.build_stage(
             "shot-value", [2027], tmp_path / "r", _shot_meta(1230, 0.5), allow_partial=True
         )
+
+
+def test_shot_value_complete_season_needs_the_game_log(tmp_path):
+    with pytest.raises(ValueError, match="no game log"):
+        V.build_stage("shot-value", [2027], tmp_path, _shot_meta(1230, None))
+
+
+def test_full_games_per_season():
+    assert [V._full_games(s) for s in (1998, 1999, 2005, 2012, 2020, 2021, 2026)] == [
+        1189, 725, 1230, 990, 1059, 1080, 1230,
+    ]  # fmt: skip
 
 
 def test_shot_value_publish_needs_the_game_log(tmp_path):
@@ -262,6 +278,10 @@ def test_playtype_grain_and_columns(pt_band):
     assert out["adj_net"].std() > 0 and out["team_abbreviation"].null_count() == 0
     assert meta["games"] == 1230 and meta["synergy_pts_ratio_max"] <= 1.0
     assert meta["missing_play_type_cells"] == 0 and meta["synergy_pts_out_of_band_teams"] == []
+    # no defensive Synergy capture exists for Cut: sdv-py's filled value is nulled
+    assert (
+        out["adj_def_ppp_Cut"].null_count() == 30 and out["adj_def_ppp_Isolation"].null_count() == 0
+    )
 
 
 def test_playtype_points_band_raises(tmp_path):
@@ -311,7 +331,7 @@ def test_playtype_early_season_capture(tmp_path, monkeypatch):
     tables, meta = V.playtype_table(2027, str(RAW27))
     assert meta["games"] == 88 and tables["nba_playtype_2027"].height == 30
     assert (
-        len(meta["synergy_pts_out_of_band_teams"]) == 25 and meta["missing_play_type_cells"] == 166
+        len(meta["synergy_pts_out_of_band_teams"]) == 25 and meta["missing_play_type_cells"] == 197
     )
     build = lambda out, **kw: V.build_stage(  # noqa: E731
         "playtype", [2027], tmp_path / out, lambda s: V.playtype_table(s, str(RAW27)), **kw
@@ -325,6 +345,79 @@ def test_playtype_early_season_capture(tmp_path, monkeypatch):
         build("c", allow_partial=True)
     monkeypatch.setattr(V, "PLAYTYPE_PTS_RATIO_BAND", (0.5, 1.05))
     assert build("d", allow_partial=True)[0]["synergy_pts_ratio_league"] >= 0.5
+    # a complete season with null per-play-type cells raises even inside the band
+    monkeypatch.setattr(V, "PLAYTYPE_PTS_RATIO_BAND", (0.0, 2.0))
+    with pytest.raises(ValueError, match="null per-play-type"):
+        build("e")
+
+
+def _scale_pts(monkeypatch, factor, team=None):
+    orig = V._synergy_team_totals
+
+    def scaled(raw, s, g):
+        f = orig(raw, s, g)
+        if g != "offensive":
+            return f
+        hit = pl.lit(True) if team is None else pl.col("team_id") == team
+        return f.with_columns(
+            pts=pl.when(hit).then(pl.col("pts") * factor).otherwise(pl.col("pts"))
+        )
+
+    monkeypatch.setattr(V, "_synergy_team_totals", scaled)
+
+
+def test_playtype_doubled_feed_caught_before_the_due_date(tmp_path, monkeypatch):
+    _scale_pts(monkeypatch, 2)  # league 0.6403 -> 1.28
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))
+    with pytest.raises(ValueError, match="league-wide"):
+        V.build_stage(
+            "playtype",
+            [2027],
+            tmp_path,
+            lambda s: V.playtype_table(s, str(RAW27)),
+            allow_partial=True,
+        )
+
+
+def test_playtype_team_ceiling_past_the_due_date(tmp_path, monkeypatch):
+    _scale_pts(monkeypatch, 2, team=1610612737)  # one team ~1.6, the league stays under 1.05
+    monkeypatch.setattr(V, "PLAYTYPE_PTS_RATIO_BAND", (0.5, 1.05))
+    build = lambda out: V.build_stage(  # noqa: E731
+        "playtype",
+        [2027],
+        tmp_path / out,
+        lambda s: V.playtype_table(s, str(RAW27)),
+        allow_partial=True,
+    )
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before: per team not checked
+    build("a")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 20))
+    with pytest.raises(ValueError, match="over the ceiling"):
+        build("b")
+
+
+@pytest.mark.parametrize(
+    "grouping,play_type,absent",
+    [
+        ("defensive", "Isolation", False),
+        ("offensive", "Transition", True),
+    ],  # Transition: no column at all
+)
+def test_playtype_play_type_missing_on_one_side(
+    tmp_path, monkeypatch, pt_band, grouping, play_type, absent
+):
+    orig = V._synergy_team_totals
+
+    def dropped(raw, s, g):
+        f = orig(raw, s, g)
+        return f.filter(pl.col("play_type") != play_type) if g == grouping else f
+
+    monkeypatch.setattr(V, "_synergy_team_totals", dropped)
+    meta = V.playtype_table(2025, str(RAW))[1]
+    assert bool(meta["absent_play_type_columns"]) is absent
+    assert meta["missing_play_type_cells"] >= 30  # a whole play type for every team
+    with pytest.raises(ValueError, match="null per-play-type"):
+        V.build_stage("playtype", [2025], tmp_path, lambda s: V.playtype_table(s, str(RAW)))
 
 
 def test_playtype_schedule_is_applied(pt_band, monkeypatch):
@@ -436,6 +529,7 @@ def _tables(n, games=1230):
             "games": games,
             "synergy_pts_out_of_band_teams": [],
             "missing_play_type_cells": 0,
+            "absent_play_type_columns": [],
             "synergy_pts_ratio_league": 0.9,
         },
     )
@@ -498,12 +592,12 @@ def test_partial_floors_waived_only_before_due_then_scaled(tmp_path, monkeypatch
     assert built[0]["partial"] is True
     monkeypatch.setattr(
         V, "_today", lambda: dt.date(2026, 12, 13)
-    )  # past it: floors scale with games, lineups with their square
+    )  # past it: floors scale with games
     V.build_stage("play-context", [2027], tmp_path / "b", lineups(182, 355), allow_partial=True)
-    # 2026 had 47 lineups at 150 games (linear floor 49): the squared floor is 6
-    V.build_stage("play-context", [2027], tmp_path / "b2", lineups(47, 150), allow_partial=True)
-    with pytest.raises(ValueError, match="row floor"):  # 400 x (355/1230)^2 = 34 > 30
-        V.build_stage("play-context", [2027], tmp_path / "c", lineups(30, 355), allow_partial=True)
+    # 2026 had 79 lineups at 200 games: linear floor ceil(400 x 200/1230) = 66
+    V.build_stage("play-context", [2027], tmp_path / "b2", lineups(79, 200), allow_partial=True)
+    with pytest.raises(ValueError, match="row floor"):  # 400 x 355/1230 = 116 > 100
+        V.build_stage("play-context", [2027], tmp_path / "c", lineups(100, 355), allow_partial=True)
     with pytest.raises(ValueError, match="row floor"):  # without --allow-partial: the full floor
         V.build_stage("play-context", [2027], tmp_path / "d", lineups(182, 355))
 

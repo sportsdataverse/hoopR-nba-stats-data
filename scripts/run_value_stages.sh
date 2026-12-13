@@ -11,7 +11,8 @@
 #             its row floors are waived only until Nov 15 of the start year, then
 #             count floors scale with the games played; level checks always run, and
 #             a season with no input past Nov 15 fails the run. A season whose game
-#             log is full (1230 games) is held to the complete-season checks.
+#             log is full (1230 games; fewer in short seasons) is held to the
+#             complete-season checks.
 #             A range is clamped per stage to its first season (tracking 2014,
 #             playtype 2016) and run WITHOUT --allow-partial: every season is held
 #             to the row floors.
