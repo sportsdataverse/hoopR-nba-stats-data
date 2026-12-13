@@ -10,7 +10,6 @@ from __future__ import annotations
 import datetime as dt
 import importlib
 import json
-import os
 import shutil
 from pathlib import Path
 
@@ -138,7 +137,12 @@ def test_shot_value_gap_gate_by_era_and_due_date(tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError, match="off the make rate"):
         build("a", str(RAW))
-    # no game log: games = the shots' own games (< 1230), so --allow-partial makes it partial
+    # a log of the shots' own games (< 1230): --allow-partial makes it partial
+    shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
+    rs = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique()
+    log = _glog(*[(g, "2024-10-30") for g in rs.cast(pl.Utf8).to_list()])
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: log)
+    monkeypatch.setattr(V, "_git_sha", lambda path: "x")
     monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 11, 1))  # before 2025's due date: waived
     assert build("b", allow_partial=True)[0]["partial"] is True
     monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 12, 1))  # past it: applies
@@ -179,9 +183,13 @@ def test_shot_value_game_coverage_gate(tmp_path, monkeypatch):
     )[0]["partial"]
 
 
-def test_shot_value_complete_season_needs_the_game_log(tmp_path):
+def test_shot_value_needs_the_game_log_partial_or_not(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="no game log"):
         V.build_stage("shot-value", [2027], tmp_path, _shot_meta(1230, None))
+    _set_floors(monkeypatch, "shot-value", 1)
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
+    with pytest.raises(ValueError, match="no game log"):
+        V.build_stage("shot-value", [2027], tmp_path, _shot_meta(600, None), allow_partial=True)
 
 
 def test_full_games_per_season():
@@ -869,6 +877,9 @@ def test_cli_play_context_complete_season_needs_the_game_log(
     monkeypatch.setattr(V, "_game_log", lambda raw, s: None)
     with pytest.raises(ValueError, match="no game log"):
         _cli("play-context", tmp_path)
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 11, 1))  # partial, before the due date
+    with pytest.raises(ValueError, match="no game log"):
+        _cli("play-context", tmp_path / "p", "--allow-partial")
 
 
 def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monkeypatch, uploads):
@@ -954,21 +965,20 @@ def test_pc_cache_scope_moves_on_a_rewrite_not_on_an_add(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "used, rotation_on_disk, cached_before_rotation, kept",
+    "used, rotation_on_disk, already_gone, kept",
     [
         ("pbp", False, False, False),
         ("quarter_box", False, False, False),
-        ("pbp", True, False, True),
+        ("pbp", True, False, False),  # rotation rejected: a later quarter box would change it
+        ("quarter_box", True, False, False),
         ("rotation", True, False, True),
-        ("pbp", True, True, False),  # a killed run cached it before the rotation landed
-        ("rotation", True, True, True),
+        ("pbp", True, True, False),  # another build evicted it first: no error
     ],
 )
 def test_play_context_evicts_a_fallback_lineup_game(
-    tmp_path, monkeypatch, uploads, used, rotation_on_disk, cached_before_rotation, kept
+    tmp_path, monkeypatch, uploads, used, rotation_on_disk, already_gone, kept
 ):
-    """Evicted while the rotation is not captured, or is newer than the cache file; a fallback
-    cached after its rotation (rejected as degraded) stays cached."""
+    """Any game whose lineups did not come from its rotation is evicted after the compile."""
     import sportsdataverse.nba as sdv_nba
     from sportsdataverse.nba.nba_season_compile import _game_cache_key
 
@@ -979,15 +989,12 @@ def test_play_context_evicts_a_fallback_lineup_game(
 
     poss = _pc_poss().with_columns(pl.lit(used).alias("lineup_source"))
 
-    rot = raw / "gamerotation" / "2026" / f"{PC_GAME}.json"
-
-    def compile_season(s, **k):  # the compiler caches every game it builds (or loads it)
+    def compile_season(s, **k):  # the compiler caches every game it builds
         f = Path(k["cache_dir"]) / _game_cache_key(PC_GAME, "auto")
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(b"x")
-        if cached_before_rotation:
-            t = rot.stat().st_mtime - 60
-            os.utime(f, (t, t))
+        if already_gone:
+            f.unlink()
         return poss
 
     monkeypatch.setattr(sdv_nba, "compile_nba_season", compile_season)

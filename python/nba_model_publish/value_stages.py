@@ -919,7 +919,7 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
     """Stage level checks that depend on whether the season is complete / past its due date."""
     if stage == "shot-value":
         cov = meta.get("game_coverage")
-        if not partial and cov is None:
+        if cov is None:  # every written season has measured coverage, partial ones too
             raise ValueError(
                 f"shot-value: season {s} has no game log to measure shot coverage against "
                 "(pass --raw-store-dir); not written"
@@ -937,7 +937,7 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
             )
     elif stage == "play-context":
         cov = meta.get("game_coverage")
-        if not partial and cov is None:
+        if cov is None:
             raise ValueError(
                 f"play-context: season {s} has no game log to measure game coverage against; not written"
             )
@@ -1096,7 +1096,7 @@ def _builder(
     if stage == "playtype":
         return lambda s: playtype_table(s, raw)
     import sportsdataverse.nba as sdv_nba
-    from sportsdataverse.nba.nba_possessions import _fetch_pbp, _raw_store_path
+    from sportsdataverse.nba.nba_possessions import _fetch_pbp
     from sportsdataverse.nba.nba_season_compile import _game_cache_key
 
     from .builders import skip_empty_capture
@@ -1114,21 +1114,16 @@ def _builder(
             raw_store_dir=raw,
             raw_store_readonly=True,
         )
-        # A game whose "auto" lineups fell back because its gamerotation is not captured yet is
-        # dropped from the cache, so it compiles again until the rotation lands (an added file never
-        # moves the scope). So is one whose rotation is newer than its cache file (a run killed
-        # between the compile and this eviction cached it before the rotation landed). A fallback
-        # cached after its rotation (rejected as degraded) stays: recompiling gives the same lineups.
-        # ponytail: the run that evicts still writes the fallback lineups; the next run recompiles.
+        # A game whose "auto" lineups did not come from its gamerotation is never kept in the cache:
+        # its fallback (quarter box, pbp) depends on captures that can land later (the rotation,
+        # boxscoretraditionalv3 periods), and an added file never moves the scope. So it compiles
+        # again every run. ponytail: 1 of 1,230 games in 2025 and 4 of 363 in 2027 (sdv-data cache,
+        # 2026-12-13); per-source mtime checks if that grows. A run killed before this line leaves
+        # one cached fallback that the next run reads once and then evicts.
         if poss is not None and args.lineup_source == "auto" and "lineup_source" in poss.columns:
             fallback = poss.filter(pl.col("lineup_source") != "rotation")["game_id"].unique()
             for gid in fallback.cast(pl.Utf8).to_list():
-                rot = _raw_store_path("gamerotation", gid, root=raw)
-                cached = cache_dir / _game_cache_key(gid, "auto")
-                if cached.is_file() and (
-                    not rot.is_file() or rot.stat().st_mtime > cached.stat().st_mtime
-                ):
-                    cached.unlink()
+                (cache_dir / _game_cache_key(gid, "auto")).unlink(missing_ok=True)
         return poss
 
     compile_season = skip_empty_capture(
