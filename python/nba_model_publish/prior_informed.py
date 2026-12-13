@@ -42,6 +42,9 @@ CURRENT_IMPACT_START = 2006
 STEP_DAYS = 7
 #: A player is listed on a date while his last game is at most this many days before it (drops retirees).
 ACTIVE_DAYS = 365
+#: The filter's posterior SDs (sportsdataverse-py added them for the WNBA build). Not validated for the NBA
+#: yet, so the release does not carry them.
+UNVALIDATED_COLUMNS = ("o_current_impact_sd", "d_current_impact_sd", "current_impact_sd")
 
 _OFF = [f"off_player_{i}" for i in range(1, 6)]
 _DEF = [f"def_player_{i}" for i in range(1, 6)]
@@ -182,8 +185,8 @@ def build_nba_current_impact(
     season's BB-D38 model) at each as-of date. A season's file holds its as-of dates (:func:`eval_dates`);
     ``season`` is that season (opening night included) and ``off_poss`` / ``def_poss`` count its
     possessions before the date (0 on opening night), and a player is listed while his last game is
-    within :data:`ACTIVE_DAYS` of the date. No uncertainty column: ``nba_current_impact`` exposes no
-    posterior variance, and the filter's SD is not validated yet.
+    within :data:`ACTIVE_DAYS` of the date. No uncertainty column: the filter's SDs
+    (:data:`UNVALIDATED_COLUMNS`) are not validated yet, so they are dropped.
 
     Args:
         seasons: Season END years to write (2026 = 2025-26); each needs a box prior model.
@@ -264,7 +267,8 @@ def build_nba_current_impact(
     results = []
     for s in want:
         f = (
-            cur.filter(pl.col("as_of").is_in(dates[s]))
+            cur.drop(UNVALIDATED_COLUMNS)
+            .filter(pl.col("as_of").is_in(dates[s]))
             .filter(pl.col("last_game_date") >= pl.col("as_of") - pl.duration(days=ACTIVE_DAYS))
             # sdv-py's season/possessions are those of the last game before the date: at opening
             # night last season's. Publish the date's own season and its possessions (none yet).

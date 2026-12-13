@@ -11,6 +11,7 @@ import pytest
 from nba_model_publish import prior_informed as P
 from sportsdataverse.nba import nba_box_logs
 from sportsdataverse.nba.nba_box_prior import BOX_PRIOR_FEATURES, apply_box_prior
+from sportsdataverse.nba.nba_current_impact import CURRENT_IMPACT_SCHEMA
 
 FX = Path(__file__).parent / "fixtures" / "prior_informed"
 
@@ -129,6 +130,9 @@ def test_current_impact_build(data, models, tmp_path):
     )
     for ext in ("csv", "rds"):
         assert Path(res["path"]).with_suffix(f".{ext}").exists()
+    # sdv-py returns the filter's SDs; the release leaves them out until they are validated
+    assert set(P.UNVALIDATED_COLUMNS) <= set(CURRENT_IMPACT_SCHEMA)
+    assert not set(P.UNVALIDATED_COLUMNS) & set(out.columns)
 
 
 def _at(res, day):
