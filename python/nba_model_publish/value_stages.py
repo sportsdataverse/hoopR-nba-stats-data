@@ -116,6 +116,8 @@ MIN_SHOT_XFG_PER_GAME = 140
 #: every season. Observed 1.0 for 1997-2026 and 2027 to 2026-12-13 (8 games missing, all on the
 #: log's newest night); 2013's one gap is BOS-IND 0021201214, canceled and logged without a result.
 MIN_SHOT_GAME_COVERAGE = 1.0
+#: Days a newest-night game may lag (:func:`expected_games`): the capture lands the morning after.
+NEWEST_NIGHT_LAG_DAYS = 2
 #: |mean booster xfg - make rate| over regular-season scored shots, before recentering, by era.
 #: Observed 2019-2027: -0.0010 (2024) .. 0.0205 (2019); 2020 0.0170, 2021 0.0075, 2022 0.0097,
 #: 2023 -0.0003, 2025 0.0012, 2026 0.0002, 2027 0.0115 (to 2026-12-12). Observed 1997-2018:
@@ -534,17 +536,24 @@ def _game_ids(col: pl.Series) -> list[int]:
 
 def expected_games(game_log: pl.DataFrame, built: set[int]) -> set[int]:
     """The logged games a build must cover: every game with a result, minus a game missing from
-    *built* that is dated on the log's newest ``game_date`` (that night's capture may not have
-    landed). Exactly one night's lag is tolerated; an older missing game is expected.
+    *built* that is dated on the log's newest ``game_date`` while that night is within
+    ``NEWEST_NIGHT_LAG_DAYS`` of today (its capture may not have landed). Exactly one night's lag
+    is tolerated, and only while it is recent: an older missing game, or a complete season's
+    final night once it has passed, is expected.
 
-    A logged game with no result (``wl`` null: 2013's canceled BOS-IND, 0021201214) was never
-    played. A log without ``game_date`` raises: the newest night cannot be told.
+    A logged game with no result on either row (``wl`` null: 2013's canceled BOS-IND,
+    0021201214) was never played. A log without ``game_date`` raises: the newest night cannot be
+    told.
     """
     if "game_date" not in game_log.columns:
         raise ValueError("game log has no game_date: cannot tell its newest night")
     played = game_log.filter(pl.col("wl").is_not_null()) if "wl" in game_log.columns else game_log
     logged = set(_game_ids(played["game_id"]))
-    newest = game_log.filter(pl.col("game_date") == pl.col("game_date").max())["game_id"]
+    last = game_log["game_date"].max()
+    lag = _dt.timedelta(days=NEWEST_NIGHT_LAG_DAYS)
+    if _dt.date.fromisoformat(str(last)[:10]) < _today() - lag:
+        return logged
+    newest = game_log.filter(pl.col("game_date") == last)["game_id"]
     return logged - ((logged - built) & set(_game_ids(newest)))
 
 
@@ -555,10 +564,13 @@ def _coverage_meta(game_log: Optional[pl.DataFrame], built: set[int]) -> dict:
     if game_log is None or game_log.height == 0:
         return {"games": len(built), "built_games": len(built), "game_coverage": None}
     expected = expected_games(game_log, built)
+    # rows but nothing to cover (every wl null, or every game a recent newest-night miss)
+    if not expected:
+        raise ValueError(f"game log expects no games but {len(built)} were built: not measurable")
     return {
         "games": len(set(_game_ids(game_log["game_id"]))),
         "built_games": len(expected | built),
-        "game_coverage": round(len(built & expected) / len(expected), 5) if expected else 1.0,
+        "game_coverage": round(len(built & expected) / len(expected), 5),
     }
 
 

@@ -521,7 +521,7 @@ def test_shot_value_tolerates_only_the_newest_night(tmp_path, monkeypatch):
     monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 11, 1))  # before 2025's due date
     shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
     ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique()
-    games = [(g, "2024-10-23") for g in ids.cast(pl.Utf8).to_list()]
+    games = [(g, "2024-10-30") for g in ids.cast(pl.Utf8).to_list()]
     monkeypatch.setattr(V, "_game_log", lambda raw, s: _glog(*games))
     n, xfg = ids.len(), V.shot_value_tables(2025, FIX / "shots", "x")[0]["nba_shot_xfg_2025"].height
     # met by n games, not by n + 1 (a tolerated game counted would fail it)
@@ -537,21 +537,54 @@ def test_shot_value_tolerates_only_the_newest_night(tmp_path, monkeypatch):
             lambda s: V.shot_value_tables(s, FIX / "shots", "x"), allow_partial=True,
         )  # fmt: skip
 
-    row = build("a", "2024-10-24")[0]
+    row = build("a", "2024-10-31")[0]  # last night, the day before today
     assert (row["games"], row["built_games"], row["game_coverage"]) == (n + 1, n, 1.0)
     with pytest.raises(ValueError, match=f"cover {round(n / (n + 1), 5)}"):
-        build("b", "2024-10-22")
+        build("b", "2024-10-29")
 
 
-def test_expected_games_rule():
+def test_expected_games_rule(monkeypatch):
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 1, 3))
     log = _glog(("1", "2025-01-01"), ("2", "2025-01-01"), ("3", "2025-01-02"), ("4", "2025-01-02"))
     assert V.expected_games(log, {1, 3}) == {1, 2, 3}  # 4: newest night, missing; 2: older
     assert V.expected_games(log, {1, 2, 3, 4}) == {1, 2, 3, 4}
-    # a logged game with no result was never played (2013's canceled BOS-IND)
+    # a logged game with no result on either row was never played (2013's canceled BOS-IND)
     wl = log.with_columns(wl=pl.when(pl.col("game_id") == "2").then(None).otherwise(pl.lit("W")))
     assert V.expected_games(wl, {1, 3}) == {1, 3}
+    # one row with a result keeps the game expected
+    one = log.with_row_index().with_columns(
+        wl=pl.when(pl.col("index") == 2).then(None).otherwise(pl.lit("W"))
+    )  # rows 2-3 are game "2"
+    assert V.expected_games(one.drop("index"), {1, 3}) == {1, 2, 3}
     with pytest.raises(ValueError, match="game_date"):
         V.expected_games(log.drop("game_date"), {1})
+    # the newest night is tolerated only within 2 days of today
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 1, 5))
+    assert V.expected_games(log, {1, 3}) == {1, 2, 3, 4}
+    # rows but no expected game: not measurable, never coverage 1.0
+    nowl = log.with_columns(wl=pl.lit(None, pl.Utf8))
+    with pytest.raises(ValueError, match="expects no games but 2 were built"):
+        V._coverage_meta(nowl, {1, 3})
+
+
+@pytest.mark.parametrize("stage", ["shot-value", "play-context"])
+def test_complete_season_final_night_is_expected_once_past(monkeypatch, stage):
+    """1,230 logged games, the build missing the final night's 15: tolerated the morning after
+    (coverage 1215 / 1215), expected weeks later (coverage 1215 / 1230 = 0.9878)."""
+    log = _glog(
+        *[(f"{i:010d}", "2026-04-11") for i in range(1215)],
+        *[(f"{i:010d}", "2026-04-12") for i in range(1215, 1230)],
+    )
+    built = set(range(1215))
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 4, 13))
+    meta = {**V._coverage_meta(log, built), "xfg_gap_before_recenter": 0.0}
+    assert (meta["games"], meta["built_games"], meta["game_coverage"]) == (1230, 1215, 1.0)
+    V._gate(stage, 2026, meta, partial=False, early=False)
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 6, 1))
+    meta = {**V._coverage_meta(log, built), "xfg_gap_before_recenter": 0.0}
+    assert (meta["built_games"], meta["game_coverage"]) == (1230, round(1215 / 1230, 5))
+    with pytest.raises(ValueError, match="0.9878"):
+        V._gate(stage, 2026, meta, partial=False, early=False)
 
 
 def test_play_context_tables():

@@ -79,8 +79,10 @@ scale with games / a full season; per-game floors always apply (an early lineup 
 empty: no lineup reaches `lineup_min_poss` in the first few games). Shot-value and play-context
 share one expected-games rule (`expected_games`): the game log's games with a result (2013's
 canceled BOS-IND 0021201214 has none), minus a game missing from the build that is dated on the
-log's newest `game_date` (that night's capture may not have landed). Exactly one night's lag is
-tolerated; an older missing game is expected. Both stages' per-game floors divide by the expected
+log's newest `game_date`, the newest night, while it is within 2 days of the run (that night's
+capture may not have landed). Exactly one night's lag is tolerated, and only while recent: an
+older missing game, or a complete season's final night once it has passed, is expected. A log
+whose rows expect no game raises. Both stages' per-game floors divide by the expected
 games plus any built game the log lacks, and both coverage gates (shot games / compiled games
 matching the expected games, over the expected games) must be 1.0 for every season: complete,
 partial and before the due date. A log without `game_date` raises; shot-value requires
