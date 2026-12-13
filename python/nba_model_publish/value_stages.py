@@ -112,9 +112,10 @@ MIN_SHOT_VALUE_PLAYERS = 300
 #: nba_shot_xfg rows (all season types) per regular-season game in the game log.
 #: Observed min 156.4 regular-season scored shots per game (1999); 2025: 178.5.
 MIN_SHOT_XFG_PER_GAME = 140
-#: Share of the game log's regular-season games present in the shots tree (complete seasons).
-#: Observed min 0.9992 (2013: 1,229 of 1,230).
-MIN_SHOT_GAME_COVERAGE = 0.99
+#: Share of the game log's expected games (:func:`expected_games`) present in the shots tree,
+#: every season. Observed 1.0 for 1997-2026 and 2027 to 2026-12-13 (8 games missing, all on the
+#: log's newest night); 2013's one gap is BOS-IND 0021201214, canceled and logged without a result.
+MIN_SHOT_GAME_COVERAGE = 1.0
 #: |mean booster xfg - make rate| over regular-season scored shots, before recentering, by era.
 #: Observed 2019-2027: -0.0010 (2024) .. 0.0205 (2019); 2020 0.0170, 2021 0.0075, 2022 0.0097,
 #: 2023 -0.0003, 2025 0.0012, 2026 0.0002, 2027 0.0115 (to 2026-12-12). Observed 1997-2018:
@@ -372,14 +373,8 @@ def shot_value_tables(
         "shot_value", "shot_distance", "x_legacy", "y_legacy", "action_type", "sub_type",
         "shot_result", "xfg_booster", "xfg", "xpoints",
     )  # fmt: skip
-    log = _game_log(raw_store_dir, season)
-    shot_ids = set(_game_ids(rs["game_id"]))
-    has_log = log is not None and log.height > 0
-    log_ids = set(_game_ids(log["game_id"])) if has_log else shot_ids
     meta = {
-        "games": len(log_ids),
-        # Shot games that match a logged game; without the log there is nothing to measure against.
-        "game_coverage": round(len(shot_ids & log_ids) / len(log_ids), 4) if has_log else None,
+        **_coverage_meta(_game_log(raw_store_dir, season), set(_game_ids(rs["game_id"]))),
         "xfg_gap_before_recenter": round(gap, 5),
         "xfg_logit_shift": round(shift, 5),
         "rs_make_rate": round(make_rate, 5),
@@ -537,6 +532,36 @@ def _game_ids(col: pl.Series) -> list[int]:
     return col.cast(pl.Utf8).cast(pl.Int64).unique().to_list()
 
 
+def expected_games(game_log: pl.DataFrame, built: set[int]) -> set[int]:
+    """The logged games a build must cover: every game with a result, minus a game missing from
+    *built* that is dated on the log's newest ``game_date`` (that night's capture may not have
+    landed). Exactly one night's lag is tolerated; an older missing game is expected.
+
+    A logged game with no result (``wl`` null: 2013's canceled BOS-IND, 0021201214) was never
+    played. A log without ``game_date`` raises: the newest night cannot be told.
+    """
+    if "game_date" not in game_log.columns:
+        raise ValueError("game log has no game_date: cannot tell its newest night")
+    played = game_log.filter(pl.col("wl").is_not_null()) if "wl" in game_log.columns else game_log
+    logged = set(_game_ids(played["game_id"]))
+    newest = game_log.filter(pl.col("game_date") == pl.col("game_date").max())["game_id"]
+    return logged - ((logged - built) & set(_game_ids(newest)))
+
+
+def _coverage_meta(game_log: Optional[pl.DataFrame], built: set[int]) -> dict:
+    """``games`` (logged), ``built_games`` (the per-game floors' divisor: expected | built, so a
+    built game the log lacks counts too) and ``game_coverage`` (built & expected / expected, gated
+    in ``_gate``); without a log, the built games and no coverage."""
+    if game_log is None or game_log.height == 0:
+        return {"games": len(built), "built_games": len(built), "game_coverage": None}
+    expected = expected_games(game_log, built)
+    return {
+        "games": len(set(_game_ids(game_log["game_id"]))),
+        "built_games": len(expected | built),
+        "game_coverage": round(len(built & expected) / len(expected), 5) if expected else 1.0,
+    }
+
+
 def _round(x: Any) -> Optional[float]:
     return None if x is None else round(float(x), 4)
 
@@ -668,10 +693,9 @@ def play_context_tables(
             lineups attached), or ``None`` when the season has no games yet.
         fetch_pbp: game id -> the raw ``playbyplayv3`` payload (raw store, read-only).
         lineup_min_poss: ``lineup_play_context`` min_poss.
-        game_log: the captured regular-season game log (``game_id``, ``game_date``). The compiler
-            logs and skips a game it cannot build, so coverage is measured against the log (gated
-            in ``_gate``), and the per-game floors count every logged game except a missing one
-            dated on the log's newest date (that night's pbp may not be captured yet).
+        game_log: the captured regular-season game log (``game_id``, ``game_date``, ``wl``). The
+            compiler logs and skips a game it cannot build, so coverage and the per-game floors are
+            measured against :func:`expected_games`.
     """
     from sportsdataverse.nba import (
         add_play_context,
@@ -740,18 +764,8 @@ def play_context_tables(
         ),
         f"nba_play_context_shots_{season}": pl.concat(shot_frames, how="diagonal_relaxed"),
     }
-    compiled = set(_game_ids(poss["game_id"]))
-    logged = last_night = None
-    if game_log is not None and game_log.height:
-        logged = set(_game_ids(game_log["game_id"]))
-        newest = game_log.filter(pl.col("game_date") == pl.col("game_date").max())["game_id"]
-        last_night = set(_game_ids(newest))
     meta = {
-        "games": len(logged) if logged else len(compiled),
-        "built_games": len(logged - ((logged - compiled) & last_night))
-        if logged
-        else len(compiled),
-        "game_coverage": round(len(compiled & logged) / len(logged), 5) if logged else None,
+        **_coverage_meta(game_log, set(_game_ids(poss["game_id"]))),
         "lineup_coverage": round(coverage, 5),
         "lineup_min_poss": lineup_min_poss,
         "league_non_transition_ppp": round(league, 3),
@@ -764,8 +778,8 @@ def play_context_tables(
 # ---------------------------------------------------------------------------
 
 #: Floor kinds: "count" (absolute; scaled by games / full games for an in-progress season past
-#: its due date), "per_game" (rows >= value x the games the rows were built from: ``built_games`` when the
-#: builder reports it, else the game log's; a game not yet captured is the coverage gate's job), "teams" (exactly teams_in(season)).
+#: its due date), "per_game" (rows >= value x ``built_games``: the expected games plus any built
+#: game the log lacks, see :func:`expected_games`; else ``games``), "teams" (exactly teams_in(season)).
 STAGES: dict[str, dict[str, Any]] = {
     "shot-value": {
         "tag": "nba_shot_value",
@@ -898,9 +912,10 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
                 f"shot-value: season {s} has no game log to measure shot coverage against "
                 "(pass --raw-store-dir); not written"
             )
-        if not partial and cov < MIN_SHOT_GAME_COVERAGE:
+        if cov is not None and cov < MIN_SHOT_GAME_COVERAGE:
             raise ValueError(
-                f"shot-value: season {s} shots cover {cov} of the game log's games; not written"
+                f"shot-value: season {s} shots cover {cov} of the game log's expected games "
+                "(one night's lag tolerated); not written"
             )
         gap, band = meta["xfg_gap_before_recenter"], _max_xfg_gap(s)
         if abs(gap) > band and not early:
@@ -914,10 +929,10 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
             raise ValueError(
                 f"play-context: season {s} has no game log to measure game coverage against; not written"
             )
-        if cov is not None and cov < 1.0 and not early:
+        if cov is not None and cov < 1.0:
             raise ValueError(
-                f"play-context: season {s} compiled {cov} of the game log's games (the compiler "
-                "skips a game it cannot build); not written"
+                f"play-context: season {s} compiled {cov} of the game log's expected games (the "
+                "compiler skips a game it cannot build; one night's lag tolerated); not written"
             )
     elif stage == "playtype":
         lo, hi = PLAYTYPE_PTS_RATIO_BAND
@@ -1069,7 +1084,7 @@ def _builder(
     if stage == "playtype":
         return lambda s: playtype_table(s, raw)
     import sportsdataverse.nba as sdv_nba
-    from sportsdataverse.nba.nba_possessions import _fetch_pbp
+    from sportsdataverse.nba.nba_possessions import _fetch_pbp, _raw_store_path
     from sportsdataverse.nba.nba_season_compile import _game_cache_key
 
     from .builders import skip_empty_capture
@@ -1089,13 +1104,19 @@ def _builder(
         )
         # A game whose "auto" lineups fell back because its gamerotation is not captured yet is
         # dropped from the cache, so it compiles again until the rotation lands (an added file never
-        # moves the scope). A fallback with a rotation on disk (rejected as degraded) stays cached:
-        # recompiling it would give the same lineups.
+        # moves the scope). So is one whose rotation is newer than its cache file (a run killed
+        # between the compile and this eviction cached it before the rotation landed). A fallback
+        # cached after its rotation (rejected as degraded) stays: recompiling gives the same lineups.
+        # ponytail: the run that evicts still writes the fallback lineups; the next run recompiles.
         if poss is not None and args.lineup_source == "auto" and "lineup_source" in poss.columns:
             fallback = poss.filter(pl.col("lineup_source") != "rotation")["game_id"].unique()
             for gid in fallback.cast(pl.Utf8).to_list():
-                if not (Path(raw) / "gamerotation" / str(s) / f"{gid}.json").is_file():
-                    (cache_dir / _game_cache_key(gid, "auto")).unlink(missing_ok=True)
+                rot = _raw_store_path("gamerotation", gid, root=raw)
+                cached = cache_dir / _game_cache_key(gid, "auto")
+                if cached.is_file() and (
+                    not rot.is_file() or rot.stat().st_mtime > cached.stat().st_mtime
+                ):
+                    cached.unlink()
         return poss
 
     compile_season = skip_empty_capture(

@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -164,19 +165,18 @@ def test_shot_value_game_coverage_gate(tmp_path, monkeypatch):
                 "shot-value", [2025], tmp_path / str(i),
                 lambda s: V.shot_value_tables(s, FIX / "shots", str(RAW)), **kw,
             )  # fmt: skip
-    # the exemption holds only for a partial season (games short of a full log)
+    # no exemption for a partial season, before its due date or after (one night's lag is already
+    # out of the coverage: expected_games)
     _set_floors(monkeypatch, "shot-value", 1)
-    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 12, 13))
-    built = V.build_stage(
-        "shot-value", [2027], tmp_path / "p", _shot_meta(600, 0.5), allow_partial=True
-    )
-    assert built[0]["partial"] is True
-    with pytest.raises(ValueError, match="cover"):
-        V.build_stage("shot-value", [2027], tmp_path / "q", _shot_meta(600, 0.5))
-    with pytest.raises(ValueError, match="cover"):
-        V.build_stage(
-            "shot-value", [2027], tmp_path / "r", _shot_meta(1230, 0.5), allow_partial=True
-        )
+    for i, today in enumerate((dt.date(2026, 11, 1), dt.date(2026, 12, 13))):
+        monkeypatch.setattr(V, "_today", lambda: today)
+        with pytest.raises(ValueError, match="cover 0.5"):
+            V.build_stage(
+                "shot-value", [2027], tmp_path / f"p{i}", _shot_meta(600, 0.5), allow_partial=True
+            )
+    assert V.build_stage(
+        "shot-value", [2027], tmp_path / "q", _shot_meta(600, 1.0), allow_partial=True
+    )[0]["partial"]
 
 
 def test_shot_value_complete_season_needs_the_game_log(tmp_path):
@@ -209,13 +209,17 @@ def test_shot_value_needs_the_raw_store(tmp_path, capsys):
 def test_shot_value_coverage_counts_matching_game_ids(monkeypatch, dtype):
     shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
     ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique().sort()
-    # the log replaces one shot game with another id: same count, one game unmatched
-    log = pl.Series("game_id", [*ids.cast(pl.Utf8).to_list()[1:], "0022599999"]).cast(dtype)
-    monkeypatch.setattr(V, "_game_log", lambda raw, s: log.to_frame())
+    # the log replaces one shot game with another id, dated before the newest night: same count,
+    # one logged game unmatched (expected), one shot game the log lacks
+    rest = [(g, "2025-04-13") for g in ids.cast(pl.Utf8).to_list()[1:]]
+    log = _glog(*rest, ("0022599999", "2025-04-01")).with_columns(pl.col("game_id").cast(dtype))
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: log)
     monkeypatch.setattr(V, "_git_sha", lambda path: "x")
     meta = V.shot_value_tables(2025, FIX / "shots", "unused")[1]
-    assert meta["games"] == ids.len()
-    assert meta["game_coverage"] == round((ids.len() - 1) / ids.len(), 4)
+    n = ids.len()
+    assert meta["games"] == n
+    assert meta["game_coverage"] == round((n - 1) / n, 5)
+    assert meta["built_games"] == n + 1  # n expected + the shot game the log lacks
 
 
 # --------------------------------------------------------------------------- tracking
@@ -488,14 +492,14 @@ def _pc(poss, root=PC_RAW, **kw):
 
 
 def test_shot_value_in_progress_per_game_floor_counts_logged_games(tmp_path, monkeypatch, pt_band):
-    """Partial, past the due date, shots in 1/4 of the logged games: raises (shot coverage is
-    checked for complete seasons only, so this floor is the in-progress guard)."""
+    """Partial, past the due date, shots in 1/4 of the logged games (coverage gate off): the
+    per-game floor counts the older missing games and raises."""
     monkeypatch.setattr(V, "_git_sha", lambda path: "x")
     shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
     ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique()
     n = ids.len()
-    fake = [f"00225{90000 + i:05d}" for i in range(3 * n)]  # 4n < 1230: still in progress
-    log = pl.DataFrame({"game_id": [*ids.cast(pl.Utf8).to_list(), *fake]})
+    fake = [(f"00225{90000 + i:05d}", "2024-11-01") for i in range(3 * n)]  # 4n < 1230: in progress
+    log = _glog(*[(g, "2024-11-30") for g in ids.cast(pl.Utf8).to_list()], *fake)
     monkeypatch.setattr(V, "_game_log", lambda raw, s: log)
     tables, _ = V.shot_value_tables(2025, FIX / "shots", "x")
     xfg = tables["nba_shot_xfg_2025"].height
@@ -508,6 +512,46 @@ def test_shot_value_in_progress_per_game_floor_counts_logged_games(tmp_path, mon
             "shot-value", [2025], tmp_path, lambda s: V.shot_value_tables(s, FIX / "shots", "x"),
             allow_partial=True,
         )  # fmt: skip
+
+
+def test_shot_value_tolerates_only_the_newest_night(tmp_path, monkeypatch):
+    """Before the due date, real coverage gate: a game missing on the log's newest night passes
+    (built_games = the n shot games); one missing on an older night raises (coverage n / (n + 1))."""
+    monkeypatch.setattr(V, "_git_sha", lambda path: "x")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 11, 1))  # before 2025's due date
+    shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
+    ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique()
+    games = [(g, "2024-10-23") for g in ids.cast(pl.Utf8).to_list()]
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: _glog(*games))
+    n, xfg = ids.len(), V.shot_value_tables(2025, FIX / "shots", "x")[0]["nba_shot_xfg_2025"].height
+    # met by n games, not by n + 1 (a tolerated game counted would fail it)
+    monkeypatch.setitem(
+        V.STAGES["shot-value"]["floors"], "nba_shot_xfg", ("per_game", xfg / (n + 0.5))
+    )
+
+    def build(out, missing_date):
+        log = _glog(*games, ("0022599999", missing_date))
+        monkeypatch.setattr(V, "_game_log", lambda raw, s: log)
+        return V.build_stage(
+            "shot-value", [2025], tmp_path / out,
+            lambda s: V.shot_value_tables(s, FIX / "shots", "x"), allow_partial=True,
+        )  # fmt: skip
+
+    row = build("a", "2024-10-24")[0]
+    assert (row["games"], row["built_games"], row["game_coverage"]) == (n + 1, n, 1.0)
+    with pytest.raises(ValueError, match=f"cover {round(n / (n + 1), 5)}"):
+        build("b", "2024-10-22")
+
+
+def test_expected_games_rule():
+    log = _glog(("1", "2025-01-01"), ("2", "2025-01-01"), ("3", "2025-01-02"), ("4", "2025-01-02"))
+    assert V.expected_games(log, {1, 3}) == {1, 2, 3}  # 4: newest night, missing; 2: older
+    assert V.expected_games(log, {1, 2, 3, 4}) == {1, 2, 3, 4}
+    # a logged game with no result was never played (2013's canceled BOS-IND)
+    wl = log.with_columns(wl=pl.when(pl.col("game_id") == "2").then(None).otherwise(pl.lit("W")))
+    assert V.expected_games(wl, {1, 3}) == {1, 3}
+    with pytest.raises(ValueError, match="game_date"):
+        V.expected_games(log.drop("game_date"), {1})
 
 
 def test_play_context_tables():
@@ -548,16 +592,17 @@ def test_play_context_per_game_floor_tolerates_only_the_newest_night(tmp_path, m
 
     # the missing game is on the log's newest night (its pbp may land tomorrow): the floor counts 1
     built = build("a", (PC_GAME, "2025-11-01"), ("0022500999", "2025-11-02"))
-    assert built[0]["games"] == 2 and built[0]["built_games"] == 1
-    # an older missing game counts: 2 x 140 shots > one game's
-    with pytest.raises(ValueError, match="nba_play_context_shots"):
+    row = built[0]
+    assert (row["games"], row["built_games"], row["game_coverage"]) == (2, 1, 1.0)
+    # an older missing game is expected: coverage 1 / 2, before the due date too
+    with pytest.raises(ValueError, match="compiled 0.5"):
         build("b", ("0022500999", "2025-10-31"), (PC_GAME, "2025-11-01"))
 
 
 def test_play_context_game_coverage_against_the_log(tmp_path, monkeypatch):
     poss = _pc_poss()
     gid = poss["game_id"].unique().to_list()
-    two = _glog(*[(g, "2025-11-01") for g in [*gid, "0022500999"]])
+    two = _glog(*[(g, "2025-11-01") for g in gid], ("0022500999", "2025-10-31"))
     meta = _pc(poss, lineup_min_poss=5, game_log=two)[1]
     assert meta["games"] == 2 and meta["game_coverage"] == 0.5  # the compiler skipped a game
     one = _glog(*[(g, "2025-11-01") for g in gid])
@@ -568,11 +613,10 @@ def test_play_context_game_coverage_against_the_log(tmp_path, monkeypatch):
     )  # fmt: skip
     with pytest.raises(ValueError, match="compiled 0.5"):
         build("a")
-    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
-    assert build("b", allow_partial=True)[0]["game_coverage"] == 0.5
-    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 12, 1))
-    with pytest.raises(ValueError, match="compiled 0.5"):
-        build("c", allow_partial=True)
+    for i, today in enumerate((dt.date(2026, 11, 1), dt.date(2026, 12, 1))):  # either side of due
+        monkeypatch.setattr(V, "_today", lambda: today)
+        with pytest.raises(ValueError, match="compiled 0.5"):
+            build(f"b{i}", allow_partial=True)
 
 
 @pytest.mark.parametrize(
@@ -751,11 +795,11 @@ def _cli(stage, out, *extra):
 STAGE_IDS = ["shot-value", "tracking-value", "playtype", "play-context"]
 
 
-def _pc_log(monkeypatch, *extra, root=PC_RAW):
-    """PC_RAW holds no 2026 game log: serve the fixture game's, plus *extra* game ids on the next
-    (newest) night, for *root*."""
+def _pc_log(monkeypatch, *extra, root=PC_RAW, date="2025-11-02"):
+    """PC_RAW holds no 2026 game log: serve the fixture game's, plus *extra* game ids on *date*
+    (default the next, newest, night), for *root*."""
     orig = V._game_log
-    log = _glog((PC_GAME, "2025-11-01"), *[(g, "2025-11-02") for g in extra])
+    log = _glog((PC_GAME, "2025-11-01"), *[(g, date) for g in extra])
     monkeypatch.setattr(V, "_game_log", lambda raw, s: log if Path(raw) == root else orig(raw, s))
 
 
@@ -771,19 +815,17 @@ def stub_compile(monkeypatch):
 
 
 def test_cli_play_context_game_coverage(tmp_path, monkeypatch, uploads, stub_compile):
-    """The log has a game the compiler did not return: 0.5 coverage."""
+    """The log has an older game the compiler did not return: 0.5 coverage, always raises."""
     _set_floors(monkeypatch, "play-context", 1)
-    _pc_log(monkeypatch, "0022500999")
+    _pc_log(monkeypatch, "0022500999", date="2025-10-31")
     monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 12, 1))  # past 2026's due date
     with pytest.raises(ValueError, match="compiled 0.5"):
         _cli("play-context", tmp_path / "a", "--allow-partial")
     with pytest.raises(ValueError, match="compiled 0.5"):  # complete season
         _cli("play-context", tmp_path / "b")
     monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 11, 1))  # before it
-    assert _cli("play-context", tmp_path / "c", "--allow-partial") == 0
-    card = (tmp_path / "c" / "nba_play_context_card.json").read_text(encoding="utf-8")
-    row = json.loads(card)["seasons"][0]
-    assert row["partial"] and row["games"] == 2 and row["game_coverage"] == 0.5
+    with pytest.raises(ValueError, match="compiled 0.5"):
+        _cli("play-context", tmp_path / "c", "--allow-partial")
     assert uploads == []
 
 
@@ -817,6 +859,17 @@ def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monk
     ).stdout.strip()  # fmt: skip
     assert Path(seen["cache_dir"]).parent == tmp_path / "c"
     assert seen["resume"] is (shallow == "false")
+    # a full (non-shallow) clone resumes, whatever CI's checkout depth
+    repo = tmp_path / "full"
+    shutil.copytree(PC_RAW, repo)
+    for k in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{k}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{k}_EMAIL", "t@example.com")
+    for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "m"]):
+        subprocess.run(["git", "-C", str(repo), *cmd], check=True, capture_output=True)
+    _pc_log(monkeypatch, root=repo)
+    assert _cli("play-context", tmp_path / "o3", "--raw-store-dir", str(repo)) == 0
+    assert seen["resume"] is True and Path(seen["cache_dir"]).name.endswith("-raw_none")
     assert scope.startswith(f"play_context-sdv_{sdv}-raw_")
     # no --cache-dir: stage 01's root, still scoped (never its unscoped per-game files)
     monkeypatch.setenv("SDV_PY_NBA_CACHE_DIR", str(tmp_path / "env"))
@@ -868,18 +921,21 @@ def test_pc_cache_scope_moves_on_a_rewrite_not_on_an_add(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "used, rotation_on_disk, kept",
+    "used, rotation_on_disk, cached_before_rotation, kept",
     [
-        ("pbp", False, False),
-        ("quarter_box", False, False),
-        ("pbp", True, True),
-        ("rotation", True, True),
+        ("pbp", False, False, False),
+        ("quarter_box", False, False, False),
+        ("pbp", True, False, True),
+        ("rotation", True, False, True),
+        ("pbp", True, True, False),  # a killed run cached it before the rotation landed
+        ("rotation", True, True, True),
     ],
 )
 def test_play_context_evicts_a_fallback_lineup_game(
-    tmp_path, monkeypatch, uploads, used, rotation_on_disk, kept
+    tmp_path, monkeypatch, uploads, used, rotation_on_disk, cached_before_rotation, kept
 ):
-    """Evicted only while the rotation is not captured; a rejected (degraded) one stays cached."""
+    """Evicted while the rotation is not captured, or is newer than the cache file; a fallback
+    cached after its rotation (rejected as degraded) stays cached."""
     import sportsdataverse.nba as sdv_nba
     from sportsdataverse.nba.nba_season_compile import _game_cache_key
 
@@ -890,9 +946,15 @@ def test_play_context_evicts_a_fallback_lineup_game(
 
     poss = _pc_poss().with_columns(pl.lit(used).alias("lineup_source"))
 
-    def compile_season(s, **k):  # the compiler caches every game it builds
-        Path(k["cache_dir"]).mkdir(parents=True, exist_ok=True)
-        (Path(k["cache_dir"]) / _game_cache_key(PC_GAME, "auto")).write_bytes(b"x")
+    rot = raw / "gamerotation" / "2026" / f"{PC_GAME}.json"
+
+    def compile_season(s, **k):  # the compiler caches every game it builds (or loads it)
+        f = Path(k["cache_dir"]) / _game_cache_key(PC_GAME, "auto")
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x")
+        if cached_before_rotation:
+            t = rot.stat().st_mtime - 60
+            os.utime(f, (t, t))
         return poss
 
     monkeypatch.setattr(sdv_nba, "compile_nba_season", compile_season)
