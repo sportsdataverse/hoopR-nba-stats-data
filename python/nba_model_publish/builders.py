@@ -258,15 +258,16 @@ CARD_NAME = "nba_player_impact_card.json"
 _CARD_SEASON_STAMP = ("lineup_source", "possession_pipeline_version", "season_types", "generated_at")
 
 
-def published_model_card(repo: str, tag: str) -> Optional[dict]:
+def published_model_card(repo: str, tag: str, card_name: str = CARD_NAME) -> Optional[dict]:
     """The model card currently on the release; ``None`` only when it does not exist.
 
     Any other failure raises (a non-JSON body included): merging onto an unreadable
-    base would publish a card that silently dropped every other season.
+    base would publish a card that silently dropped every other season. ``card_name``
+    defaults to the impact card; the value stages pass their own ``{tag}_card.json``.
     """
     import requests
 
-    r = requests.get(f"https://github.com/{repo}/releases/download/{tag}/{CARD_NAME}", timeout=60)
+    r = requests.get(f"https://github.com/{repo}/releases/download/{tag}/{card_name}", timeout=60)
     if r.status_code == 404:
         return None
     r.raise_for_status()

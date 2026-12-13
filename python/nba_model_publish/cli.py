@@ -325,6 +325,77 @@ def build_parser() -> argparse.ArgumentParser:
     ci.add_argument("--publish", action="store_true", help="Upload the built seasons to --tag.")
     _add_repo_dry(ci)
 
+    # Stages 10-13 (python/nba_model_publish/value_stages.py): offline, opt-in publish.
+    for name, help_ in (
+        (
+            "shot-value",
+            "Build (+ upload) nba_shot_value_{season} / nba_shot_xfg_{season} (stage 10).",
+        ),
+        ("tracking-value", "Build (+ upload) nba_tracking_value_{season} (stage 11)."),
+        ("playtype", "Build (+ upload) nba_playtype_{season} (stage 12)."),
+        (
+            "play-context",
+            "Build (+ upload) nba_play_context_{team,player,lineup,shots}_{season} (stage 13).",
+        ),
+    ):
+        vs = sub.add_parser(name, help=help_)
+        vs.add_argument(
+            "--seasons",
+            required=True,
+            type=_parse_seasons,
+            help="END years, e.g. 2025 or 2016:2026.",
+        )
+        vs.add_argument(
+            "--out",
+            required=True,
+            help="Output directory (empty, or holding only this stage's files).",
+        )
+        if name == "shot-value":
+            vs.add_argument(
+                "--shots-dir",
+                default=None,
+                help="Committed shots parquet dir (default: this repo's nba_stats/shots/parquet).",
+            )
+        vs.add_argument(
+            "--raw-store-dir",
+            default=os.environ.get("SDV_PY_NBA_RAW_JSON_DIR") or None,
+            required=not os.environ.get("SDV_PY_NBA_RAW_JSON_DIR"),
+            help="Committed hoopR-nba-stats-raw nba_stats/json, a LOCAL checkout (http roots are "
+            "refused). Offline only: a capture missing from the store fails the run. shot-value "
+            "reads only its game log (game count and shot coverage; required).",
+        )
+        if name == "play-context":
+            vs.add_argument(
+                "--lineup-source",
+                default="auto",
+                help="Passed to compile_nba_season (as stage 01).",
+            )
+            vs.add_argument(
+                "--cache-dir",
+                default=None,
+                help="Per-game possession cache root (default: $SDV_PY_NBA_CACHE_DIR or "
+                "~/.sdv_py_nba_cache); the stage uses its own subdir keyed by the sdv-py commit "
+                "and the raw store's last rewrite.",
+            )
+            vs.add_argument(
+                "--lineup-min-poss",
+                type=int,
+                default=None,
+                help="Lineups listed need this many possessions (default 50).",
+            )
+        vs.add_argument(
+            "--allow-partial",
+            action="store_true",
+            help="Exempt the newest requested season from the row floors (the in-season nightly).",
+        )
+        vs.add_argument(
+            "--tag", default=None, help="GitHub release tag (default: the stage's own)."
+        )
+        vs.add_argument(
+            "--publish", action="store_true", help="Upload the built seasons + card to --tag."
+        )
+        _add_repo_dry(vs)
+
     up = sub.add_parser(
         "upload",
         help="Upload an already-built artifact directory to a release (no recompute; --dry-run is fully network-free).",
@@ -619,6 +690,10 @@ def main(argv=None) -> int:
         )
         _print_result(res, args.repo, args.tag, args.dry_run)
         return 1 if res.get("failed") else 0
+    elif args.cmd in ("shot-value", "tracking-value", "playtype", "play-context"):
+        from . import value_stages
+
+        return value_stages.run(args.cmd, args)
     elif args.cmd == "upload":
         res = upload_artifacts(
             args.artifacts_dir,

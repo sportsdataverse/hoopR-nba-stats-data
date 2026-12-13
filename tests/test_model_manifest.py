@@ -2,6 +2,7 @@
 
 File-based per-row biting guards: manifest ↔ numbered stage scripts ↔ REGISTRY.md.
 """
+
 from pathlib import Path
 
 import yaml
@@ -11,8 +12,13 @@ MANIFEST = ROOT / "models" / "manifest.yaml"
 REGISTRY = ROOT / "models" / "REGISTRY.md"
 
 
+def _suites() -> dict:
+    return yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))["suites"]
+
+
 def _models() -> dict:
-    return yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))["suites"]["impact"]["models"]
+    """Every suite's models, keyed ``suite.model`` (a stage in any suite is held to every guard)."""
+    return {f"{s}.{n}": m for s, spec in _suites().items() for n, m in spec["models"].items()}
 
 
 def test_manifest_parses_and_driver_exists():
@@ -22,9 +28,9 @@ def test_manifest_parses_and_driver_exists():
 
 def test_stages_and_manifest_agree_bidirectionally():
     files = {p.stem for p in (ROOT / "python").glob("nba_model_[0-9][0-9]_*.py")}
-    spec = yaml.safe_load(MANIFEST.read_text(encoding="utf-8"))["suites"]["impact"]
-    manifest = {Path(m["stage"]).stem for m in spec["models"].values()}
-    manifest |= {Path(v).stem for v in spec.get("engine_stages", {}).values()}
+    manifest = {Path(m["stage"]).stem for m in _models().values()}
+    for spec in _suites().values():
+        manifest |= {Path(v).stem for v in spec.get("engine_stages", {}).values()}
     assert files == manifest, f"files-only={files - manifest}, manifest-only={manifest - files}"
 
 
