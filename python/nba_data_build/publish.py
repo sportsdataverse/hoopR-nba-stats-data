@@ -216,10 +216,12 @@ def upload_artifacts(
         )
         remote = {}
     # rds embeds a write timestamp so it never matches itself; it and the csv
-    # are derived from the parquet, so a stem whose parquet matches and whose
-    # siblings are all on the release is skipped whole. Per stem the parquet
-    # goes LAST and is held back if a sibling failed, so a matching parquet
-    # always means the stem's last upload completed.
+    # are derived from the parquet. Per stem the upload order is csv, rds,
+    # parquet, and the first failure stops the stem, so after any partial
+    # upload the csv (deterministic) differs from a rebuild of the release's
+    # parquet. A stem whose parquet AND csv match and whose siblings are all on
+    # the release is therefore skipped whole: its last upload completed.
+    order = {".csv": 0, ".rds": 1, ".parquet": 2}
     by_stem: dict[str, list[Path]] = {}
     for f in files:
         by_stem.setdefault(f.name[: -len(f.suffix)] if f.suffix else f.name, []).append(f)
@@ -227,15 +229,16 @@ def upload_artifacts(
     failed: list[str] = []
     skipped: list[str] = []
     for group in by_stem.values():
-        group.sort(key=lambda f: f.suffix == ".parquet")
+        group.sort(key=lambda f: order.get(f.suffix, 1))
         pq = group[-1] if group[-1].suffix == ".parquet" else None
-        if pq is not None and remote.get(pq.name) == _sha256(pq):
-            if all(f.name in remote for f in group):
-                skipped += [f.name for f in group]
-                continue
+        if pq is not None and all(
+            f.name in remote and (f.suffix == ".rds" or remote[f.name] == _sha256(f)) for f in group
+        ):
+            skipped += [f.name for f in group]
+            continue
         sibling_failed = False
         for f in group:
-            if f is pq and sibling_failed:
+            if sibling_failed:
                 failed.append(f.name)
                 continue
             if f is not pq and remote.get(f.name) == _sha256(f):

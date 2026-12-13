@@ -42,6 +42,7 @@ import functools
 import hashlib
 import json
 import math
+import re
 import subprocess
 from importlib.metadata import version as _pkg_version
 from pathlib import Path
@@ -333,13 +334,13 @@ def shot_value_tables(
         "shot_result", "xfg_booster", "xfg", "xpoints",
     )  # fmt: skip
     log = _game_log(raw_store_dir, season)
-    shot_games = rs["game_id"].n_unique()
+    shot_ids = set(_game_ids(rs["game_id"]))
     has_log = log is not None and log.height > 0
-    games = log["game_id"].n_unique() if has_log else shot_games
+    log_ids = set(_game_ids(log["game_id"])) if has_log else shot_ids
     meta = {
-        "games": games,
-        # Without the game log there is nothing to measure against (publish requires it).
-        "game_coverage": round(shot_games / games, 4) if has_log else None,
+        "games": len(log_ids),
+        # Shot games that match a logged game; without the log there is nothing to measure against.
+        "game_coverage": round(len(shot_ids & log_ids) / len(log_ids), 4) if has_log else None,
         "xfg_gap_before_recenter": round(gap, 5),
         "xfg_logit_shift": round(shift, 5),
         "rs_make_rate": round(make_rate, 5),
@@ -492,6 +493,11 @@ def _schedule(log: pl.DataFrame) -> pl.DataFrame:
 NO_DEFENSIVE_SYNERGY = ("Transition", "Cut", "OffRebound", "Misc")
 
 
+def _game_ids(col: pl.Series) -> list[int]:
+    """Game ids as ints ("0022500001" and 22500001 compare equal)."""
+    return col.cast(pl.Utf8).cast(pl.Int64).unique().to_list()
+
+
 def _round(x: Any) -> Optional[float]:
     return None if x is None else round(float(x), 4)
 
@@ -613,6 +619,7 @@ def play_context_tables(
     compile_season: Callable[[int], Optional[pl.DataFrame]],
     fetch_pbp: Callable[[str], dict],
     lineup_min_poss: int = LINEUP_MIN_POSS,
+    log_games: Optional[pl.Series] = None,
 ) -> Optional[tuple[dict[str, pl.DataFrame], dict]]:
     """``({team, player, lineup, shots}, meta)`` play-context tables for one regular season.
 
@@ -622,6 +629,8 @@ def play_context_tables(
             lineups attached), or ``None`` when the season has no games yet.
         fetch_pbp: game id -> the raw ``playbyplayv3`` payload (raw store, read-only).
         lineup_min_poss: ``lineup_play_context`` min_poss.
+        log_games: the captured regular-season game log's game ids. The compiler logs and skips a
+            game it cannot build, so coverage is measured against the log (gated in ``_gate``).
     """
     from sportsdataverse.nba import (
         add_play_context,
@@ -690,9 +699,13 @@ def play_context_tables(
         ),
         f"nba_play_context_shots_{season}": pl.concat(shot_frames, how="diagonal_relaxed"),
     }
+    compiled = set(_game_ids(poss["game_id"]))
+    logged = set(_game_ids(log_games)) if log_games is not None and log_games.len() else None
     meta = {
-        "games": poss["game_id"].n_unique(),
+        "games": len(logged) if logged else len(compiled),
+        "game_coverage": round(len(compiled & logged) / len(logged), 5) if logged else None,
         "lineup_coverage": round(coverage, 5),
+        "lineup_min_poss": lineup_min_poss,
         "league_non_transition_ppp": round(league, 3),
     }
     return {k: v.select(season_col, pl.all()) for k, v in tables.items()}, meta
@@ -750,7 +763,8 @@ STAGES: dict[str, dict[str, Any]] = {
         "caveats": [
             "Team totals are summed PLAYER rows of the Synergy capture (the store holds player-level play types); "
             f"summed points are checked against game-log points (band {PLAYTYPE_PTS_RATIO_BAND}): per team for a "
-            "complete season, league-wide for an in-progress one past its due date, not before it.",
+            "complete season; for an in-progress one the league-wide ceiling always, and past its due date "
+            "the league-wide band and the per-team ceiling.",
             "A per-play-type adj_*_ppp_* cell is null where the team has no Synergy row for that side and play "
             f"type: always adj_def_ppp_ for {', '.join(NO_DEFENSIVE_SYNERGY)} (no defensive capture exists), "
             "and early in a season where no player has passed the capture minimum yet (card: "
@@ -839,6 +853,13 @@ def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
                 f"shot-value: season {s} mean booster xfg is {gap:+.4f} off the make rate "
                 f"(band +-{band}); not written"
             )
+    elif stage == "play-context":
+        cov = meta.get("game_coverage")
+        if cov is not None and cov < 1.0 and not early:
+            raise ValueError(
+                f"play-context: season {s} compiled {cov} of the game log's games (the compiler "
+                "skips a game it cannot build); not written"
+            )
     elif stage == "playtype":
         lo, hi = PLAYTYPE_PTS_RATIO_BAND
         if not partial:
@@ -912,7 +933,10 @@ def build_stage(
         early = partial and _today() <= due_date(s)
         _gate(stage, s, meta, partial, early)
         low = _check_floors(stage, s, rows, games, partial)
-        if low and not early:
+        floors = STAGES[stage]["floors"]
+        # Before the due date only count and team floors are waived (opening night has 6 teams
+        # in the log); per-game floors are scale-free and always apply.
+        if low and (not early or any(floors[t][0] == "per_game" for t in low)):
             raise ValueError(
                 f"{stage}: season {s} under its row floor (rows, floor): {low}; not written"
             )
@@ -972,16 +996,11 @@ def _builder(
     raw = getattr(args, "raw_store_dir", None)
     if raw and _is_url_root(str(raw)):
         raise SystemExit(f"{stage}: --raw-store-dir must be a local checkout, got {raw}")
-    if stage == "shot-value":
-        if not raw and (args.publish or args.dry_run):
-            # The game log is what the shot coverage gate and the per-game floor measure against.
-            raise SystemExit(
-                "shot-value: publishing needs --raw-store-dir (or SDV_PY_NBA_RAW_JSON_DIR)"
-            )
-        shots = Path(args.shots_dir) if args.shots_dir else SHOTS_DIR
-        return lambda s: shot_value_tables(s, shots, raw)
     if not raw:  # an empty value would make every read miss
         raise SystemExit(f"{stage}: --raw-store-dir is empty")
+    if stage == "shot-value":
+        shots = Path(args.shots_dir) if args.shots_dir else SHOTS_DIR
+        return lambda s: shot_value_tables(s, shots, raw)
     if stage == "tracking-value":
         return lambda s: tracking_value_table(s, raw)
     if stage == "playtype":
@@ -996,7 +1015,11 @@ def _builder(
             s,
             season_type="Regular Season",
             lineup_source=args.lineup_source,
-            cache_dir=args.cache_dir,
+            # Per-game captures are write-once in the raw store (no playbyplayv3 / gamerotation
+            # file was ever rewritten), so the cache goes stale only when the compiler changes.
+            cache_dir=Path(args.cache_dir) / f"sdv-{_pkg_version('sportsdataverse')}"
+            if args.cache_dir
+            else None,
             delay_s=0.0,
             raw_store_dir=raw,
             raw_store_readonly=True,
@@ -1015,6 +1038,7 @@ def _builder(
             lineup_min_poss=LINEUP_MIN_POSS
             if args.lineup_min_poss is None
             else args.lineup_min_poss,
+            log_games=None if (log := _game_log(raw, s)) is None else log["game_id"],
         )
         if res is not None:
             res[1]["inputs"] = {"raw_store_sha": sha}
@@ -1028,12 +1052,16 @@ def run(stage: str, args: Any) -> int:
     spec = STAGES[stage]
     tag = args.tag or spec["tag"]
     out = Path(args.out)
-    prefixes = tuple(f"{p}_" for p in spec["floors"]) + (f"{spec['tag']}_", f"{tag}_")
-    # The uploader picks files by season and extension: another table's files in --out would ride along.
+    # The uploader picks files by season and extension: another table's files in --out would ride
+    # along. Only this stage's own tables qualify, whatever --tag says.
+    own = re.compile(rf"({'|'.join(map(re.escape, spec['floors']))})_\d{{4}}\.(parquet|rds|csv)")
+    cards = {card_name(spec["tag"]), card_name(tag)}
     stray = [
         f.name
         for f in (sorted(out.iterdir()) if out.is_dir() else [])
-        if f.suffix in (".parquet", ".rds", ".csv", ".json") and not f.name.startswith(prefixes)
+        if f.suffix in (".parquet", ".rds", ".csv", ".json")
+        and not own.fullmatch(f.name)
+        and f.name not in cards
     ]
     if stray:
         raise SystemExit(

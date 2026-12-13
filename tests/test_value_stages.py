@@ -190,7 +190,7 @@ def test_full_games_per_season():
     ]  # fmt: skip
 
 
-def test_shot_value_publish_needs_the_game_log(tmp_path):
+def test_shot_value_needs_the_raw_store(tmp_path, capsys):
     args = [
         "shot-value",
         "--seasons",
@@ -200,8 +200,21 @@ def test_shot_value_publish_needs_the_game_log(tmp_path):
         "--shots-dir",
         str(FIX / "shots"),
     ]
-    with pytest.raises(SystemExit, match="raw-store-dir"):
-        cli.main([*args, "--dry-run"])
+    with pytest.raises(SystemExit):
+        cli.main(args)
+    assert "--raw-store-dir" in capsys.readouterr().err
+
+
+def test_shot_value_coverage_counts_matching_game_ids(monkeypatch):
+    shots = pl.read_parquet(FIX / "shots" / "shots_2025.parquet")
+    ids = shots.filter(pl.col("season_type_id").cast(pl.Utf8) == "2")["game_id"].unique().sort()
+    # the log replaces one shot game with another id: same count, one game unmatched
+    log_ids = [*ids.cast(pl.Utf8).to_list()[1:], "0022599999"]
+    monkeypatch.setattr(V, "_game_log", lambda raw, s: pl.DataFrame({"game_id": log_ids}))
+    monkeypatch.setattr(V, "_git_sha", lambda path: "x")
+    meta = V.shot_value_tables(2025, FIX / "shots", "unused")[1]
+    assert meta["games"] == ids.len()
+    assert meta["game_coverage"] == round((ids.len() - 1) / ids.len(), 4)
 
 
 # --------------------------------------------------------------------------- tracking
@@ -487,7 +500,27 @@ def test_play_context_tables():
     assert meta["games"] == 1 and meta["lineup_coverage"] >= V.MIN_LINEUP_COVERAGE
     # one shared baseline: team and lineup Pts+/Poss are computed against the same league value
     assert meta["league_non_transition_ppp"] > 0
+    assert meta["lineup_min_poss"] == 5 and meta["game_coverage"] is None  # no log given
     assert _pc(None) is None
+
+
+def test_play_context_game_coverage_against_the_log(tmp_path, monkeypatch):
+    poss = _pc_poss()
+    gid = poss["game_id"].unique().to_list()
+    meta = _pc(poss, lineup_min_poss=5, log_games=pl.Series([*gid, "0022500999"]))[1]
+    assert meta["games"] == 2 and meta["game_coverage"] == 0.5  # the compiler skipped a game
+    assert _pc(poss, lineup_min_poss=5, log_games=pl.Series(gid))[1]["game_coverage"] == 1.0
+    _set_floors(monkeypatch, "play-context", 1)
+    build = lambda out, **kw: V.build_stage(  # noqa: E731
+        "play-context", [2027], tmp_path / out, lambda s: (_pc(poss, lineup_min_poss=1, log_games=pl.Series([*gid, "0022500999"]))[0], meta), **kw
+    )  # fmt: skip
+    with pytest.raises(ValueError, match="compiled 0.5"):
+        build("a")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
+    assert build("b", allow_partial=True)[0]["game_coverage"] == 0.5
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 12, 1))
+    with pytest.raises(ValueError, match="compiled 0.5"):
+        build("c", allow_partial=True)
 
 
 @pytest.mark.parametrize(
@@ -573,6 +606,18 @@ def test_build_stage_floors_and_missing_seasons(tmp_path, monkeypatch):
     )
 
 
+def test_per_game_floor_not_waived_before_due(tmp_path, monkeypatch):
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
+    small = lambda n_xfg: lambda s: (  # noqa: E731
+        {f"nba_shot_value_{s}": pl.DataFrame({"a": [1]}), f"nba_shot_xfg_{s}": pl.DataFrame({"a": range(n_xfg)})},
+        {"games": 10, "game_coverage": 1.0, "xfg_gap_before_recenter": 0.0},
+    )  # fmt: skip
+    # the count floor (300 players) is waived; 1,500 xfg rows over 10 games meet 140 / game
+    assert V.build_stage("shot-value", [2027], tmp_path / "a", small(1500), allow_partial=True)
+    with pytest.raises(ValueError, match="row floor"):  # 1,000 < 140 x 10: never waived
+        V.build_stage("shot-value", [2027], tmp_path / "b", small(1000), allow_partial=True)
+
+
 def test_partial_floors_waived_only_before_due_then_scaled(tmp_path, monkeypatch):
     def lineups(n, games):
         return lambda s: (
@@ -623,6 +668,20 @@ def stub_compile(monkeypatch):
     poss = _pc_poss()
     monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: poss)
     return poss
+
+
+def test_play_context_cache_scoped_to_sdv_version(tmp_path, monkeypatch, uploads):
+    import sportsdataverse.nba as sdv_nba
+
+    seen = {}
+    poss = _pc_poss()
+    monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: seen.update(k) or poss)
+    _set_floors(monkeypatch, "play-context", 1)
+    assert _cli("play-context", tmp_path / "o", "--cache-dir", str(tmp_path / "c")) == 0
+    assert Path(seen["cache_dir"]) == tmp_path / "c" / f"sdv-{V._pkg_version('sportsdataverse')}"
+    card = (tmp_path / "o" / "nba_play_context_card.json").read_text(encoding="utf-8")
+    meta = json.loads(card)["seasons"][0]
+    assert meta["lineup_min_poss"] == 5
 
 
 @pytest.mark.parametrize("stage", STAGE_IDS)
@@ -715,6 +774,13 @@ def test_cli_refuses_out_with_other_tables(tmp_path, uploads):
     (tmp_path / "nba_player_impact_2025.parquet").write_bytes(b"x")
     with pytest.raises(SystemExit, match="other tables' files"):
         _cli("playtype", tmp_path, "--publish")
+    assert uploads == []
+
+
+def test_cli_custom_tag_does_not_admit_other_tables(tmp_path, uploads):
+    (tmp_path / "nba_tracking_value_2025.parquet").write_bytes(b"x")
+    with pytest.raises(SystemExit, match="other tables"):
+        _cli("shot-value", tmp_path, "--tag", "nba_tracking_value", "--dry-run")
     assert uploads == []
 
 

@@ -104,7 +104,9 @@ for st in "${LIST[@]}"; do
   args+=(--raw-store-dir "${RAW}")
   [ "$st" = "shot-value" ] && args+=(--shots-dir nba_stats/shots/parquet)
   [ "$st" = "play-context" ] && [ -n "${NBA_PC_CACHE_DIR:-}" ] && args+=(--cache-dir "${NBA_PC_CACHE_DIR}")
-  out="$(mktemp -d "/tmp/nba_${st}.XXXXXX")"
+  if ! out="$(mktemp -d "/tmp/nba_${st}.XXXXXX")" || [ -z "${out}" ]; then
+    echo "== ${st} rc=1 (mktemp failed; stage skipped)"; rc_all=1; continue
+  fi
   echo "== ${st} ${s} -> ${out}"
   PYTHONPATH=python "${WRAP[@]}" "${PY}" -m nba_model_publish "$st" "${args[@]}" --out "${out}" \
     "${PARTIAL[@]}" "${PASS[@]}"
