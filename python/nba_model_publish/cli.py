@@ -366,14 +366,14 @@ def build_parser() -> argparse.ArgumentParser:
                 default=None,
                 help="Committed shots parquet dir (default: this repo's nba_stats/shots/parquet).",
             )
-        else:
-            vs.add_argument(
-                "--raw-store-dir",
-                default=os.environ.get("SDV_PY_NBA_RAW_JSON_DIR") or None,
-                required=not os.environ.get("SDV_PY_NBA_RAW_JSON_DIR"),
-                help="Committed hoopR-nba-stats-raw nba_stats/json (local dir or http(s) base). Offline "
-                "only: a capture missing from the store fails the run.",
-            )
+        vs.add_argument(
+            "--raw-store-dir",
+            default=os.environ.get("SDV_PY_NBA_RAW_JSON_DIR") or None,
+            required=name != "shot-value" and not os.environ.get("SDV_PY_NBA_RAW_JSON_DIR"),
+            help="Committed hoopR-nba-stats-raw nba_stats/json, a LOCAL checkout (http roots are "
+            "refused). Offline only: a capture missing from the store fails the run. shot-value "
+            "reads only its game log (the game count; optional).",
+        )
         if name == "play-context":
             vs.add_argument(
                 "--lineup-source",

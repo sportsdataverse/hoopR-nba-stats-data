@@ -7,13 +7,17 @@
 #                               [--raw-store-dir DIR] [--publish] [--dry-run]
 #
 # --stages    default all four. --seasons default: the current season (END year,
-#             October rollover) with --allow-partial, the in-season nightly shape.
+#             October rollover) with --allow-partial, the in-season nightly shape:
+#             its row floors are waived only until Nov 15 of the start year, then
+#             count floors scale with the games played; level checks always run, and
+#             a season with no input past Nov 15 fails the run.
 #             A range is clamped per stage to its first season (tracking 2014,
 #             playtype 2016) and run WITHOUT --allow-partial: every season is held
 #             to the row floors.
 # --raw-store-dir  the raw repo root or its nba_stats/json (default
 #             $NBA_RAW_STORE, else /mnt/sdv_repos/hoopR-nba-stats-raw).
-# --publish / --dry-run pass through; neither = build + card only, nothing uploaded.
+# --publish / --dry-run pass through; neither = build + card only, nothing uploaded,
+#             and the build dir is kept (its path is printed) for inspection.
 # Env: VALUE_STAGES_TIMEOUT (default 4h per stage, 0 = none), NBA_PC_CACHE_DIR
 # (play-context: stage 01's per-game possession cache), HOOPR_NBA_STATS_PYBIN.
 #
@@ -68,14 +72,20 @@ TO="${VALUE_STAGES_TIMEOUT:-4h}"
 WRAP=(nice -n 10)
 [ "${TO}" != "0" ] && command -v timeout >/dev/null && WRAP=(timeout "${TO}" nice -n 10)
 
-rc_all=0
 IFS=',' read -ra LIST <<< "${STAGES}"
+for st in "${LIST[@]}"; do  # validate every name before any stage runs
+  case "$st" in
+    shot-value|tracking-value|playtype|play-context) ;;
+    *) echo "FATAL: unknown stage '$st'" >&2; exit 2 ;;
+  esac
+done
+
+rc_all=0
 for st in "${LIST[@]}"; do
   case "$st" in
     tracking-value) first=2014 ;;
     playtype) first=2016 ;;
-    shot-value|play-context) first=1997 ;;
-    *) echo "FATAL: unknown stage '$st'" >&2; exit 2 ;;
+    *) first=1997 ;;
   esac
   s="${SEASONS}"
   if [[ "$s" == *:* ]]; then
@@ -87,14 +97,15 @@ for st in "${LIST[@]}"; do
     echo "${st}: season ${s} predates ${first}; skipped"; continue
   fi
   args=(--seasons "$s")
-  if [ "$st" = "shot-value" ]; then args+=(--shots-dir nba_stats/shots/parquet); else args+=(--raw-store-dir "${RAW}"); fi
+  args+=(--raw-store-dir "${RAW}")
+  [ "$st" = "shot-value" ] && args+=(--shots-dir nba_stats/shots/parquet)
   [ "$st" = "play-context" ] && [ -n "${NBA_PC_CACHE_DIR:-}" ] && args+=(--cache-dir "${NBA_PC_CACHE_DIR}")
   out="$(mktemp -d "/tmp/nba_${st}.XXXXXX")"
   echo "== ${st} ${s} -> ${out}"
   PYTHONPATH=python "${WRAP[@]}" "${PY}" -m nba_model_publish "$st" "${args[@]}" --out "${out}" \
     "${PARTIAL[@]}" "${PASS[@]}"
   rc=$?
-  rm -rf "${out}"
+  if [ ${#PASS[@]} -gt 0 ]; then rm -rf "${out}"; else echo "== ${st} build kept in ${out}"; fi
   echo "== ${st} rc=${rc}"
   [ "$rc" -ne 0 ] && rc_all=$rc
 done

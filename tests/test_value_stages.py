@@ -7,13 +7,15 @@ stats.nba.com wrappers are patched to raise, and the uploader is a fake.
 
 from __future__ import annotations
 
+import datetime as dt
+import importlib
 import json
 import shutil
 from pathlib import Path
 
 import polars as pl
 import pytest
-from nba_model_publish import cli
+from nba_model_publish import builders, cli
 from nba_model_publish import value_stages as V
 from sportsdataverse.errors import RawStoreMissError
 
@@ -21,25 +23,25 @@ FIX = Path(__file__).parent / "fixtures" / "value_stages"
 RAW = FIX / "raw" / "nba_stats" / "json"
 PC_RAW = Path(__file__).parent / "fixtures" / "raw" / "nba_stats" / "json"
 PC_GAME = "0022500175"
+BEFORE_DUE = dt.date(2024, 10, 1)  # before 2025's due date (2024-11-15) and 2026's
 
 
 @pytest.fixture(autouse=True)
 def _no_live(monkeypatch):
     """Any stats.nba.com wrapper these stages could reach raises instead of calling out."""
-    import importlib
+
+    def boom(*a, **k):
+        raise AssertionError("live call")
 
     # import_module, not `import a.b as c`: the package re-exports same-named functions over the modules
     pos = importlib.import_module("sportsdataverse.nba.nba_player_positions")
     stats = importlib.import_module("sportsdataverse.nba.nba_stats")
     tv = importlib.import_module("sportsdataverse.nba.nba_tracking_value")
-
-    def boom(*a, **k):
-        raise AssertionError("live stats.nba.com call")
-
     monkeypatch.setattr(tv, "nba_stats_leaguedashptstats", boom)
     monkeypatch.setattr(pos, "nba_stats_playerindex", boom)
     monkeypatch.setattr(stats, "nba_stats_playbyplayv3", boom)
-    monkeypatch.setattr(V, "published_card", boom)
+    monkeypatch.setattr(builders, "published_model_card", boom)
+    monkeypatch.delenv("SDV_PY_NBA_RAW_JSON_DIR", raising=False)
 
 
 @pytest.fixture
@@ -60,20 +62,28 @@ def uploads(monkeypatch):
         }
 
     monkeypatch.setattr(V, "upload_artifacts", fake)
-    monkeypatch.setattr(V, "published_card", lambda repo, tag: None)
+    monkeypatch.setattr(builders, "published_model_card", lambda repo, tag, name: None)
     return calls
 
 
-def _low_floors(monkeypatch, stage):
-    monkeypatch.setitem(V.STAGES[stage], "floors", {k: 1 for k in V.STAGES[stage]["floors"]})
+@pytest.fixture
+def pt_band(monkeypatch):
+    # the trimmed Synergy fixture keeps 3 player rows per team: its points are far under the box score
+    monkeypatch.setattr(V, "PLAYTYPE_PTS_RATIO_BAND", (0.0, 1.0))
 
 
-# --------------------------------------------------------------------------- builders
+def _set_floors(monkeypatch, stage, value):
+    monkeypatch.setitem(
+        V.STAGES[stage], "floors", {k: ("count", value) for k in V.STAGES[stage]["floors"]}
+    )
 
 
-def test_shot_value_grain_and_columns():
-    out = V.shot_value_tables(2025, FIX / "shots")
-    value, xfg = out["nba_shot_value_2025"], out["nba_shot_xfg_2025"]
+# --------------------------------------------------------------------------- shot value
+
+
+def test_shot_value_grain_columns_and_recentering():
+    tables, meta = V.shot_value_tables(2025, FIX / "shots")
+    value, xfg = tables["nba_shot_value_2025"], tables["nba_shot_xfg_2025"]
     assert value["player_id"].is_unique().all() and value.height == 12
     for c in (
         "season",
@@ -88,7 +98,8 @@ def test_shot_value_grain_and_columns():
     assert value["n_att"].min() >= 50
     assert xfg.columns == [
         "game_id", "season", "season_type_id", "period", "clock", "team_id", "person_id", "shot_value",
-        "shot_distance", "x_legacy", "y_legacy", "action_type", "sub_type", "shot_result", "xfg", "xpoints",
+        "shot_distance", "x_legacy", "y_legacy", "action_type", "sub_type", "shot_result", "xfg_booster",
+        "xfg", "xpoints",
     ]  # fmt: skip
     assert xfg["game_id"].dtype == pl.Utf8 and xfg[
         "game_id"
@@ -97,11 +108,41 @@ def test_shot_value_grain_and_columns():
     assert set(xfg["season_type_id"].unique()) > {
         "2"
     }  # per-shot keeps playoffs; talent reads "2" only
+    rs = xfg.filter(pl.col("season_type_id") == "2")
+    assert rs["xfg"].mean() == pytest.approx((rs["shot_result"] == "Made").mean(), abs=1e-6)
+    assert meta["xfg_gap_before_recenter"] == pytest.approx(
+        rs["xfg_booster"].mean() - (rs["shot_result"] == "Made").mean(), abs=1e-4
+    )
+    assert value["exp_makes"].sum() == pytest.approx(value["actual_makes"].sum(), rel=0.02)
+    assert len(meta["inputs"]["shots_parquet_sha256"]) == 64
     assert V.shot_value_tables(2025, FIX / "nope") is None
 
 
+def test_shot_value_gap_gate(monkeypatch):
+    monkeypatch.setattr(V, "MAX_XFG_GAP", 0.0)
+    with pytest.raises(ValueError, match="off the make rate"):
+        V.shot_value_tables(2025, FIX / "shots")
+
+
+def test_shot_value_game_coverage_gate(tmp_path):
+    # full 1,230-game log vs 12 players' shots: under the coverage floor unless partial
+    built = lambda **kw: V.build_stage(  # noqa: E731
+        "shot-value",
+        [2025],
+        tmp_path,
+        lambda s: V.shot_value_tables(s, FIX / "shots", str(RAW)),
+        **kw,
+    )
+    with pytest.raises(ValueError, match="cover"):
+        built()
+
+
+# --------------------------------------------------------------------------- tracking
+
+
 def test_tracking_value_grain_and_columns():
-    out = V.tracking_value_table(2025, str(RAW))["nba_tracking_value_2025"]
+    tables, meta = V.tracking_value_table(2025, str(RAW))
+    out = tables["nba_tracking_value_2025"]
     assert out.height == 60
     assert out.select("season", "player_id", "team_id").is_unique().all()
     assert out["player_id"].dtype == pl.Int64 and out["team_id"].dtype == pl.Int64
@@ -116,6 +157,21 @@ def test_tracking_value_grain_and_columns():
         assert c in out.columns and out[c].null_count() < out.height, c
     assert "touch_pts" in out.columns and "pts" not in out.columns
     assert out["position_bucket"].null_count() == 0
+    assert meta["games"] == 1230
+    # over-expected columns are centered: each baseline is the population rate, so they sum to ~0
+    for c in ("reb_oe", "ast_oe", "drive_pts_oe"):
+        col = out[c].drop_nulls()
+        assert abs(col.sum()) < 0.02 * col.abs().sum(), c
+
+
+def test_tracking_family_fanout_raises(monkeypatch):
+    tv = importlib.import_module("sportsdataverse.nba.nba_tracking_value")
+    orig = tv.nba_tracking_touch_value
+    monkeypatch.setattr(
+        tv, "nba_tracking_touch_value", lambda *a, **k: pl.concat([orig(*a, **k)] * 2)
+    )
+    with pytest.raises(ValueError, match="repeats"):
+        V.tracking_value_table(2025, str(RAW))
 
 
 def test_tracking_store_miss_raises_without_live_call(tmp_path):
@@ -130,8 +186,17 @@ def test_tracking_store_miss_raises_without_live_call(tmp_path):
     assert V.tracking_value_table(2026, str(store)) is None  # season not captured yet
 
 
-def test_playtype_grain_and_columns():
-    out = V.playtype_table(2025, str(RAW))["nba_playtype_2025"]
+def test_url_store_root_refused():
+    with pytest.raises(ValueError, match="local raw store only"):
+        V.store_json("https://example.invalid/nba_stats/json", "playerindex/2025.json")
+
+
+# --------------------------------------------------------------------------- playtype
+
+
+def test_playtype_grain_and_columns(pt_band):
+    tables, meta = V.playtype_table(2025, str(RAW))
+    out = tables["nba_playtype_2025"]
     assert out.height == 30 and out["team_id"].is_unique().all()
     for c in (
         "season",
@@ -143,7 +208,35 @@ def test_playtype_grain_and_columns():
         "adj_off_ppp_Transition",
     ):
         assert c in out.columns
-    assert out["adj_net"].std() > 0
+    assert out["adj_net"].std() > 0 and out["team_abbreviation"].null_count() == 0
+    assert meta["games"] == 1230 and meta["synergy_pts_ratio_max"] <= 1.0
+
+
+def test_playtype_points_band_raises():
+    with pytest.raises(ValueError, match="Synergy points / box points"):
+        V.playtype_table(2025, str(RAW))
+
+
+def test_playtype_schedule_is_applied(pt_band, monkeypatch):
+    base = V.playtype_table(2025, str(RAW))[0]["nba_playtype_2025"].sort("team_id")
+    orig = V._schedule
+    # every team plays only the first team: a different strength of schedule
+    monkeypatch.setattr(
+        V, "_schedule", lambda log: orig(log).with_columns(opp_team_id=pl.lit(1610612737, pl.Int64))
+    )
+    moved = V.playtype_table(2025, str(RAW))[0]["nba_playtype_2025"].sort("team_id")
+    assert (base["adj_net"] - moved["adj_net"]).abs().max() > 0.1
+
+
+def test_playtype_empty_synergy_is_no_input(tmp_path):
+    store = tmp_path / "json"
+    shutil.copytree(RAW, store)
+    for f in (store / "synergyplaytypes/2025").iterdir():
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for rs in d["resultSets"] if isinstance(d["resultSets"], list) else [d["resultSets"]]:
+            rs["rowSet"] = []
+        f.write_text(json.dumps(d), encoding="utf-8")
+    assert V.playtype_table(2025, str(store)) is None
 
 
 def test_playtype_store_miss_raises(tmp_path):
@@ -152,6 +245,9 @@ def test_playtype_store_miss_raises(tmp_path):
     (store / "synergyplaytypes/2025/regular-season_cut_defensive_totals.json").unlink()
     with pytest.raises(RawStoreMissError):
         V.playtype_table(2025, str(store))
+
+
+# --------------------------------------------------------------------------- play context
 
 
 def _pc_poss():
@@ -168,98 +264,179 @@ def _pc_fetch(root):
     return lambda gid: _fetch_pbp(gid, "00", raw_store_dir=str(root), raw_store_readonly=True)
 
 
-def test_play_context_tables():
-    poss = _pc_poss()
-    out = V.play_context_tables(
-        2026, compile_season=lambda s: poss, fetch_pbp=_pc_fetch(PC_RAW), lineup_min_poss=5
+def _pc(poss, root=PC_RAW, **kw):
+    return V.play_context_tables(
+        2026, compile_season=lambda s: poss, fetch_pbp=_pc_fetch(root), **kw
     )
-    team, player = out["nba_play_context_team_2026"], out["nba_play_context_player_2026"]
-    lineup, shots = out["nba_play_context_lineup_2026"], out["nba_play_context_shots_2026"]
+
+
+def test_play_context_tables():
+    tables, meta = _pc(_pc_poss(), lineup_min_poss=5)
+    team, player = tables["nba_play_context_team_2026"], tables["nba_play_context_player_2026"]
+    lineup, shots = tables["nba_play_context_lineup_2026"], tables["nba_play_context_shots_2026"]
     assert team.height == 2 and team["offense_team_id"].is_unique().all()
     assert player.select("player_id", "offense_team_id").is_unique().all() and player.height >= 10
     assert lineup["lineup_id"].is_unique().all() and lineup["poss"].min() >= 5
     assert {"game_id", "possession_number", "shot_value", "shot_made", "shot_context"} <= set(
         shots.columns
     )
-    assert all(f["season"].unique().to_list() == [2026] for f in out.values())
-    assert (
-        V.play_context_tables(2026, compile_season=lambda s: None, fetch_pbp=_pc_fetch(PC_RAW))
-        is None
-    )
+    assert all(f["season"].unique().to_list() == [2026] for f in tables.values())
+    assert meta["games"] == 1 and meta["lineup_coverage"] >= V.MIN_LINEUP_COVERAGE
+    # one shared baseline: team and lineup Pts+/Poss are computed against the same league value
+    assert meta["league_non_transition_ppp"] > 0
+    assert _pc(None) is None
 
 
-def test_play_context_offense_drift_raises():
-    poss = _pc_poss().with_columns(pl.col("offense_team_id").reverse())
-    with pytest.raises(ValueError, match="changed offense"):
-        V.play_context_tables(2026, compile_season=lambda s: poss, fetch_pbp=_pc_fetch(PC_RAW))
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda p: p.with_columns(pl.col("offense_team_id").reverse()),
+        # a shift of 2 keeps the alternating offense; the order index still catches it
+        lambda p: p.with_columns(pl.col("start_order_index").shift(2).fill_null(-1)),
+        lambda p: p.with_columns(pl.col("points") + 1),
+    ],
+)
+def test_play_context_drift_raises(mutate):
+    with pytest.raises(ValueError, match="disagree"):
+        _pc(mutate(_pc_poss()))
+
+
+def test_play_context_join_contract():
+    poss = _pc_poss()
+    with pytest.raises(ValueError, match="repeat"):
+        _pc(pl.concat([poss, poss.head(1)]))
+    with pytest.raises(TypeError, match="possession_number dtype"):
+        _pc(poss.with_columns(pl.col("possession_number").cast(pl.Float64)))
+    with pytest.raises(ValueError, match="lineup coverage"):
+        _pc(poss.with_columns(pl.lit(None, pl.Int64).alias("off_player_1")))
 
 
 def test_play_context_pbp_miss_raises(tmp_path):
-    poss = _pc_poss()
     with pytest.raises(RawStoreMissError):
-        V.play_context_tables(2026, compile_season=lambda s: poss, fetch_pbp=_pc_fetch(tmp_path))
+        _pc(_pc_poss(), root=tmp_path)
 
 
 # --------------------------------------------------------------------------- guards
 
 
-def _tables(n):
-    return lambda s: {
-        f"nba_playtype_{s}": pl.DataFrame({"season": [s] * n, "team_id": list(range(n))})
-    }
-
-
-def test_build_stage_floor_and_missing_seasons(tmp_path):
-    with pytest.raises(ValueError, match="row floor"):
-        V.build_stage("playtype", [2025], tmp_path / "a", _tables(20))
-    assert not list((tmp_path / "a").glob("*.parquet"))  # nothing written under the floor
-    # the newest season is exempt only with allow_partial
-    built = V.build_stage("playtype", [2024, 2025], tmp_path / "b", lambda s: _tables(30 if s < 2025 else 20)(s),
-                          allow_partial=True)  # fmt: skip
-    assert [b["season"] for b in built] == [2024, 2025]
-    with pytest.raises(
-        ValueError, match="row floor"
-    ):  # an older season under the floor still raises
-        V.build_stage("playtype", [2024, 2025], tmp_path / "c", lambda s: _tables(20 if s < 2025 else 30)(s),
-                      allow_partial=True)  # fmt: skip
-    # newest with no input: skipped; an earlier one: raises
-    built = V.build_stage(
-        "playtype", [2024, 2025], tmp_path / "d", lambda s: _tables(30)(s) if s < 2025 else None
+def _tables(n, games=1230):
+    return lambda s: (
+        {f"nba_playtype_{s}": pl.DataFrame({"season": [s] * n, "team_id": list(range(n))})},
+        {"games": games},
     )
-    assert [b["season"] for b in built] == [2024]
+
+
+def test_build_stage_floors_and_missing_seasons(tmp_path, monkeypatch):
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 1, 15))
+    with pytest.raises(ValueError, match="row floor"):
+        V.build_stage("playtype", [2025], tmp_path / "a", _tables(29))
+    assert not list((tmp_path / "a").glob("*.parquet"))  # nothing written under the floor
+    with pytest.raises(ValueError, match="row floor"):  # teams are exact, partial or not
+        V.build_stage("playtype", [2026], tmp_path / "a2", _tables(29), allow_partial=True)
+    # an older season under the floor raises even with allow_partial
+    with pytest.raises(ValueError, match="row floor"):
+        V.build_stage(
+            "playtype", [2025, 2026], tmp_path / "c",
+            lambda s: _tables(29 if s < 2026 else 30)(s), allow_partial=True,
+        )  # fmt: skip
+    # newest with no input: raises past its due date, skipped before it; an earlier one: raises
+    with pytest.raises(ValueError, match="past its due date"):
+        V.build_stage(
+            "playtype", [2025, 2026], tmp_path / "d", lambda s: _tables(30)(s) if s < 2026 else None
+        )
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 11, 1))
+    built = V.build_stage(
+        "playtype", [2025, 2026], tmp_path / "e", lambda s: _tables(30)(s) if s < 2026 else None
+    )
+    assert [b["season"] for b in built] == [2025]
     with pytest.raises(ValueError, match="no input"):
         V.build_stage(
-            "playtype", [2024, 2025], tmp_path / "e", lambda s: None if s < 2025 else _tables(30)(s)
+            "playtype", [2024, 2025], tmp_path / "f", lambda s: None if s < 2025 else _tables(30)(s)
         )
-    files = sorted(p.name for p in (tmp_path / "b").iterdir())
-    assert files == [
-        f"nba_playtype_{s}.{e}" for s in (2024, 2025) for e in ("csv", "parquet", "rds")
-    ]
+    files = sorted(p.name for p in (tmp_path / "e").iterdir())
+    assert files == [f"nba_playtype_2025.{e}" for e in ("csv", "parquet", "rds")]
+    row = built[0]
+    assert (
+        row["partial"] is False
+        and row["games"] == 1230
+        and row["sdv_py_version"]
+        and row["generated_at"]
+    )
+
+
+def test_partial_floors_waived_only_before_due_then_scaled(tmp_path, monkeypatch):
+    def lineups(n, games):
+        return lambda s: (
+            {
+                f"nba_play_context_team_{s}": pl.DataFrame({"t": range(30)}),
+                f"nba_play_context_player_{s}": pl.DataFrame({"p": range(500)}),
+                f"nba_play_context_lineup_{s}": pl.DataFrame({"l": range(n)}),
+                f"nba_play_context_shots_{s}": pl.DataFrame({"x": range(200 * games)}),
+            },
+            {"games": games},
+        )
+
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before 2027's due date
+    built = V.build_stage(
+        "play-context", [2027], tmp_path / "a", lineups(5, 80), allow_partial=True
+    )
+    assert built[0]["partial"] is True
+    monkeypatch.setattr(
+        V, "_today", lambda: dt.date(2026, 12, 13)
+    )  # past it: floors scale with games
+    V.build_stage("play-context", [2027], tmp_path / "b", lineups(182, 355), allow_partial=True)
+    with pytest.raises(ValueError, match="row floor"):  # 400 x 355/1230 = 116 > 100
+        V.build_stage("play-context", [2027], tmp_path / "c", lineups(100, 355), allow_partial=True)
+    with pytest.raises(ValueError, match="row floor"):  # without --allow-partial: the full floor
+        V.build_stage("play-context", [2027], tmp_path / "d", lineups(182, 355))
 
 
 def _cli(stage, out, *extra):
-    src = (
-        ["--shots-dir", str(FIX / "shots")]
-        if stage == "shot-value"
-        else ["--raw-store-dir", str(RAW)]
-    )
-    return cli.main([stage, "--seasons", "2025", "--out", str(out), *src, *extra])
+    if stage == "shot-value":
+        src = ["--seasons", "2025", "--shots-dir", str(FIX / "shots")]
+    elif stage == "play-context":
+        src = ["--seasons", "2026", "--raw-store-dir", str(PC_RAW), "--lineup-min-poss", "5"]
+    else:
+        src = ["--seasons", "2025", "--raw-store-dir", str(RAW)]
+    return cli.main([stage, "--out", str(out), *src, *extra])
 
 
-@pytest.mark.parametrize("stage", ["shot-value", "tracking-value", "playtype"])
-def test_cli_no_publish_flag_uploads_nothing(stage, tmp_path, uploads, monkeypatch, capsys):
-    _low_floors(monkeypatch, stage)
+STAGE_IDS = ["shot-value", "tracking-value", "playtype", "play-context"]
+
+
+@pytest.fixture
+def stub_compile(monkeypatch):
+    """play-context's season compile returns the fixture game's possessions (no game log in PC_RAW for 2026)."""
+    import sportsdataverse.nba as sdv_nba
+
+    poss = _pc_poss()
+    monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: poss)
+    return poss
+
+
+@pytest.mark.parametrize("stage", STAGE_IDS)
+def test_cli_no_publish_flag_uploads_nothing(
+    stage, tmp_path, uploads, monkeypatch, capsys, pt_band, stub_compile
+):
+    _set_floors(monkeypatch, stage, 1)
     assert _cli(stage, tmp_path) == 0
     assert uploads == [] and "publish: skipped" in capsys.readouterr().out
     card = json.loads(
         (tmp_path / f"{V.STAGES[stage]['tag']}_card.json").read_text(encoding="utf-8")
     )
-    assert card["seasons"][0]["season"] == 2025 and card["caveats"] and card["sdv_py_version"]
+    row = card["seasons"][0]
+    assert (
+        row["sdv_py_version"]
+        and row["generated_at"]
+        and row["partial"] is False
+        and card["caveats"]
+    )
+    assert "inputs" in row
 
 
-@pytest.mark.parametrize("stage", ["shot-value", "tracking-value", "playtype"])
-def test_cli_publish_and_dry_run(stage, tmp_path, uploads, monkeypatch):
-    _low_floors(monkeypatch, stage)
+@pytest.mark.parametrize("stage", STAGE_IDS)
+def test_cli_publish_and_dry_run(stage, tmp_path, uploads, monkeypatch, pt_band, stub_compile):
+    _set_floors(monkeypatch, stage, 1)
     tag = V.STAGES[stage]["tag"]
     assert _cli(stage, tmp_path / "d", "--dry-run") == 0
     assert all(c["dry_run"] for c in uploads)
@@ -267,28 +444,59 @@ def test_cli_publish_and_dry_run(stage, tmp_path, uploads, monkeypatch):
     published = [f for c in uploads if not c["dry_run"] for f in c["files"]]
     assert f"{tag}_card.json" in published
     assert {Path(f).suffix for f in published} == {".parquet", ".rds", ".csv", ".json"}
-    assert all(f.endswith("_2025" + Path(f).suffix) or f.endswith("_card.json") for f in published)
     assert {c["tag"] for c in uploads} == {tag}
 
 
-@pytest.mark.parametrize("stage", ["shot-value", "tracking-value", "playtype"])
-def test_cli_floor_raises_and_uploads_nothing(stage, tmp_path, uploads, monkeypatch):
-    # trimmed fixtures sit under the real floors except playtype (30 teams): lift every floor past them
-    monkeypatch.setitem(V.STAGES[stage], "floors", {k: 10**9 for k in V.STAGES[stage]["floors"]})
+def test_cli_custom_tag_names_and_merges_its_card(tmp_path, uploads, monkeypatch, pt_band):
+    seen = []
+    monkeypatch.setattr(
+        builders, "published_model_card",
+        lambda repo, tag, name: seen.append((tag, name)) or {"seasons": [{"season": 2024, "rows": {}}]},
+    )  # fmt: skip
+    assert _cli("playtype", tmp_path, "--publish", "--tag", "x_test") == 0
+    assert seen == [("x_test", "x_test_card.json")]
+    card = json.loads((tmp_path / "x_test_card.json").read_text(encoding="utf-8"))
+    assert [r["season"] for r in card["seasons"]] == [2024, 2025]
+
+
+def test_cli_card_not_uploaded_after_a_failed_data_upload(tmp_path, monkeypatch, pt_band):
+    calls = []
+
+    def fake(artifacts_dir, tag, repo, **kw):
+        calls.append(kw.get("pattern", "data"))
+        return {"uploaded": 0, "failed": ["x.parquet"], "skipped": [], "files": []}
+
+    monkeypatch.setattr(V, "upload_artifacts", fake)
+    monkeypatch.setattr(builders, "published_model_card", lambda repo, tag, name: None)
+    assert _cli("playtype", tmp_path, "--publish") == 1
+    assert calls == ["data"]
+
+
+@pytest.mark.parametrize("stage", STAGE_IDS)
+def test_cli_floor_raises_and_uploads_nothing(
+    stage, tmp_path, uploads, monkeypatch, pt_band, stub_compile
+):
+    _set_floors(monkeypatch, stage, 10**9)
     with pytest.raises(ValueError, match="row floor"):
         _cli(stage, tmp_path, "--publish")
     assert uploads == []
 
 
-@pytest.mark.parametrize("stage", ["shot-value", "tracking-value", "playtype"])
-def test_cli_nothing_built_exits_zero(stage, tmp_path, uploads, capsys):
+@pytest.mark.parametrize("stage", STAGE_IDS)
+def test_cli_nothing_built(stage, tmp_path, uploads, capsys, monkeypatch):
+    import sportsdataverse.nba as sdv_nba
+
+    monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: None)
     empty = tmp_path / "empty"
     empty.mkdir()
     flag = "--shots-dir" if stage == "shot-value" else "--raw-store-dir"
-    rc = cli.main(
-        [stage, "--seasons", "2025", "--out", str(tmp_path / "o"), flag, str(empty), "--publish"]
-    )
-    assert rc == 0 and uploads == [] and "no season built" in capsys.readouterr().out
+    args = [stage, "--seasons", "2025", "--out", str(tmp_path / "o"), flag, str(empty), "--publish"]
+    monkeypatch.setattr(V, "_today", lambda: BEFORE_DUE)
+    assert cli.main(args) == 0 and uploads == [] and "no season built" in capsys.readouterr().out
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 1, 1))  # past 2025's due date: a fault
+    with pytest.raises(ValueError, match="past its due date"):
+        cli.main(args)
+    assert uploads == []
 
 
 def test_cli_refuses_out_with_other_tables(tmp_path, uploads):
@@ -296,6 +504,21 @@ def test_cli_refuses_out_with_other_tables(tmp_path, uploads):
     with pytest.raises(SystemExit, match="other tables' files"):
         _cli("playtype", tmp_path, "--publish")
     assert uploads == []
+
+
+def test_cli_refuses_url_store(tmp_path):
+    with pytest.raises(SystemExit, match="local checkout"):
+        cli.main(
+            [
+                "playtype",
+                "--seasons",
+                "2025",
+                "--out",
+                str(tmp_path),
+                "--raw-store-dir",
+                "https://x.invalid/j",
+            ]
+        )
 
 
 def test_cli_rejects_pre_era_season(tmp_path):

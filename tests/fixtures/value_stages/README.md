@@ -13,7 +13,7 @@ Real 2024-25 (END year 2025) data, trimmed for size. Exercised by
 - `raw/nba_stats/json/synergyplaytypes/2025/*` -- all 22 regular-season totals
   captures, the three largest-`POSS` player rows per team kept.
 - `raw/nba_stats/json/leaguegamelog/2025/regular-season.json` -- the full team
-  game log (2,460 rows), columns cut to the seven the schedule reads.
+  game log (2,460 rows), columns cut to the eight the schedule, team abbreviation and points check read.
 
 Play context (stage 13) reuses `tests/fixtures/raw/nba_stats/json/` game
 `0022500175` (play-by-play, rotation and box captures already there).
