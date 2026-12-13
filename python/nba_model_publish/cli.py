@@ -279,12 +279,8 @@ def build_parser() -> argparse.ArgumentParser:
         "spm-merge",
         help="Make a built dir's SPM sidecar the canonical one: the release's records + --seasons from the build.",
     )
-    sm.add_argument(
-        "--dir", required=True, help="Built artifact directory (holds the build's sidecar)."
-    )
-    sm.add_argument(
-        "--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026."
-    )
+    sm.add_argument("--dir", required=True, help="Built artifact directory (holds the build's sidecar).")
+    sm.add_argument("--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026.")
     sm.add_argument("--tag", default="nba_player_impact", help="GitHub release tag.")
     sm.add_argument("--repo", default=_REPO_DEFAULT, help="GitHub repo owning the release.")
 
@@ -292,12 +288,8 @@ def build_parser() -> argparse.ArgumentParser:
         "card-merge",
         help="Make a built dir's model card the canonical one: the release's card + --seasons from the build.",
     )
-    cm.add_argument(
-        "--dir", required=True, help="Built artifact directory (holds the build's card)."
-    )
-    cm.add_argument(
-        "--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026."
-    )
+    cm.add_argument("--dir", required=True, help="Built artifact directory (holds the build's card).")
+    cm.add_argument("--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026.")
     cm.add_argument("--tag", default="nba_player_impact", help="GitHub release tag.")
     cm.add_argument("--repo", default=_REPO_DEFAULT, help="GitHub repo owning the release.")
 
@@ -321,9 +313,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ci.add_argument("--out", required=True, help="Output directory.")
     ci.add_argument("--lineup-source", default="auto", help="Passed to compile_nba_season.")
-    ci.add_argument(
-        "--cache-dir", default=None, help="Possession per-game parquet cache directory."
-    )
+    ci.add_argument("--cache-dir", default=None, help="Possession per-game parquet cache directory.")
     ci.add_argument(
         "--raw-store-dir",
         default=os.environ.get("SDV_PY_NBA_RAW_JSON_DIR") or None,
@@ -586,9 +576,7 @@ def main(argv=None) -> int:
         from .builders import merge_spm_coefficients, published_spm_coefficients
 
         merge_spm_coefficients(
-            Path(args.dir),
-            _parse_seasons(args.seasons),
-            published_spm_coefficients(args.repo, args.tag),
+            Path(args.dir), _parse_seasons(args.seasons), published_spm_coefficients(args.repo, args.tag)
         )
     elif args.cmd == "card-merge":
         from .builders import merge_model_card, published_model_card
@@ -685,9 +673,7 @@ def main(argv=None) -> int:
             print("current-impact: no season built (no games yet); nothing to publish")
             return 0
         if not (args.publish or args.dry_run):
-            print(
-                f"publish: skipped seasons={len(built)} -> {args.out} (pass --publish or --dry-run)"
-            )
+            print(f"publish: skipped seasons={len(built)} -> {args.out} (pass --publish or --dry-run)")
             return 0
         res = upload_artifacts(
             args.out,

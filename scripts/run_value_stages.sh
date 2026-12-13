@@ -10,15 +10,18 @@
 #             October rollover) with --allow-partial, the in-season nightly shape:
 #             its row floors are waived only until Nov 15 of the start year, then
 #             count floors scale with the games played; level checks always run, and
-#             a season with no input past Nov 15 fails the run.
+#             a season with no input past Nov 15 fails the run. A season whose game
+#             log is full (1230 games) is held to the complete-season checks.
 #             A range is clamped per stage to its first season (tracking 2014,
 #             playtype 2016) and run WITHOUT --allow-partial: every season is held
 #             to the row floors.
 # --raw-store-dir  the raw repo root or its nba_stats/json (default
 #             $NBA_RAW_STORE, else /mnt/sdv_repos/hoopR-nba-stats-raw).
 # --publish / --dry-run pass through; neither = build + card only, nothing uploaded,
-#             and the build dir is kept (its path is printed) for inspection.
-# Env: VALUE_STAGES_TIMEOUT (default 4h per stage, 0 = none), NBA_PC_CACHE_DIR
+#             and the build dir is kept (its path is printed) for inspection. A stage
+#             that fails also keeps its build dir.
+# Env: VALUE_STAGES_TIMEOUT (default 4h per stage; set 0 = none for a history rebuild,
+#             such as play-context over 1997:2026), NBA_PC_CACHE_DIR
 # (play-context: stage 01's per-game possession cache), HOOPR_NBA_STATS_PYBIN.
 #
 # Cron (droplet, ET; NOT installed, add by hand once a manual --publish run is
@@ -105,7 +108,7 @@ for st in "${LIST[@]}"; do
   PYTHONPATH=python "${WRAP[@]}" "${PY}" -m nba_model_publish "$st" "${args[@]}" --out "${out}" \
     "${PARTIAL[@]}" "${PASS[@]}"
   rc=$?
-  if [ ${#PASS[@]} -gt 0 ]; then rm -rf "${out}"; else echo "== ${st} build kept in ${out}"; fi
+  if [ ${#PASS[@]} -gt 0 ] && [ ${rc} -eq 0 ]; then rm -rf "${out}"; else echo "== ${st} build kept in ${out}"; fi
   echo "== ${st} rc=${rc}"
   [ "$rc" -ne 0 ] && rc_all=$rc
 done

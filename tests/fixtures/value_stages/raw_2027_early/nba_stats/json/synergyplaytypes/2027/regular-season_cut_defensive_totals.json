@@ -1,0 +1,1 @@
+{"resource":"synergyplaytype","parameters":{"LeagueID":"00","SeasonYear":"2026-27","SeasonType":"Regular Season","PerMode":"Totals","PlayerOrTeam":"P","PlayType":"Cut","TypeGrouping":"Defensive"},"resultSets":[{"name":"SynergyPlayType","headers":["SEASON_ID","TEAM_ID","TEAM_ABBREVIATION","PLAY_TYPE","TYPE_GROUPING","POSS","PTS"],"rowSet":[]}]}

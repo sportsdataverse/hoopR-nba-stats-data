@@ -14,6 +14,12 @@ Real 2024-25 (END year 2025) data, trimmed for size. Exercised by
   captures, the three largest-`POSS` player rows per team kept.
 - `raw/nba_stats/json/leaguegamelog/2025/regular-season.json` -- the full team
   game log (2,460 rows), columns cut to the eight the schedule, team abbreviation and points check read.
+- `raw_2027_early/nba_stats/json/` -- the 2026-27 (END year 2027) captures as of
+  2026-11-01 (`hoopR-nba-stats-raw` 774444066b, 88 games): `leaguegamelog/2027/regular-season.json`
+  cut to the same eight columns, and the 22 regular-season Synergy totals captures
+  summed to one row per (team, play type) with headers cut to `SEASON_ID, TEAM_ID,
+  TEAM_ABBREVIATION, PLAY_TYPE, TYPE_GROUPING, POSS, PTS` (the stage sums player rows to
+  that grain, so the ratios are the capture's own: 25 of 30 teams under the points band).
 
 Play context (stage 13) reuses `tests/fixtures/raw/nba_stats/json/` game
 `0022500175` (play-by-play, rotation and box captures already there).

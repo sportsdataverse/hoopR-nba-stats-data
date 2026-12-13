@@ -22,6 +22,7 @@ from sportsdataverse.errors import RawStoreMissError
 FIX = Path(__file__).parent / "fixtures" / "value_stages"
 RAW = FIX / "raw" / "nba_stats" / "json"
 PC_RAW = Path(__file__).parent / "fixtures" / "raw" / "nba_stats" / "json"
+RAW27 = FIX / "raw_2027_early" / "nba_stats" / "json"  # 2027 captures as of 2026-11-01 (88 games)
 PC_GAME = "0022500175"
 BEFORE_DUE = dt.date(2024, 10, 1)  # before 2025's due date (2024-11-15) and 2026's
 
@@ -68,8 +69,12 @@ def uploads(monkeypatch):
 
 @pytest.fixture
 def pt_band(monkeypatch):
-    # the trimmed Synergy fixture keeps 3 player rows per team: its points are far under the box score
+    # the trimmed Synergy fixture keeps 3 player rows per team: its points are far under the box
+    # score; the 12-player shots fixture covers only part of the 1,230-game log, and its xfg
+    # gap (+0.046) is a 12-player sample, not a league mean
     monkeypatch.setattr(V, "PLAYTYPE_PTS_RATIO_BAND", (0.0, 1.0))
+    monkeypatch.setattr(V, "MIN_SHOT_GAME_COVERAGE", 0.0)
+    monkeypatch.setattr(V, "MAX_XFG_GAP_FROM_2019", 0.10)
 
 
 def _set_floors(monkeypatch, stage, value):
@@ -118,23 +123,69 @@ def test_shot_value_grain_columns_and_recentering():
     assert V.shot_value_tables(2025, FIX / "nope") is None
 
 
-def test_shot_value_gap_gate(monkeypatch):
-    monkeypatch.setattr(V, "MAX_XFG_GAP", 0.0)
-    with pytest.raises(ValueError, match="off the make rate"):
-        V.shot_value_tables(2025, FIX / "shots")
-
-
-def test_shot_value_game_coverage_gate(tmp_path):
-    # full 1,230-game log vs 12 players' shots: under the coverage floor unless partial
-    built = lambda **kw: V.build_stage(  # noqa: E731
-        "shot-value",
-        [2025],
-        tmp_path,
-        lambda s: V.shot_value_tables(s, FIX / "shots", str(RAW)),
-        **kw,
+def test_shot_value_gap_gate_by_era_and_due_date(tmp_path, monkeypatch):
+    _set_floors(monkeypatch, "shot-value", 1)
+    assert V._max_xfg_gap(2019) == 0.03 and V._max_xfg_gap(2018) == 0.10
+    monkeypatch.setattr(V, "MAX_XFG_GAP_FROM_2019", 0.0)
+    build = lambda out, **kw: V.build_stage(  # noqa: E731
+        "shot-value", [2025], tmp_path / out, lambda s: V.shot_value_tables(s, FIX / "shots"), **kw
     )
+    with pytest.raises(ValueError, match="off the make rate"):
+        build("a")
+    # no game log: games = the shots' own games (< 1230), so --allow-partial makes it partial
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 11, 1))  # before 2025's due date: waived
+    assert build("b", allow_partial=True)[0]["partial"] is True
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2024, 12, 1))  # past it: applies
+    with pytest.raises(ValueError, match="off the make rate"):
+        build("c", allow_partial=True)
+
+
+def _shot_meta(games, cov):
+    return lambda s: (
+        {
+            f"nba_shot_value_{s}": pl.DataFrame({"a": [1]}),
+            f"nba_shot_xfg_{s}": pl.DataFrame({"a": [1]}),
+        },
+        {"games": games, "game_coverage": cov, "xfg_gap_before_recenter": 0.0},
+    )
+
+
+def test_shot_value_game_coverage_gate(tmp_path, monkeypatch):
+    # full 1,230-game log vs 12 players' shots: under the coverage floor, --allow-partial or not,
+    # because a full game log makes the season complete
+    for i, kw in enumerate(({}, {"allow_partial": True})):
+        with pytest.raises(ValueError, match="cover"):
+            V.build_stage(
+                "shot-value", [2025], tmp_path / str(i),
+                lambda s: V.shot_value_tables(s, FIX / "shots", str(RAW)), **kw,
+            )  # fmt: skip
+    # the exemption holds only for a partial season (games short of a full log)
+    _set_floors(monkeypatch, "shot-value", 1)
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 12, 13))
+    built = V.build_stage(
+        "shot-value", [2027], tmp_path / "p", _shot_meta(600, 0.5), allow_partial=True
+    )
+    assert built[0]["partial"] is True
     with pytest.raises(ValueError, match="cover"):
-        built()
+        V.build_stage("shot-value", [2027], tmp_path / "q", _shot_meta(600, 0.5))
+    with pytest.raises(ValueError, match="cover"):
+        V.build_stage(
+            "shot-value", [2027], tmp_path / "r", _shot_meta(1230, 0.5), allow_partial=True
+        )
+
+
+def test_shot_value_publish_needs_the_game_log(tmp_path):
+    args = [
+        "shot-value",
+        "--seasons",
+        "2025",
+        "--out",
+        str(tmp_path),
+        "--shots-dir",
+        str(FIX / "shots"),
+    ]
+    with pytest.raises(SystemExit, match="raw-store-dir"):
+        cli.main([*args, "--dry-run"])
 
 
 # --------------------------------------------------------------------------- tracking
@@ -210,11 +261,70 @@ def test_playtype_grain_and_columns(pt_band):
         assert c in out.columns
     assert out["adj_net"].std() > 0 and out["team_abbreviation"].null_count() == 0
     assert meta["games"] == 1230 and meta["synergy_pts_ratio_max"] <= 1.0
+    assert meta["missing_play_type_cells"] == 0 and meta["synergy_pts_out_of_band_teams"] == []
 
 
-def test_playtype_points_band_raises():
+def test_playtype_points_band_raises(tmp_path):
     with pytest.raises(ValueError, match="Synergy points / box points"):
+        V.build_stage("playtype", [2025], tmp_path, lambda s: V.playtype_table(s, str(RAW)))
+
+
+def test_playtype_team_missing_from_synergy_is_out_of_band(tmp_path, monkeypatch, pt_band):
+    orig = V._synergy_team_totals
+    gone = 1610612737
+    monkeypatch.setattr(
+        V, "_synergy_team_totals",
+        lambda raw, s, g: orig(raw, s, g).filter(pl.col("team_id") != gone) if g == "offensive" else orig(raw, s, g),
+    )  # fmt: skip
+    meta = V.playtype_table(2025, str(RAW))[1]
+    assert meta["synergy_pts_out_of_band_teams"] == [gone]  # null ratio, not dropped
+    with pytest.raises(ValueError, match="Synergy points / box points"):
+        V.build_stage("playtype", [2025], tmp_path, lambda s: V.playtype_table(s, str(RAW)))
+
+
+@pytest.mark.parametrize(
+    "col,value,msg",
+    [
+        ("adj_off_ppp_Transition", float("nan"), "NaN adjusted"),
+        ("adj_off_ppp_Transition", None, "null adj_off_ppp_Transition for a team with input"),
+        ("adj_net", None, "null team adjusted"),
+    ],
+)
+def test_playtype_bad_adjusted_ratings_raise(monkeypatch, pt_band, col, value, msg):
+    pt = importlib.import_module("sportsdataverse.nba.nba_playtype")
+    orig = pt.nba_playtype_ratings
+
+    def broken(*a, **k):
+        r = orig(*a, **k)
+        first = pl.int_range(pl.len()) == 0
+        return r.with_columns(
+            pl.when(first).then(pl.lit(value, pl.Float64)).otherwise(pl.col(col)).alias(col)
+        )
+
+    monkeypatch.setattr(pt, "nba_playtype_ratings", broken)
+    with pytest.raises(ValueError, match=msg):
         V.playtype_table(2025, str(RAW))
+
+
+def test_playtype_early_season_capture(tmp_path, monkeypatch):
+    """The 2027 captures as of 2026-11-01: 88 games, most teams far under the band."""
+    tables, meta = V.playtype_table(2027, str(RAW27))
+    assert meta["games"] == 88 and tables["nba_playtype_2027"].height == 30
+    assert (
+        len(meta["synergy_pts_out_of_band_teams"]) == 25 and meta["missing_play_type_cells"] == 166
+    )
+    build = lambda out, **kw: V.build_stage(  # noqa: E731
+        "playtype", [2027], tmp_path / out, lambda s: V.playtype_table(s, str(RAW27)), **kw
+    )
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 1))  # before the due date: no band
+    assert build("a", allow_partial=True)[0]["partial"] is True
+    with pytest.raises(ValueError, match="Synergy points / box points"):  # complete-season rules
+        build("b")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2026, 11, 20))  # past it: league-wide
+    with pytest.raises(ValueError, match="league-wide"):
+        build("c", allow_partial=True)
+    monkeypatch.setattr(V, "PLAYTYPE_PTS_RATIO_BAND", (0.5, 1.05))
+    assert build("d", allow_partial=True)[0]["synergy_pts_ratio_league"] >= 0.5
 
 
 def test_playtype_schedule_is_applied(pt_band, monkeypatch):
@@ -322,7 +432,12 @@ def test_play_context_pbp_miss_raises(tmp_path):
 def _tables(n, games=1230):
     return lambda s: (
         {f"nba_playtype_{s}": pl.DataFrame({"season": [s] * n, "team_id": list(range(n))})},
-        {"games": games},
+        {
+            "games": games,
+            "synergy_pts_out_of_band_teams": [],
+            "missing_play_type_cells": 0,
+            "synergy_pts_ratio_league": 0.9,
+        },
     )
 
 
@@ -383,17 +498,19 @@ def test_partial_floors_waived_only_before_due_then_scaled(tmp_path, monkeypatch
     assert built[0]["partial"] is True
     monkeypatch.setattr(
         V, "_today", lambda: dt.date(2026, 12, 13)
-    )  # past it: floors scale with games
+    )  # past it: floors scale with games, lineups with their square
     V.build_stage("play-context", [2027], tmp_path / "b", lineups(182, 355), allow_partial=True)
-    with pytest.raises(ValueError, match="row floor"):  # 400 x 355/1230 = 116 > 100
-        V.build_stage("play-context", [2027], tmp_path / "c", lineups(100, 355), allow_partial=True)
+    # 2026 had 47 lineups at 150 games (linear floor 49): the squared floor is 6
+    V.build_stage("play-context", [2027], tmp_path / "b2", lineups(47, 150), allow_partial=True)
+    with pytest.raises(ValueError, match="row floor"):  # 400 x (355/1230)^2 = 34 > 30
+        V.build_stage("play-context", [2027], tmp_path / "c", lineups(30, 355), allow_partial=True)
     with pytest.raises(ValueError, match="row floor"):  # without --allow-partial: the full floor
         V.build_stage("play-context", [2027], tmp_path / "d", lineups(182, 355))
 
 
 def _cli(stage, out, *extra):
     if stage == "shot-value":
-        src = ["--seasons", "2025", "--shots-dir", str(FIX / "shots")]
+        src = ["--seasons", "2025", "--shots-dir", str(FIX / "shots"), "--raw-store-dir", str(RAW)]
     elif stage == "play-context":
         src = ["--seasons", "2026", "--raw-store-dir", str(PC_RAW), "--lineup-min-poss", "5"]
     else:
@@ -489,8 +606,9 @@ def test_cli_nothing_built(stage, tmp_path, uploads, capsys, monkeypatch):
     monkeypatch.setattr(sdv_nba, "compile_nba_season", lambda s, **k: None)
     empty = tmp_path / "empty"
     empty.mkdir()
-    flag = "--shots-dir" if stage == "shot-value" else "--raw-store-dir"
-    args = [stage, "--seasons", "2025", "--out", str(tmp_path / "o"), flag, str(empty), "--publish"]
+    shots = ["--shots-dir", str(empty)] if stage == "shot-value" else []
+    args = [stage, "--seasons", "2025", "--out", str(tmp_path / "o"), *shots]
+    args += ["--raw-store-dir", str(empty), "--publish"]
     monkeypatch.setattr(V, "_today", lambda: BEFORE_DUE)
     assert cli.main(args) == 0 and uploads == [] and "no season built" in capsys.readouterr().out
     monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 1, 1))  # past 2025's due date: a fault

@@ -109,21 +109,35 @@ MIN_SHOT_XFG_PER_GAME = 140
 #: Share of the game log's regular-season games present in the shots tree (complete seasons).
 #: Observed min 0.9992 (2013: 1,229 of 1,230).
 MIN_SHOT_GAME_COVERAGE = 0.99
-#: |mean booster xfg - make rate| over regular-season scored shots, before recentering.
-#: Observed range -0.0010 (2024) .. 0.0883 (1997) over 1997-2027.
-MAX_XFG_GAP = 0.10
+#: |mean booster xfg - make rate| over regular-season scored shots, before recentering, by era.
+#: Observed 2019-2027: -0.0010 (2024) .. 0.0205 (2019); 2020 0.0170, 2021 0.0075, 2022 0.0097,
+#: 2023 -0.0003, 2025 0.0012, 2026 0.0002, 2027 0.0115 (to 2026-12-12). Observed 1997-2018:
+#: up to 0.0883 (1997); 2011 0.0268, 2018 0.0182. Waived before an in-progress season's due
+#: date (a few hundred shots are noisy); applies to a partial season past it.
+MAX_XFG_GAP_FROM_2019 = 0.03
+MAX_XFG_GAP_BEFORE_2019 = 0.10
 #: nba_tracking_value: player rows (outer join of the six families).
 #: Observed min 476 (2016) over 2014-2026; 2025: 569.
 MIN_TRACKING_PLAYERS = 400
-#: Synergy offensive points summed over a team's player rows / its game-log PTS, per team.
-#: Observed range 0.7631 (2024) .. 0.9814 (2020) over 2016-2027.
-PLAYTYPE_PTS_RATIO_BAND = (0.70, 0.99)
+#: Synergy offensive points summed over a team's player rows / its game-log PTS. Per team for a
+#: complete season: observed 0.7631 (2024) .. 0.9814 (2020) over 2016-2026; the ceiling leaves
+#: room above the 2020 bubble (double counting would show near 2x). League-wide (all teams'
+#: Synergy pts / all box pts) for a partial season past its due date: complete seasons
+#: 0.8538 (2024) .. 0.9598 (2016). Early in a season the player-level captures miss most
+#: points (2027 replay: 30 of 30 teams outside the band at 28 games on 2026-10-24, 25 at 88
+#: games on 11-01, 1 at 146 on 11-09, 0 at 197 on 11-16 with min 0.7108), so the band is
+#: skipped before the due date.
+PLAYTYPE_PTS_RATIO_BAND = (0.70, 1.05)
 # The play-context floors below were measured on the committed stage-01 regular-season
 # possessions (nba_stats/possessions, rows with five known offensive players) and the
 # committed shots tree; not on a published play-context build (none exists yet).
 #: nba_play_context_player: (player, offense) rows. Observed min 456 (2003).
 MIN_PLAY_CONTEXT_PLAYERS = 400
 #: nba_play_context_lineup: lineups with >= LINEUP_MIN_POSS possessions. Observed min 470 (1999).
+#: Lineups past 50 possessions grow faster than games, so an in-progress season's floor scales
+#: by (games / full)^2, not linearly: at 150 regular-season games 2025 had 57, 2026 47 and 2027
+#: 66 (linear floor 49, which 2026 fails; squared floor 6); at 200 games 85 / 79 / 90 (squared
+#: floor 11); at 355 games 190 / 183 / 182 (squared floor 34).
 MIN_PLAY_CONTEXT_LINEUPS = 400
 #: nba_play_context_shots rows per regular-season game. Observed min 156.4 located FGA per
 #: game (1999) in the committed shots tree (the play-context frame keeps unlocated ones too).
@@ -268,12 +282,7 @@ def shot_value_tables(
     rs_mask = pl.col("season_type_id") == "2"
     rs_raw = scored.filter(rs_mask)
     make_rate = float((rs_raw["shot_result"] == "Made").mean())
-    gap = float(rs_raw["xfg_booster"].mean()) - make_rate
-    if abs(gap) > MAX_XFG_GAP:
-        raise ValueError(
-            f"shot-value: season {season} mean booster xfg is {gap:+.4f} off the make rate "
-            f"(band +-{MAX_XFG_GAP}); not written"
-        )
+    gap = float(rs_raw["xfg_booster"].mean()) - make_rate  # gated in _gate (era band, due date)
     shift = _logit_shift(rs_raw["xfg_booster"], make_rate)
     p = pl.col("xfg_booster").clip(1e-6, 1 - 1e-6)
     scored = scored.with_columns(xfg=1 / (1 + (-((p / (1 - p)).log() + shift)).exp())).with_columns(
@@ -319,10 +328,12 @@ def shot_value_tables(
     )  # fmt: skip
     log = _game_log(raw_store_dir, season)
     shot_games = rs["game_id"].n_unique()
-    games = log["game_id"].n_unique() if log is not None and log.height else shot_games
+    has_log = log is not None and log.height > 0
+    games = log["game_id"].n_unique() if has_log else shot_games
     meta = {
         "games": games,
-        "game_coverage": round(shot_games / games, 4) if games else None,
+        # Without the game log there is nothing to measure against (publish requires it).
+        "game_coverage": round(shot_games / games, 4) if has_log else None,
         "xfg_gap_before_recenter": round(gap, 5),
         "xfg_logit_shift": round(shift, 5),
         "rs_make_rate": round(make_rate, 5),
@@ -505,18 +516,30 @@ def playtype_table(
         .with_columns(ratio=pl.col("pts") / pl.col("box_pts"))
     )
     lo, hi = PLAYTYPE_PTS_RATIO_BAND
-    bad = ratio.filter(~pl.col("ratio").is_between(lo, hi) | pl.col("ratio").is_null())
-    if bad.height:
-        raise ValueError(
-            f"playtype: season {season} Synergy points / box points outside [{lo}, {hi}] for "
-            f"{bad.height} teams, e.g. {bad.head(3).to_dicts()}"
-        )
+    # A team missing from either side has a null ratio and counts as outside the band.
+    out_band = ratio.filter(~pl.col("ratio").is_between(lo, hi) | pl.col("ratio").is_null())
     ratings = nba_playtype_ratings(
         _season_str(season), off_team=off, def_team=dfn, schedule=_schedule(log)
     )
     adj = [c for c in ratings.columns if c.startswith("adj_")]
-    if ratings.select(pl.any_horizontal(pl.col(adj).is_null() | pl.col(adj).is_nan()).any()).item():
-        raise ValueError(f"playtype: season {season} null or NaN adjusted ratings")
+    if ratings.select(pl.any_horizontal(pl.col(adj).is_nan()).any()).item():
+        raise ValueError(f"playtype: season {season} NaN adjusted ratings")
+    totals = [c for c in adj if "_ppp_" not in c]  # adj_off / adj_def / adj_net
+    if ratings.select(pl.any_horizontal(pl.col(totals).is_null()).any()).item():
+        raise ValueError(f"playtype: season {season} null team adjusted ratings {totals}")
+    # A per-play-type cell may be null only where that side has no Synergy row for the team
+    # (early season: no player past the capture's minimum); complete seasons have none.
+    missing = 0
+    for col in adj:
+        if col in totals:
+            continue
+        side, pt = col.removeprefix("adj_").split("_ppp_", 1)
+        frame = off if side == "off" else dfn
+        have = set(frame.filter(pl.col("play_type") == pt)["team_id"].to_list())
+        nulls = ratings.filter(pl.col(col).is_null())["team_id"].to_list()
+        if have & set(nulls):
+            raise ValueError(f"playtype: season {season} null {col} for a team with input")
+        missing += len(nulls)
     abbr = (
         log.sort("game_date").unique("team_id", keep="last").select("team_id", "team_abbreviation")
     )
@@ -528,8 +551,15 @@ def playtype_table(
     )
     meta = {
         "games": log["game_id"].n_unique(),
-        "synergy_pts_ratio_min": round(float(ratio["ratio"].min()), 4),
-        "synergy_pts_ratio_max": round(float(ratio["ratio"].max()), 4),
+        "synergy_pts_ratio_min": None
+        if ratio["ratio"].null_count()
+        else round(float(ratio["ratio"].min()), 4),
+        "synergy_pts_ratio_max": None
+        if ratio["ratio"].null_count()
+        else round(float(ratio["ratio"].max()), 4),
+        "synergy_pts_ratio_league": round(float(ratio["pts"].sum() / ratio["box_pts"].sum()), 4),
+        "synergy_pts_out_of_band_teams": sorted(out_band["team_id"].to_list()),
+        "missing_play_type_cells": missing,
         "inputs": {"raw_store_sha": _git_sha(raw_store_dir)},
     }
     return {f"nba_playtype_{season}": out}, meta
@@ -639,8 +669,9 @@ def play_context_tables(
 # Shared driver
 # ---------------------------------------------------------------------------
 
-#: Floor kinds: "count" (absolute; scaled by games played for an in-progress season past its due
-#: date), "per_game" (rows >= value x regular-season games), "teams" (exactly teams_in(season)).
+#: Floor kinds: "count" (absolute; scaled by games / full games for an in-progress season past
+#: its due date), "count_sq" (the same, scaled by (games / full games)^2: lineup counts),
+#: "per_game" (rows >= value x regular-season games), "teams" (exactly teams_in(season)).
 STAGES: dict[str, dict[str, Any]] = {
     "shot-value": {
         "tag": "nba_shot_value",
@@ -686,7 +717,10 @@ STAGES: dict[str, dict[str, Any]] = {
         "leaguegamelog/{season}/regular-season.json",
         "caveats": [
             "Team totals are summed PLAYER rows of the Synergy capture (the store holds player-level play types); "
-            f"summed points are checked against game-log points per team (band {PLAYTYPE_PTS_RATIO_BAND}).",
+            f"summed points are checked against game-log points (band {PLAYTYPE_PTS_RATIO_BAND}): per team for a "
+            "complete season, league-wide for an in-progress one past its due date, not before it.",
+            "In-progress season: a per-play-type adj_*_ppp_* cell is null where the team has no Synergy row "
+            "for that play type yet (card: missing_play_type_cells); adj_off / adj_def / adj_net are never null.",
             "Regular season only; the schedule is the team game log's opponent pairs.",
         ],
     },
@@ -696,7 +730,7 @@ STAGES: dict[str, dict[str, Any]] = {
         "floors": {
             "nba_play_context_team": ("teams", None),
             "nba_play_context_player": ("count", MIN_PLAY_CONTEXT_PLAYERS),
-            "nba_play_context_lineup": ("count", MIN_PLAY_CONTEXT_LINEUPS),
+            "nba_play_context_lineup": ("count_sq", MIN_PLAY_CONTEXT_LINEUPS),
             "nba_play_context_shots": ("per_game", MIN_PLAY_CONTEXT_SHOTS_PER_GAME),
         },
         "inputs": "hoopR-nba-stats-raw playbyplayv3/{season}/*.json (+ gamerotation / boxscore captures via "
@@ -741,9 +775,50 @@ def _check_floors(
                 raise ValueError(f"{stage}: season {s} has no game count for a per-game floor")
             if n < value * games:
                 low[table] = (n, value * games)
-        elif n < math.ceil(value * frac):
-            low[table] = (n, math.ceil(value * frac))
+        else:
+            floor = math.ceil(value * (frac**2 if kind == "count_sq" else frac))
+            if n < floor:
+                low[table] = (n, floor)
     return low
+
+
+def _max_xfg_gap(season: int) -> float:
+    return MAX_XFG_GAP_FROM_2019 if season >= 2019 else MAX_XFG_GAP_BEFORE_2019
+
+
+def _gate(stage: str, s: int, meta: dict, partial: bool, early: bool) -> None:
+    """Stage level checks that depend on whether the season is complete / past its due date."""
+    if stage == "shot-value":
+        cov = meta.get("game_coverage")
+        if not partial and cov is not None and cov < MIN_SHOT_GAME_COVERAGE:
+            raise ValueError(
+                f"shot-value: season {s} shots cover {cov} of the game log's games; not written"
+            )
+        gap, band = meta["xfg_gap_before_recenter"], _max_xfg_gap(s)
+        if abs(gap) > band and not early:
+            raise ValueError(
+                f"shot-value: season {s} mean booster xfg is {gap:+.4f} off the make rate "
+                f"(band +-{band}); not written"
+            )
+    elif stage == "playtype":
+        lo, hi = PLAYTYPE_PTS_RATIO_BAND
+        if not partial:
+            out = meta["synergy_pts_out_of_band_teams"]
+            if out:
+                raise ValueError(
+                    f"playtype: season {s} Synergy points / box points outside [{lo}, {hi}] (or a "
+                    f"team missing on one side) for {len(out)} teams, e.g. {out[:3]}; not written"
+                )
+            if meta["missing_play_type_cells"]:
+                raise ValueError(
+                    f"playtype: season {s} has {meta['missing_play_type_cells']} null "
+                    "per-play-type adjusted cells in a complete season; not written"
+                )
+        elif not early and not lo <= meta["synergy_pts_ratio_league"] <= hi:
+            raise ValueError(
+                f"playtype: season {s} league-wide Synergy points / box points "
+                f"{meta['synergy_pts_ratio_league']} outside [{lo}, {hi}]; not written"
+            )
 
 
 def _write(frame: pl.DataFrame, out_dir: Path, stem: str) -> None:
@@ -781,19 +856,14 @@ def build_stage(
             print(f"{stage}: season={s} has no input yet; not written", flush=True)
             continue
         rows = {k.rsplit("_", 1)[0]: t.height for k, t in tables.items()}  # stem minus "_{season}"
-        partial = allow_partial and s == newest
+        # A season whose game log is full is complete even under --allow-partial (the nightly
+        # keeps running into June). ponytail: a shortened season (1999, 2012, 2020 style) built
+        # with --allow-partial stays partial; rebuild it without the flag once it ends.
+        games = meta.get("games")
+        partial = allow_partial and s == newest and (games or 0) < _full_games(s)
         early = partial and _today() <= due_date(s)
-        cov = meta.get("game_coverage")
-        if (
-            stage == "shot-value"
-            and not partial
-            and cov is not None
-            and cov < MIN_SHOT_GAME_COVERAGE
-        ):
-            raise ValueError(
-                f"shot-value: season {s} shots cover {cov} of the game log's games; not written"
-            )
-        low = _check_floors(stage, s, rows, meta.get("games"), partial)
+        _gate(stage, s, meta, partial, early)
+        low = _check_floors(stage, s, rows, games, partial)
         if low and not early:
             raise ValueError(
                 f"{stage}: season {s} under its row floor (rows, floor): {low}; not written"
@@ -849,12 +919,17 @@ def merge_card(path: Path, base: Optional[dict]) -> None:
 
 
 def _builder(
-    stage: str, args: Any, stale: list[int]
+    stage: str, args: Any
 ) -> Callable[[int], Optional[tuple[dict[str, pl.DataFrame], dict]]]:
     raw = getattr(args, "raw_store_dir", None)
     if raw and _is_url_root(str(raw)):
         raise SystemExit(f"{stage}: --raw-store-dir must be a local checkout, got {raw}")
     if stage == "shot-value":
+        if not raw and (args.publish or args.dry_run):
+            # The game log is what the shot coverage gate and the per-game floor measure against.
+            raise SystemExit(
+                "shot-value: publishing needs --raw-store-dir (or SDV_PY_NBA_RAW_JSON_DIR)"
+            )
         shots = Path(args.shots_dir) if args.shots_dir else SHOTS_DIR
         return lambda s: shot_value_tables(s, shots, raw)
     if not raw:  # an empty value would make every read miss
@@ -881,8 +956,7 @@ def _builder(
         raw,
         "Regular Season",
         label="play-context",
-        stale=stale,
-    )
+    )  # an empty log past its due date makes build_stage raise, before any upload
     sha = _git_sha(raw)
 
     def build(s: int):
@@ -920,18 +994,9 @@ def run(stage: str, args: Any) -> int:
     if min(args.seasons) < spec["first"]:
         raise SystemExit(f"{stage}: seasons start at {spec['first']}, got {min(args.seasons)}")
 
-    stale: list[int] = []
     built = build_stage(
-        stage,
-        args.seasons,
-        out,
-        _builder(stage, args, stale),
-        allow_partial=args.allow_partial,
+        stage, args.seasons, out, _builder(stage, args), allow_partial=args.allow_partial
     )
-    if stale:
-        # Past its due date an empty game log is a data fault: fail before any upload.
-        print(f"{stage}: FAILED, game log empty past its due date: seasons={stale}")
-        return 1
     if not built:
         print(f"{stage}: no season built (no input yet); nothing to publish")
         return 0

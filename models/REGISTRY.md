@@ -70,11 +70,16 @@ caveats, row floors and per-season row counts (merged with the published card on
 stage-09 `current-impact`: no upload without `--publish`; nothing built exits 0 and
 uploads nothing; an `--out` holding other tables' files is refused; the newest
 requested season with no input is skipped before its due date, an earlier one raises; a season under a
-row floor raises. Under `--allow-partial` (the nightly) the newest season's floors are
-waived only until Nov 15 of its start year (the due date `stale_empty_log_warning`
-uses), then count floors scale with games played / a full season; per-game and team
-floors and the level checks always apply, and a newest season with no input past its
-due date fails the run. Each card season row carries `partial`, `games`, the level
+row floor raises. Under `--allow-partial` (the nightly) the newest season is partial
+while its game log is short of a full season (1230 games; a full log gets the
+complete-season checks). A partial season's floors are waived only until Nov 15 of its
+start year (the due date `stale_empty_log_warning` uses), then count floors scale with
+games / a full season (lineup counts by its square); per-game and team floors always
+apply. Level checks that depend on the season's progress: shot coverage (complete
+seasons only), the xfg gap band (0.03 from 2019, 0.10 before; waived before the due
+date), and the play-type Synergy / box points band [0.70, 1.05] (per team for a complete
+season, league-wide for a partial one past its due date, skipped before it). A newest
+season with no input past its due date fails the run. Each card season row carries `partial`, `games`, the level
 measurements, `sdv_py_version`, `generated_at` and an input fingerprint (raw-store
 commit sha, shots parquet sha256). The card is uploaded only after every data file
 uploaded. The raw store must be a local checkout (http roots are refused).
