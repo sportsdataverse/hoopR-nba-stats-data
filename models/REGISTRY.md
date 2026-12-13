@@ -16,6 +16,10 @@ refreshes its season and keeps the rest.
 |---|---|---|---|---|---|---|---|
 | NBA player impact (RAPM / adj-RAPM / DARKO-style engines, consolidated) | `nba_player_impact_{season}.parquet`, 30 seasons + `nba_player_impact_card.json` + `nba_player_impact_spm_coefficients.json` (additive sidecar) — **91 assets published; 92 after the next publish**; the parquet + rds + card are ALSO committed to `nba_stats/player_impact/` (decision 2026-09-02, see CLAUDE.md -- this is a deliberate carve-out from the D36 release-only rule, which governs the reshaped datasets, not model output) | `nba_player_impact` | this repo's possessions/lineups trees (offline via the committed raw store; `readonly` = offline, a store miss raises) | `nba_data_build/models.py` via `nba_models.yml` (Build + publish step) | **seven numeric floors, publish-blocking** (`nba_model_publish/gates.py`; table below) — evaluated on every `impact` invocation, report written into the card sidecar under `publish_gates` | 2026-10-12 (full 1997–2026 republish, lineup source `auto`; was `quarter_box` 2026-07-29) | `nba_models.yml` — dispatch-only BY DESIGN (rate-budgeted long build that must never auto-fire; `dry_run` defaults true; full-history backfills run from the droplet via `scripts/run_impact_backfill.sh`) |
 | NBA current impact (BB-D39: box prior v2 + Kalman-filtered deviation, as of opening night and every 7 days) | `nba_current_impact_{season}.parquet` (+ rds, csv), 2007-2026; one row per player per as-of date | `nba_current_impact` | regular-season possessions 2006 on + the raw store's box lines / bio, offline | `nba_model_publish current-impact` (filter constants: sportsdataverse-py `tools/fit_current_impact.py`; box prior models: `models/box_prior_v2.json` from `tools/fit_box_prior_v2.py` via `scripts/export_box_prior_models.py`) | sdv-py BB-D39 gate (2014-2026: +5.53 bp 28-day forward MSE vs season-to-date); no publish-time floor yet | 2026-11-12 (2007-2026); 2026-12-03 (2027, 7 as-of dates through 2026-12-01) | weekly droplet cron, Tuesdays 15:00 ET Nov-Jun: `scripts/weekly_nba_current_impact.sh --publish` rebuilds and republishes the current season; history stays manual (`current-impact --publish`) |
+| NBA shot value (stage 10: bundled shot-make booster; shooter talent + shot-selection quality) | `nba_shot_value_{season}` (player-season) + `nba_shot_xfg_{season}` (per shot), parquet + rds + csv, 1997-2027; `nba_shot_value_card.json` | `nba_shot_value` | this repo's committed `nba_stats/shots/parquet/shots_{season}.parquet`, offline; booster trained by sdv-py on 2022-23..2024-25, walk-forward checked 2019-2026 (earlier seasons are an extrapolation; zone_value_map not published) | `nba_model_publish shot-value` (`python/nba_model_10_shot_value.py`); `scripts/run_value_stages.sh` | row floors: >= 300 players (observed min 344, 1999), >= 100,000 scored shots (observed min 123,234, 1999) | not yet | nightly in season (cron below, not installed); backfill 1997:2026 by hand |
+| NBA tracking value (stage 11: rebounding / passing / drive / shot-diet / touch / rim-protection value over expected) | `nba_tracking_value_{season}`, parquet + rds + csv, 2014-2027; one row per (player, team); `nba_tracking_value_card.json` | `nba_tracking_value` | raw store `leaguedashptstats/{season}/regular-season_*_totals.json` + `playerindex/{season}.json`, offline (a missing capture raises) | `nba_model_publish tracking-value` (`python/nba_model_11_tracking_value.py`); `scripts/run_value_stages.sh` | row floor >= 400 players (observed min 476, 2016) | not yet | nightly in season; backfill 2014:2026 |
+| NBA play-type ratings (stage 12: schedule-adjusted Synergy play-type team ratings) | `nba_playtype_{season}`, parquet + rds + csv, 2016-2027; one row per team; `nba_playtype_card.json` | `nba_playtype` | raw store `synergyplaytypes/{season}/regular-season_*_totals.json` (PLAYER rows summed to teams) + `leaguegamelog/{season}/regular-season.json`, offline | `nba_model_publish playtype` (`python/nba_model_12_playtype.py`); `scripts/run_value_stages.sh` | row floor >= 29 teams (observed 30 every season 2016-2026) | not yet | nightly in season; backfill 2016:2026 |
+| NBA play context (stage 13: CTG-style transition / halfcourt / putback splits) | `nba_play_context_team_{season}`, `_player_{season}` (on/off), `_lineup_{season}` (>= 50 poss), `_shots_{season}`, parquet + rds + csv, 1997-2027, regular season; `nba_play_context_card.json` | `nba_play_context` | raw store `playbyplayv3` per game + stage 01's `compile_nba_season` lineups (same store, read-only), offline; transition window 6.0 s fitted on 3 games; garbage time margin-only | `nba_model_publish play-context` (`python/nba_model_13_play_context.py`); `scripts/run_value_stages.sh` | row floors: >= 28 teams (observed 29), >= 400 players (456, 2003), >= 400 lineups (470, 1999), >= 100,000 shots (113,377, 1999); player/lineup/shot floors measured on the committed stage-01 possessions and shots tree | not yet | nightly in season; backfill 1997:2026 (slow: every game's play-by-play) |
 
 Known operational notes:
 - `nba_player_impact` carries the BB-D38 columns (`o_box_prior` / `d_box_prior` / `box_prior`, `o_reml_rapm` / `d_reml_rapm` / `reml_rapm`; Regular Season rows only) from `models/box_prior_v2.json`, one walk-forward model per season 1997-2027. 1997-2026 were appended to the published seasons with `d38-append` (2026-11-12: every other column left as published). Fit the next season's model once its predecessor completes: sportsdataverse-py `tools/fit_box_prior_v2.py panel`/`prior`, then `scripts/export_box_prior_models.py OUT --next YEAR`.
@@ -56,6 +60,26 @@ understated the measured margin. Dunks & Threes EPM is recorded in the report
 but NOT gated: two covered seasons (2025–26, `r` 0.636/0.659 vs a minutes
 baseline of 0.620/0.622) are too thin to set a floor from, and EPM's own
 minutes dependence makes the margin uninformative.
+
+## Value stages 10-13 (`nba_model_publish/value_stages.py`)
+
+Offline by contract: the shots tree and the raw store only, no stats.nba.com call;
+a missing capture raises. Each `{tag}_card.json` carries the sdv-py version, inputs,
+caveats, row floors and per-season row counts (merged with the published card on
+`--publish`, so a one-season nightly keeps the history). Guards mirror the WNBA
+stage-09 `current-impact`: no upload without `--publish`; nothing built exits 0 and
+uploads nothing; an `--out` holding other tables' files is refused; the newest
+requested season with no input is skipped, an earlier one raises; a season under a
+row floor raises unless it is the newest under `--allow-partial` (the nightly).
+Floors sit below the values observed 2026-12-13 (constants and observations in
+`value_stages.py`); never lower one to make a build pass.
+
+Cron line (droplet, ET; documented here, not installed -- add it after one manual
+`--publish` run of each stage has been checked):
+
+```cron
+30 5 * 10-12,1-6 * cd /mnt/sdv_repos/hoopR-nba-stats-data && scripts/run_value_stages.sh --publish
+```
 
 ## Operability (Track C steps 2–6)
 

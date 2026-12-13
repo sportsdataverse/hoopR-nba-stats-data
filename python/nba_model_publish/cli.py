@@ -279,8 +279,12 @@ def build_parser() -> argparse.ArgumentParser:
         "spm-merge",
         help="Make a built dir's SPM sidecar the canonical one: the release's records + --seasons from the build.",
     )
-    sm.add_argument("--dir", required=True, help="Built artifact directory (holds the build's sidecar).")
-    sm.add_argument("--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026.")
+    sm.add_argument(
+        "--dir", required=True, help="Built artifact directory (holds the build's sidecar)."
+    )
+    sm.add_argument(
+        "--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026."
+    )
     sm.add_argument("--tag", default="nba_player_impact", help="GitHub release tag.")
     sm.add_argument("--repo", default=_REPO_DEFAULT, help="GitHub repo owning the release.")
 
@@ -288,8 +292,12 @@ def build_parser() -> argparse.ArgumentParser:
         "card-merge",
         help="Make a built dir's model card the canonical one: the release's card + --seasons from the build.",
     )
-    cm.add_argument("--dir", required=True, help="Built artifact directory (holds the build's card).")
-    cm.add_argument("--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026.")
+    cm.add_argument(
+        "--dir", required=True, help="Built artifact directory (holds the build's card)."
+    )
+    cm.add_argument(
+        "--seasons", required=True, help="The seasons being PUBLISHED (END years), e.g. 2026."
+    )
     cm.add_argument("--tag", default="nba_player_impact", help="GitHub release tag.")
     cm.add_argument("--repo", default=_REPO_DEFAULT, help="GitHub repo owning the release.")
 
@@ -313,7 +321,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ci.add_argument("--out", required=True, help="Output directory.")
     ci.add_argument("--lineup-source", default="auto", help="Passed to compile_nba_season.")
-    ci.add_argument("--cache-dir", default=None, help="Possession per-game parquet cache directory.")
+    ci.add_argument(
+        "--cache-dir", default=None, help="Possession per-game parquet cache directory."
+    )
     ci.add_argument(
         "--raw-store-dir",
         default=os.environ.get("SDV_PY_NBA_RAW_JSON_DIR") or None,
@@ -324,6 +334,73 @@ def build_parser() -> argparse.ArgumentParser:
     ci.add_argument("--tag", default="nba_current_impact", help="GitHub release tag.")
     ci.add_argument("--publish", action="store_true", help="Upload the built seasons to --tag.")
     _add_repo_dry(ci)
+
+    # Stages 10-13 (python/nba_model_publish/value_stages.py): offline, opt-in publish.
+    for name, help_ in (
+        (
+            "shot-value",
+            "Build (+ upload) nba_shot_value_{season} / nba_shot_xfg_{season} (stage 10).",
+        ),
+        ("tracking-value", "Build (+ upload) nba_tracking_value_{season} (stage 11)."),
+        ("playtype", "Build (+ upload) nba_playtype_{season} (stage 12)."),
+        (
+            "play-context",
+            "Build (+ upload) nba_play_context_{team,player,lineup,shots}_{season} (stage 13).",
+        ),
+    ):
+        vs = sub.add_parser(name, help=help_)
+        vs.add_argument(
+            "--seasons",
+            required=True,
+            type=_parse_seasons,
+            help="END years, e.g. 2025 or 2016:2026.",
+        )
+        vs.add_argument(
+            "--out",
+            required=True,
+            help="Output directory (empty, or holding only this stage's files).",
+        )
+        if name == "shot-value":
+            vs.add_argument(
+                "--shots-dir",
+                default=None,
+                help="Committed shots parquet dir (default: this repo's nba_stats/shots/parquet).",
+            )
+        else:
+            vs.add_argument(
+                "--raw-store-dir",
+                default=os.environ.get("SDV_PY_NBA_RAW_JSON_DIR") or None,
+                required=not os.environ.get("SDV_PY_NBA_RAW_JSON_DIR"),
+                help="Committed hoopR-nba-stats-raw nba_stats/json (local dir or http(s) base). Offline "
+                "only: a capture missing from the store fails the run.",
+            )
+        if name == "play-context":
+            vs.add_argument(
+                "--lineup-source",
+                default="auto",
+                help="Passed to compile_nba_season (as stage 01).",
+            )
+            vs.add_argument(
+                "--cache-dir", default=None, help="Stage 01's per-game possession parquet cache."
+            )
+            vs.add_argument(
+                "--lineup-min-poss",
+                type=int,
+                default=None,
+                help="Lineups listed need this many possessions (default 50).",
+            )
+        vs.add_argument(
+            "--allow-partial",
+            action="store_true",
+            help="Exempt the newest requested season from the row floors (the in-season nightly).",
+        )
+        vs.add_argument(
+            "--tag", default=None, help="GitHub release tag (default: the stage's own)."
+        )
+        vs.add_argument(
+            "--publish", action="store_true", help="Upload the built seasons + card to --tag."
+        )
+        _add_repo_dry(vs)
 
     up = sub.add_parser(
         "upload",
@@ -509,7 +586,9 @@ def main(argv=None) -> int:
         from .builders import merge_spm_coefficients, published_spm_coefficients
 
         merge_spm_coefficients(
-            Path(args.dir), _parse_seasons(args.seasons), published_spm_coefficients(args.repo, args.tag)
+            Path(args.dir),
+            _parse_seasons(args.seasons),
+            published_spm_coefficients(args.repo, args.tag),
         )
     elif args.cmd == "card-merge":
         from .builders import merge_model_card, published_model_card
@@ -606,7 +685,9 @@ def main(argv=None) -> int:
             print("current-impact: no season built (no games yet); nothing to publish")
             return 0
         if not (args.publish or args.dry_run):
-            print(f"publish: skipped seasons={len(built)} -> {args.out} (pass --publish or --dry-run)")
+            print(
+                f"publish: skipped seasons={len(built)} -> {args.out} (pass --publish or --dry-run)"
+            )
             return 0
         res = upload_artifacts(
             args.out,
@@ -619,6 +700,10 @@ def main(argv=None) -> int:
         )
         _print_result(res, args.repo, args.tag, args.dry_run)
         return 1 if res.get("failed") else 0
+    elif args.cmd in ("shot-value", "tracking-value", "playtype", "play-context"):
+        from . import value_stages
+
+        return value_stages.run(args.cmd, args)
     elif args.cmd == "upload":
         res = upload_artifacts(
             args.artifacts_dir,

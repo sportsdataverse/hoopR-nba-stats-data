@@ -34,3 +34,36 @@ suites:
       bpm: python/nba_model_05_bpm.py
       war: python/nba_model_06_war.py
       darko: python/nba_model_07_darko.py
+  # Stages 10-13: sdv-py value models built OFFLINE from committed trees / the raw
+  # store (python/nba_model_publish/value_stages.py); no stats.nba.com call on any
+  # path. Opt-in publish (--publish); droplet runner scripts/run_value_stages.sh.
+  value:
+    models:
+      shot_value:
+        stage: python/nba_model_10_shot_value.py
+        wraps: nba_model_publish shot-value
+        wraps_token: '"shot-value"'
+        release_tag: nba_shot_value
+        wired_via: scripts/run_value_stages.sh
+        notes: "Seasons 1997+; reads nba_stats/shots/parquet (this repo's committed shots tree)."
+      tracking_value:
+        stage: python/nba_model_11_tracking_value.py
+        wraps: nba_model_publish tracking-value
+        wraps_token: '"tracking-value"'
+        release_tag: nba_tracking_value
+        wired_via: scripts/run_value_stages.sh
+        notes: "Seasons 2014+ (tracking era); raw-store leaguedashptstats + playerindex."
+      playtype:
+        stage: python/nba_model_12_playtype.py
+        wraps: nba_model_publish playtype
+        wraps_token: '"playtype"'
+        release_tag: nba_playtype
+        wired_via: scripts/run_value_stages.sh
+        notes: "Seasons 2016+ (Synergy era); raw-store synergyplaytypes + team leaguegamelog."
+      play_context:
+        stage: python/nba_model_13_play_context.py
+        wraps: nba_model_publish play-context
+        wraps_token: '"play-context"'
+        release_tag: nba_play_context
+        wired_via: scripts/run_value_stages.sh
+        notes: "Seasons 1997+, regular season; raw-store playbyplayv3, lineups via stage 01's compile_nba_season."
