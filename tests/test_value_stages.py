@@ -746,7 +746,6 @@ def test_cli_play_context_complete_season_needs_the_game_log(
 
 
 def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monkeypatch, uploads):
-    import subprocess
     from importlib.metadata import distribution
 
     import sportsdataverse.nba as sdv_nba
@@ -758,13 +757,10 @@ def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monk
     _set_floors(monkeypatch, "play-context", 1)
     vcs = json.loads(distribution("sportsdataverse").read_text("direct_url.json") or "{}")
     sdv = (vcs.get("vcs_info") or {}).get("commit_id", "")[:12] or V._pkg_version("sportsdataverse")
-    rev = subprocess.run(
-        ["git", "-C", str(PC_RAW), "log", "-1", "--diff-filter=MD", "--format=%h", "--", "playbyplayv3", "gamerotation"],
-        capture_output=True, text=True, check=True,
-    ).stdout.strip() or "none"  # fmt: skip
-    scope = f"play_context-sdv_{sdv}-raw_{rev}"
     assert _cli("play-context", tmp_path / "o", "--cache-dir", str(tmp_path / "c")) == 0
-    assert Path(seen["cache_dir"]) == tmp_path / "c" / scope and seen["resume"] is True
+    scope = Path(seen["cache_dir"]).name
+    assert Path(seen["cache_dir"]).parent == tmp_path / "c" and seen["resume"] is True
+    assert scope.startswith(f"play_context-sdv_{sdv}-raw_")
     # no --cache-dir: stage 01's root, still scoped (never its unscoped per-game files)
     monkeypatch.setenv("SDV_PY_NBA_CACHE_DIR", str(tmp_path / "env"))
     assert _cli("play-context", tmp_path / "o2") == 0
@@ -775,6 +771,86 @@ def test_play_context_cache_scoped_to_sdv_commit_and_raw_rewrites(tmp_path, monk
     card = (tmp_path / "o" / "nba_play_context_card.json").read_text(encoding="utf-8")
     meta = json.loads(card)["seasons"][0]
     assert meta["lineup_min_poss"] == 5
+
+
+def test_pc_cache_scope_moves_on_a_rewrite_not_on_an_add(tmp_path, monkeypatch):
+    import subprocess
+
+    for k in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{k}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{k}_EMAIL", "t@example.com")
+    repo = tmp_path / "raw"
+    (repo / "playbyplayv3").mkdir(parents=True)
+    (repo / "boxscoretraditionalv3").mkdir()
+
+    def commit(rel, body=None):
+        f = repo / rel
+        f.unlink() if body is None else f.write_text(body)
+        subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "commit", "-qm", "m"], check=True, capture_output=True
+        )
+        return V._pc_cache_dir(str(tmp_path / "c"), str(repo))
+
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+    first, resume = commit("playbyplayv3/a.json", "{1}")
+    assert resume is True and first.name.endswith("-raw_none")
+    assert commit("playbyplayv3/b.json", "{2}")[0] == first  # the nightly add
+    assert commit("boxscoretraditionalv3/x.json", "{3}")[0] == first  # not a scoped path
+    rewritten = commit("playbyplayv3/a.json", "{1b}")[0]
+    assert rewritten != first and len(rewritten.name.rsplit("-raw_", 1)[1]) == 40  # full sha
+    assert commit("playbyplayv3/b.json")[0] not in (first, rewritten)  # a delete
+    # a shallow clone cannot show a rewrite: never resume
+    shallow = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", repo.as_uri(), str(shallow)],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    d, resume = V._pc_cache_dir(str(tmp_path / "c"), str(shallow))
+    assert d.name.endswith("-raw_nogit") and resume is False
+
+
+@pytest.mark.parametrize("used, kept", [("pbp", False), ("quarter_box", False), ("rotation", True)])
+def test_play_context_evicts_a_fallback_lineup_game(tmp_path, monkeypatch, uploads, used, kept):
+    import sportsdataverse.nba as sdv_nba
+    from sportsdataverse.nba.nba_season_compile import _game_cache_key
+
+    poss = _pc_poss().with_columns(pl.lit(used).alias("lineup_source"))
+
+    def compile_season(s, **k):  # the compiler caches every game it builds
+        Path(k["cache_dir"]).mkdir(parents=True, exist_ok=True)
+        (Path(k["cache_dir"]) / _game_cache_key(PC_GAME, "auto")).write_bytes(b"x")
+        return poss
+
+    monkeypatch.setattr(sdv_nba, "compile_nba_season", compile_season)
+    _pc_log(monkeypatch)
+    _set_floors(monkeypatch, "play-context", 1)
+    assert _cli("play-context", tmp_path / "o", "--cache-dir", str(tmp_path / "c")) == 0
+    cached = list((tmp_path / "c").rglob(_game_cache_key(PC_GAME, "auto")))
+    assert bool(cached) is kept
+
+
+def test_cli_play_context_per_game_floor_counts_compiled_games(
+    tmp_path, monkeypatch, uploads, stub_compile
+):
+    """REAL floors: the log has 2 games, the compiler returned 1 (a pbp not yet captured)."""
+    _pc_log(monkeypatch, "0022500999")
+    monkeypatch.setattr(V, "_today", lambda: dt.date(2025, 11, 1))  # before 2026's due date
+    assert _cli("play-context", tmp_path, "--allow-partial") == 0
+    row = json.loads((tmp_path / "nba_play_context_card.json").read_text(encoding="utf-8"))[
+        "seasons"
+    ][0]
+    assert row["games"] == 2 and row["built_games"] == 1
+    assert row["rows"]["nba_play_context_shots"] >= V.MIN_PLAY_CONTEXT_SHOTS_PER_GAME
+
+
+def test_a_builder_omitting_a_floor_table_scores_it_zero_rows(tmp_path):
+    def build(s):
+        tables = {f"nba_play_context_{t}_{s}": pl.DataFrame({"x": range(n)}) for t, n in (("team", 30), ("player", 500), ("shots", 2000))}  # fmt: skip
+        return tables, {"games": 10, "game_coverage": 1.0}
+
+    with pytest.raises(ValueError, match=r"'nba_play_context_lineup': \(0, "):
+        V.build_stage("play-context", [2027], tmp_path, build)
 
 
 @pytest.mark.parametrize("stage", STAGE_IDS)

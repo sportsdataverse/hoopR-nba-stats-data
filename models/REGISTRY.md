@@ -75,7 +75,9 @@ while its game log is short of a full season (1230 games; 1189 through 2004; 725
 990 in 2012, 1059 in 2020, 1080 in 2021; a full log gets the complete-season checks). A
 partial season's count and team floors are waived only until Nov 15 of its start year (the due
 date `stale_empty_log_warning` uses; opening night 2026-10-20 logged 6 teams), then count floors
-scale with games / a full season; per-game floors always apply (an early lineup table can be
+scale with games / a full season; per-game floors always apply, counted against the games the rows
+were built from (compiled / with shots; a logged game not built yet is the coverage gate's job)
+(an early lineup table can be
 empty: no lineup reaches `lineup_min_poss` in the first few games). Level checks that depend on the season's progress:
 shot coverage (regular-season shot games matching the game log's ids / logged games; complete
 seasons only; shot-value requires `--raw-store-dir`), play-context game coverage (compiled games /

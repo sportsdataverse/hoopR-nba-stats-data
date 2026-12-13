@@ -212,7 +212,6 @@ def _season_str(end: int) -> str:
     return f"{end - 1}-{end % 100:02d}"
 
 
-@functools.lru_cache(maxsize=None)
 def _git(path: str, *args: str) -> Optional[str]:
     """``git -C path *args`` stdout (stripped), or ``None`` when *path* is not a git checkout."""
     try:
@@ -222,6 +221,7 @@ def _git(path: str, *args: str) -> Optional[str]:
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+@functools.lru_cache(maxsize=None)
 def _git_sha(path: str) -> Optional[str]:
     """HEAD of the git checkout holding *path*, or ``None`` when it is not one."""
     return _git(path, "rev-parse", "HEAD") or None
@@ -235,11 +235,22 @@ def _pc_cache_dir(cache_root: Optional[str], raw: str) -> tuple[Path, bool]:
     not installed from git). Raw captures are added nightly but also deleted or rewritten (665563cbbb
     deleted 2,734 empty payloads), so it holds the last commit that modified or deleted a
     playbyplayv3 / gamerotation file. Resume is off (``raw_nogit``) when the store is not a git
-    checkout. The root defaults to stage 01's, but the scope keeps the two apart.
+    checkout, or a shallow one (its history cannot show a rewrite). Rotations that land after a
+    game was compiled from a fallback are handled by evicting that game (:func:`_builder`). The
+    root defaults to stage 01's, but the scope keeps the two apart.
     """
-    rewrite = _git(
-        raw, "log", "-1", "--diff-filter=MD", "--format=%h", "--", "playbyplayv3", "gamerotation"
-    )
+    rewrite = None
+    if _git(raw, "rev-parse", "--is-shallow-repository") == "false":
+        rewrite = _git(
+            raw,
+            "log",
+            "-1",
+            "--diff-filter=MD",
+            "--format=%H",
+            "--",
+            "playbyplayv3",
+            "gamerotation",
+        )
     try:
         vcs = json.loads(distribution("sportsdataverse").read_text("direct_url.json") or "{}")
     except (OSError, ValueError):
@@ -367,6 +378,7 @@ def shot_value_tables(
     log_ids = set(_game_ids(log["game_id"])) if has_log else shot_ids
     meta = {
         "games": len(log_ids),
+        "built_games": len(shot_ids),
         # Shot games that match a logged game; without the log there is nothing to measure against.
         "game_coverage": round(len(shot_ids & log_ids) / len(log_ids), 4) if has_log else None,
         "xfg_gap_before_recenter": round(gap, 5),
@@ -731,6 +743,7 @@ def play_context_tables(
     logged = set(_game_ids(log_games)) if log_games is not None and log_games.len() else None
     meta = {
         "games": len(logged) if logged else len(compiled),
+        "built_games": len(compiled),
         "game_coverage": round(len(compiled & logged) / len(logged), 5) if logged else None,
         "lineup_coverage": round(coverage, 5),
         "lineup_min_poss": lineup_min_poss,
@@ -744,7 +757,8 @@ def play_context_tables(
 # ---------------------------------------------------------------------------
 
 #: Floor kinds: "count" (absolute; scaled by games / full games for an in-progress season past
-#: its due date), "per_game" (rows >= value x regular-season games), "teams" (exactly teams_in(season)).
+#: its due date), "per_game" (rows >= value x the games the rows were built from: ``built_games`` when the
+#: builder reports it, else the game log's; a game not yet captured is the coverage gate's job), "teams" (exactly teams_in(season)).
 STAGES: dict[str, dict[str, Any]] = {
     "shot-value": {
         "tag": "nba_shot_value",
@@ -834,7 +848,12 @@ def due_date(season: int) -> _dt.date:
 
 
 def _check_floors(
-    stage: str, s: int, rows: dict[str, int], games: Optional[int], partial: bool
+    stage: str,
+    s: int,
+    rows: dict[str, int],
+    games: Optional[int],
+    partial: bool,
+    built: Optional[int] = None,
 ) -> dict:
     """``{table: (rows, floor)}`` for every table under its floor (empty when all pass)."""
     frac = 1.0
@@ -847,10 +866,11 @@ def _check_floors(
             if n != teams_in(s):
                 low[table] = (n, f"== {teams_in(s)}")
         elif kind == "per_game":
-            if games is None:
+            g = games if built is None else built
+            if g is None:
                 raise ValueError(f"{stage}: season {s} has no game count for a per-game floor")
-            if n < value * games:
-                low[table] = (n, value * games)
+            if n < value * g:
+                low[table] = (n, value * g)
         else:
             floor = math.ceil(value * frac)
             if n < floor:
@@ -964,7 +984,7 @@ def build_stage(
         partial = allow_partial and s == newest and (games or 0) < _full_games(s)
         early = partial and _today() <= due_date(s)
         _gate(stage, s, meta, partial, early)
-        low = _check_floors(stage, s, rows, games, partial)
+        low = _check_floors(stage, s, rows, games, partial, meta.get("built_games"))
         floors = STAGES[stage]["floors"]
         # Before the due date only count and team floors are waived (opening night has 6 teams
         # in the log); per-game floors are scale-free and always apply.
@@ -1043,12 +1063,14 @@ def _builder(
         return lambda s: playtype_table(s, raw)
     import sportsdataverse.nba as sdv_nba
     from sportsdataverse.nba.nba_possessions import _fetch_pbp
+    from sportsdataverse.nba.nba_season_compile import _game_cache_key
 
     from .builders import skip_empty_capture
 
     cache_dir, resume = _pc_cache_dir(args.cache_dir, raw)
-    compile_season = skip_empty_capture(
-        lambda s: sdv_nba.compile_nba_season(
+
+    def compile_and_evict(s: int) -> Optional[pl.DataFrame]:
+        poss = sdv_nba.compile_nba_season(
             s,
             season_type="Regular Season",
             lineup_source=args.lineup_source,
@@ -1057,7 +1079,17 @@ def _builder(
             delay_s=0.0,
             raw_store_dir=raw,
             raw_store_readonly=True,
-        ),
+        )
+        # A game whose "auto" lineups fell back (no gamerotation yet) is dropped from the cache, so
+        # it compiles again each night until its rotation lands; an added file never moves the scope.
+        if poss is not None and args.lineup_source == "auto" and "lineup_source" in poss.columns:
+            fallback = poss.filter(pl.col("lineup_source") != "rotation")["game_id"].unique()
+            for gid in fallback.cast(pl.Utf8).to_list():
+                (cache_dir / _game_cache_key(gid, "auto")).unlink(missing_ok=True)
+        return poss
+
+    compile_season = skip_empty_capture(
+        compile_and_evict,
         raw,
         "Regular Season",
         label="play-context",

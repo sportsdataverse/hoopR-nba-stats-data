@@ -295,24 +295,3 @@ def test_first_failure_stops_the_stem(tmp_path):
     )
     assert sorted(res["failed"]) == ["m_2026.csv", "m_2026.parquet", "m_2026.rds"]
     assert [Path(c[3]).name for c in calls if c[:2] == ["release", "upload"]] == ["m_2026.csv"]
-
-
-def test_changed_parquet_reuploads_an_identical_csv(tmp_path):
-    """A skipped csv beside a parquet that then fails would leave a new rds over an old stem."""
-    import hashlib
-
-    for ext, body in (("parquet", b"B"), ("csv", b"c"), ("rds", b"r-new")):
-        (tmp_path / f"m_2026.{ext}").write_bytes(body)
-    digest = lambda b: "sha256:" + hashlib.sha256(b).hexdigest()  # noqa: E731
-    remote = {"m_2026.parquet": digest(b"A"), "m_2026.csv": digest(b"c"), "m_2026.rds": "sha256:r"}
-    calls = []
-
-    def runner(args):
-        calls.append(args)
-        if args[0] == "api":
-            return "".join(f"{k}\t{v}\n" for k, v in remote.items())
-        return ""
-
-    upload_artifacts(tmp_path, tag="t", repo="r/r", exts=("parquet", "rds", "csv"), runner=runner)
-    data = [Path(c[3]).name for c in calls if c[:2] == ["release", "upload"]][:3]
-    assert data == ["m_2026.csv", "m_2026.rds", "m_2026.parquet"]

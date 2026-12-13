@@ -220,10 +220,12 @@ def upload_artifacts(
     # parquet, and the first failure stops the stem, so after any partial
     # upload the csv (deterministic) differs from a rebuild of the release's
     # parquet. A stem whose parquet AND csv match and whose siblings are all on
-    # the release is therefore skipped whole: its last upload completed. Any
-    # other stem uploads every file, csv included: a csv skipped on its own
-    # digest beside a parquet that then fails would leave the release's csv
-    # unconfirmed and let a later rebuild skip the stem over a newer rds.
+    # the release is therefore skipped whole: its last upload completed.
+    # ponytail: one window stays open. A rebuild whose csv is byte-identical but
+    # whose parquet differs skips the csv, uploads the rds, then fails on the
+    # parquet; a later rebuild back to the release's parquet skips the stem
+    # over that rds. Identical csv bytes mean identical data, so the rds holds
+    # the same rows; close it (track rds by its source digest) if that changes.
     order = {".csv": 0, ".rds": 1, ".parquet": 2}
     by_stem: dict[str, list[Path]] = {}
     for f in files:
@@ -244,7 +246,7 @@ def upload_artifacts(
             if sibling_failed:
                 failed.append(f.name)
                 continue
-            if pq is None and remote.get(f.name) == _sha256(f):
+            if f is not pq and remote.get(f.name) == _sha256(f):
                 skipped.append(f.name)
                 continue
             try:
