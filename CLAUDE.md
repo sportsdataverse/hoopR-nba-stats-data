@@ -57,6 +57,8 @@ python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --ra
 bash scripts/weekly_nba_current_impact.sh --dry-run   # current season of the above, plan only (droplet cron `0 15 * 1-6,11,12 2` ET passes --publish; release only, no commit)
 python -m nba_model_publish d38-append --seasons 1997:2026 --built out/impact --out out/d38   # BB-D38 columns onto the published seasons (--publish)
 bash scripts/nightly_nba_impact.sh 2026 --publish    # ...publish AND commit the artifacts
+bash scripts/run_value_stages.sh --dry-run           # value stages 10-13 (shot/tracking value, playtype, play context), offline; current season: full build + card, plans the upload, uploads nothing
+bash scripts/run_value_stages.sh --stages shot-value --seasons 1997:2026   # history backfill of one stage, build + card only (--publish uploads; see models/REGISTRY.md)
 python scripts/export_box_prior_models.py <OUT> --next 2027   # rewrite models/box_prior_v2.json (BB-D38/D39 box prior) from <OUT>
 #   = sportsdataverse-py tools/fit_box_prior_v2.py `panel` + `prior` output. Once a season completes: extend that tool's hard-coded
 #   SEASONS / GATE_SEASONS through it, rerun `panel` and `prior` into <OUT>, then --next the new season. Skip the extension
