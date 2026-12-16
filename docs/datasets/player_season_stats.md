@@ -85,12 +85,12 @@ NBA Stats Player Season Stats from hoopR data repository — `leaguedashplayerst
 | `reb_pct_rank` | Int64 |  |
 | `tm_tov_pct_rank` | Int64 |  |
 | `e_tov_pct_rank` | Int64 |  |
-| `efg_pct_rank` | Int64 | Rank of efg_pct within the season, 1 = best. On team_strength, among the teams that qualify to be ranked; elsewhere stats.nba.com's own rank. |
+| `efg_pct_rank` | Int64 | Rank of efg_pct within the season, 1 = best. On team_strength, among teams with at least half the most games played and efg_pct_n of at least 1,200; elsewhere stats.nba.com's own rank. |
 | `ts_pct_rank` | Int64 |  |
 | `usg_pct_rank` | Int64 |  |
 | `e_usg_pct_rank` | Int64 |  |
 | `e_pace_rank` | Int64 |  |
-| `pace_rank` | Int64 | Rank of pace within the season, 1 = fastest. On team_strength, among the teams that qualify to be ranked; elsewhere stats.nba.com's own rank. |
+| `pace_rank` | Int64 | Rank of pace within the season, 1 = fastest. On team_strength, among teams with at least half the most games played and pace_n of at least 5; elsewhere stats.nba.com's own rank. |
 | `sp_work_pace_rank` | Int64 |  |
 | `pie_rank` | Int64 |  |
 | `fgm_rank` | Int64 |  |

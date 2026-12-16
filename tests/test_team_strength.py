@@ -38,7 +38,7 @@ def test_record_matches_the_official_standings(strength: pl.DataFrame) -> None:
 
 @real
 def test_schema_and_ratings(strength: pl.DataFrame) -> None:
-    assert dict(strength.schema) == dict(polars_schema("team_strength"))
+    assert list(strength.schema.items()) == list(polars_schema("team_strength").items())
     assert set(strength["season"]) == {SEASON}
     assert strength["team_id"].is_unique().all()
     net = strength["adj_off_rtg"] - strength["adj_def_rtg"]
@@ -50,7 +50,7 @@ def test_released_slice_builds_the_contract() -> None:
     """The first 120 games of 2025 from the release: runs in CI, where the tree is absent."""
     fixture = Path(__file__).parent / "fixtures" / "team_strength"
     out = build.build_team_strength(fixture, 2025)
-    assert dict(out.schema) == dict(polars_schema("team_strength"))
+    assert list(out.schema.items()) == list(polars_schema("team_strength").items())
     sched = pl.read_parquet(fixture / "schedules" / "parquet" / "nba_schedule_2025.parquet")
     won: dict[int, int] = {}
     lost: dict[int, int] = {}
@@ -65,6 +65,23 @@ def test_released_slice_builds_the_contract() -> None:
             lost.get(row["team_id"], 0),
         )
     assert out["games"].sum() == 2 * sched.height
+    # ratings and pace by hand from the possessions: a swapped side or the other league's
+    # clock (40 minutes, 20% off) fails here
+    poss = pl.read_parquet(fixture / "possessions" / "parquet" / "nba_possessions_2025.parquet")
+    for side, rate, adj in (
+        ("offense", "off_rtg", "adj_off_rtg"),
+        ("defense", "def_rtg", "adj_def_rtg"),
+    ):
+        by_hand = poss.group_by(pl.col(f"{side}_team_id").alias("team_id")).agg(
+            (100 * pl.col("points").sum() / pl.len()).alias("by_hand")
+        )
+        j = out.join(by_hand, on="team_id", validate="1:1")
+        assert j.height == out.height
+        assert (j[rate] - j["by_hand"]).abs().max() < 1.0
+        assert j.select(pl.corr(adj, "by_hand")).item() > 0.85
+    minutes = poss.group_by("game_id").agg((48 + 5 * (pl.col("period").max() - 4).clip(0)).alias("m"))
+    per_game = poss.height / 2 / minutes["m"].sum() * 48
+    assert abs(out["pace"].mean() / per_game - 1) < 0.03
 
 
 def _tree(base: Path, home_pts: int | None) -> Path:

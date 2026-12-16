@@ -337,8 +337,8 @@ DATASETS: tuple[Dataset, ...] = (
     # -- derived from the committed v3 possessions + schedules (stage 30) --------------
     #
     # sdv-py's `nba_team_strength` over the season's two v3 files in the tree, so it
-    # never reads the raw store. The nightly season refresh rebuilds it right after it
-    # copies those files in; the daily compile rebuilds it from the same files.
+    # never reads the raw store. Built only by the nightly season refresh, right after it
+    # copies those files in (NIGHTLY_ONLY).
     Dataset(
         "team_strength",
         None,
@@ -349,6 +349,11 @@ DATASETS: tuple[Dataset, ...] = (
         level="derived",
     ),
 )
+
+#: Left out of a run that names no dataset (the daily compile). Publishing follows every
+#: build, so one raise here (a stale season's possessions) would upload nothing for that
+#: season; and a past season rebuilt from the tree would overwrite the release's backfill.
+NIGHTLY_ONLY: tuple[str, ...] = ("team_strength",)
 
 #: The Inside the Game datasets (reshape/inside_the_game.py builds them).
 INSIDE_THE_GAME: tuple[str, ...] = (

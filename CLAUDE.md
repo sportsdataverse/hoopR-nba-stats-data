@@ -212,10 +212,10 @@ sdv-py's `nba_team_strength_from_frames` over `nba_stats/possessions/parquet/nba
 and `nba_stats/schedules/parquet/nba_schedule_{E}.parquet`: one row per (season, team), regular
 season only, 77 columns (adjusted ratings, SOS, SOV, pace, four factors, each with
 `_rank` / `_pct` / `_n`). It never reads the raw store. `nightly_nba_season_refresh.sh` rebuilds and
-publishes it right after the v3 files land, so it is as fresh as the possessions; the
-daily compile rebuilds it from the same committed files. A season with no possessions
-from a played regular-season game yet is skipped, because sdv-py raises there and a raise
-stops the rest of the run. Wins and losses match `nba_stats/standings` for every completed
+publishes it right after the v3 files land; nothing else does. A run that names no dataset
+(the daily compile) leaves it out (`datasets.NIGHTLY_ONLY`), because publishing follows every
+build and one raise would upload nothing for that season. A season with no possessions from a
+played regular-season game yet is skipped. Wins and losses match `nba_stats/standings` for every completed
 season 1997-2026.
 **Backfill from the release files, not this tree:** pass `--base <dir>` holding
 `possessions/parquet/` and `schedules/parquet/` downloaded from the release. The tree's past

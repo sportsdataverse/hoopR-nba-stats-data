@@ -8,7 +8,7 @@ NBA Stats Team Season Stats from hoopR data repository — `leaguedashteamstats`
 | **Release tag** | [`nba_stats_team_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_season_stats) |
 | **File stem** | `team_season_stats_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-12-15 (newest release asset) |
+| **Last published** | 2026-12-16 (newest release asset) |
 | **Tag created** | 2026-07-24 |
 | **Release assets** | 97 |
 
@@ -62,9 +62,9 @@ NBA Stats Team Season Stats from hoopR data repository — `leaguedashteamstats`
 | `dreb_pct_rank` | Int64 |  |
 | `reb_pct_rank` | Int64 |  |
 | `tm_tov_pct_rank` | Int64 |  |
-| `efg_pct_rank` | Int64 | Rank of efg_pct within the season, 1 = best. On team_strength, among the teams that qualify to be ranked; elsewhere stats.nba.com's own rank. |
+| `efg_pct_rank` | Int64 | Rank of efg_pct within the season, 1 = best. On team_strength, among teams with at least half the most games played and efg_pct_n of at least 1,200; elsewhere stats.nba.com's own rank. |
 | `ts_pct_rank` | Int64 |  |
-| `pace_rank` | Int64 | Rank of pace within the season, 1 = fastest. On team_strength, among the teams that qualify to be ranked; elsewhere stats.nba.com's own rank. |
+| `pace_rank` | Int64 | Rank of pace within the season, 1 = fastest. On team_strength, among teams with at least half the most games played and pace_n of at least 5; elsewhere stats.nba.com's own rank. |
 | `pie_rank` | Int64 |  |
 | `season` | Int64 | Season the row belongs to, as the season's ENDING year Int (2024 = the 2023-24 season), matching the asset filename -- on the reshaped RELEASE assets (the 2026-08-13 republish moved every `nba_stats_*` asset onto END-year names) and on the stage-99 master artifacts committed to `nba_stats/` (`schedule_master`, `games_in_data_repo`; the span STRING "1996-97" they carried until 2026-09-30 is gone). `draft` and `draft_combine` are an Int in a second sense: the four-digit draft year (2003 = the June 2003 draft, which precedes the 2003-04 season). |
 | `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). |
