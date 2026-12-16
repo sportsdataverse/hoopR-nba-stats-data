@@ -4,6 +4,7 @@
 #
 #   1. Program V v3 families -> nba_stats_{schedules,pbp,possessions,game_lineups}
 #      (the nba_*_{season}.* assets -- the ones sdv-py's load_nba_stats_* read)
+#      then nba_stats_team_strength from them, once its backfill is committed
 #   2. the league-dash cube  -> nba_stats_leaguedash
 #   3. raw-store compiles    -> nba_stats_{synergy,matchups,hustle,draft_combine}
 #
