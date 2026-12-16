@@ -362,11 +362,11 @@
       "season_types": [
         "Regular Season"
       ],
-      "generated_at": "2026-12-15T09:00:22+00:00",
-      "rows": 495
+      "generated_at": "2026-12-16T09:00:33+00:00",
+      "rows": 498
     }
   ],
-  "generated_at": "2026-12-15T09:00:22+00:00",
+  "generated_at": "2026-12-16T09:00:33+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -732,9 +732,9 @@
         "immature": false
       },
       "2027": {
-        "rs_rows": 495,
-        "r_rapm_adj": 0.9969665272655608,
-        "r_spm_rapm": 0.38158129618292874,
+        "rs_rows": 498,
+        "r_rapm_adj": 0.9969594214262111,
+        "r_spm_rapm": 0.3884130302317908,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -1945,7 +1945,7 @@
       {
         "season": 2027,
         "gate": "mean_rapm",
-        "observed": 0.11449232595685183,
+        "observed": 0.12292973237090694,
         "band": [
           -1.0,
           1.0
@@ -1955,7 +1955,7 @@
       {
         "season": 2027,
         "gate": "sd_rapm",
-        "observed": 1.476556687854968,
+        "observed": 1.4981622038314621,
         "band": [
           0.5,
           3.5
@@ -1965,7 +1965,7 @@
       {
         "season": 2027,
         "gate": "mean_adj_rapm",
-        "observed": 0.08611268000582657,
+        "observed": 0.0927436136008705,
         "band": [
           -3.0,
           3.0
@@ -1975,7 +1975,7 @@
       {
         "season": 2027,
         "gate": "sd_adj_rapm",
-        "observed": 1.1977620945488838,
+        "observed": 1.2145200246593688,
         "band": [
           1.0,
           3.0
