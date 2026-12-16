@@ -334,7 +334,26 @@ DATASETS: tuple[Dataset, ...] = (
         level="game",
         season_floor=2027,
     ),
+    # -- derived from the committed v3 possessions + schedules (stage 30) --------------
+    #
+    # sdv-py's `nba_team_strength` over the season's two v3 files in the tree, so it
+    # never reads the raw store. Built only by the nightly season refresh, right after it
+    # copies those files in (NIGHTLY_ONLY).
+    Dataset(
+        "team_strength",
+        None,
+        None,
+        "team_strength",
+        "nba_stats_team_strength",
+        f"NBA Stats Team Strength {_R}",
+        level="derived",
+    ),
 )
+
+#: Left out of a run that names no dataset (the daily compile). Publishing follows every
+#: build, so one raise here (a stale season's possessions) would upload nothing for that
+#: season; and a past season rebuilt from the tree would overwrite the release's backfill.
+NIGHTLY_ONLY: tuple[str, ...] = ("team_strength",)
 
 #: The Inside the Game datasets (reshape/inside_the_game.py builds them).
 INSIDE_THE_GAME: tuple[str, ...] = (
@@ -357,6 +376,20 @@ GAME_REPORTS: tuple[str, ...] = (
 #: (``upload_artifacts(notes=)``) and the paragraph its generated dataset page
 #: carries. A tag with no entry keeps publish.py's generic body.
 RELEASE_NOTES: dict[str, str] = {
+    "nba_stats_team_strength": (
+        "Team strength -- adjusted offensive, defensive and net ratings, strength of schedule and "
+        "strength of victory, with pace and the four factors for and against. One row per (season, "
+        "team), regular season only (NBA Cup final, play-in and playoff games are not "
+        "counted), computed by `sportsdataverse.nba.nba_team_strength` from the committed "
+        "`nba_stats_possessions` and `nba_stats_schedules`. `adj_off_rtg` / `adj_def_rtg` / "
+        "`adj_net_rtg` are a possession-level ridge regression with a home-court term: points per "
+        "100 possessions against an average opponent on a neutral court. `sos` is the mean "
+        "opponent `adj_net_rtg` over the team's games and `sov` the same over its wins. Pace is "
+        "per 48 minutes. Every metric carries `_rank` (1 = best; 1 = hardest schedule for `sos`), "
+        "`_pct` (percentile) and `_n` (the sample behind it). `wins` / `losses` come from the "
+        "schedule's final scores; a game never played (scored 0-0) counts for neither side. The "
+        "current season is as of the last nightly refresh. Span 1997-present (END-year seasons: 1997 = 1996-97)."
+    ),
     "nba_stats_rolling_windows": (
         "Rolling shooting form -- every shooter's last N field-goal attempts (`fga`, metric "
         "`fg_pct`) and last N three-point attempts (`fg3a`, metric `fg3_pct`), N = 50 and 200, "

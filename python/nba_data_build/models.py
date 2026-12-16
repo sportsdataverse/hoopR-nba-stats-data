@@ -1171,6 +1171,88 @@ class GameMatchups(NbaStatsDataset):
     season_type_id: Optional[str] = None
 
 
+class TeamStrength(NbaStatsDataset):
+    """`team_strength` -- `sportsdataverse.nba.nba_team_strength` over the v3 possessions + schedule."""
+
+    season: Optional[int] = None
+    team_id: Optional[int] = None
+    games: Optional[int] = None
+    wins: Optional[int] = None
+    losses: Optional[int] = None
+    poss: Optional[int] = None
+    opp_poss: Optional[int] = None
+    pts: Optional[int] = None
+    opp_pts: Optional[int] = None
+    adj_off_rtg: Optional[float] = None
+    adj_def_rtg: Optional[float] = None
+    adj_net_rtg: Optional[float] = None
+    sos: Optional[float] = None
+    sov: Optional[float] = None
+    off_rtg: Optional[float] = None
+    def_rtg: Optional[float] = None
+    net_rtg: Optional[float] = None
+    pace: Optional[float] = None
+    efg_pct: Optional[float] = None
+    tov_pct: Optional[float] = None
+    orb_pct: Optional[float] = None
+    ft_rate: Optional[float] = None
+    opp_efg_pct: Optional[float] = None
+    opp_tov_pct: Optional[float] = None
+    opp_orb_pct: Optional[float] = None
+    opp_ft_rate: Optional[float] = None
+    adj_off_rtg_rank: Optional[float] = None
+    adj_def_rtg_rank: Optional[float] = None
+    adj_net_rtg_rank: Optional[float] = None
+    sos_rank: Optional[float] = None
+    sov_rank: Optional[float] = None
+    off_rtg_rank: Optional[float] = None
+    def_rtg_rank: Optional[float] = None
+    net_rtg_rank: Optional[float] = None
+    pace_rank: Optional[float] = None
+    efg_pct_rank: Optional[float] = None
+    tov_pct_rank: Optional[float] = None
+    orb_pct_rank: Optional[float] = None
+    ft_rate_rank: Optional[float] = None
+    opp_efg_pct_rank: Optional[float] = None
+    opp_tov_pct_rank: Optional[float] = None
+    opp_orb_pct_rank: Optional[float] = None
+    opp_ft_rate_rank: Optional[float] = None
+    adj_off_rtg_pct: Optional[float] = None
+    adj_def_rtg_pct: Optional[float] = None
+    adj_net_rtg_pct: Optional[float] = None
+    sos_pct: Optional[float] = None
+    sov_pct: Optional[float] = None
+    off_rtg_pct: Optional[float] = None
+    def_rtg_pct: Optional[float] = None
+    net_rtg_pct: Optional[float] = None
+    pace_pct: Optional[float] = None
+    efg_pct_pct: Optional[float] = None
+    tov_pct_pct: Optional[float] = None
+    orb_pct_pct: Optional[float] = None
+    ft_rate_pct: Optional[float] = None
+    opp_efg_pct_pct: Optional[float] = None
+    opp_tov_pct_pct: Optional[float] = None
+    opp_orb_pct_pct: Optional[float] = None
+    opp_ft_rate_pct: Optional[float] = None
+    adj_off_rtg_n: Optional[int] = None
+    adj_def_rtg_n: Optional[int] = None
+    adj_net_rtg_n: Optional[int] = None
+    sos_n: Optional[int] = None
+    sov_n: Optional[int] = None
+    off_rtg_n: Optional[int] = None
+    def_rtg_n: Optional[int] = None
+    net_rtg_n: Optional[int] = None
+    pace_n: Optional[int] = None
+    efg_pct_n: Optional[int] = None
+    tov_pct_n: Optional[int] = None
+    orb_pct_n: Optional[int] = None
+    ft_rate_n: Optional[int] = None
+    opp_efg_pct_n: Optional[int] = None
+    opp_tov_pct_n: Optional[int] = None
+    opp_orb_pct_n: Optional[int] = None
+    opp_ft_rate_n: Optional[int] = None
+
+
 class MetricCurves(NbaStatsDataset):
     """`metric_curves` -- `sportsdataverse.analytics.metric_curves.OUTPUT_SCHEMA` (F4-T4).
 
@@ -1679,6 +1761,7 @@ MODELS: dict[str, type[NbaStatsDataset]] = {
     "game_matchups": GameMatchups,
     "rolling_windows": RollingWindows,
     "metric_curves": MetricCurves,
+    "team_strength": TeamStrength,
     "injury_report": InjuryReport,
     "shot_quality": ShotQuality,
     "gravity": Gravity,

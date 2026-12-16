@@ -13,7 +13,10 @@ from nba_data_build.reshape.datasets import DATASETS
 
 
 def test_resolve_datasets_defaults_to_all_in_registry_order() -> None:
-    assert cli._resolve_datasets(None) == list(DATASETS)
+    # team_strength is the nightly's: one raise in the daily would stop every other upload
+    got = cli._resolve_datasets(None)
+    assert got == [d for d in DATASETS if d.key != "team_strength"]
+    assert [d.key for d in cli._resolve_datasets(["team_strength"])] == ["team_strength"]
 
 
 def test_resolve_datasets_subset_keeps_registry_order_and_dedupes() -> None:

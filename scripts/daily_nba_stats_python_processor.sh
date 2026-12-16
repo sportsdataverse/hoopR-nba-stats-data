@@ -9,7 +9,7 @@
 #
 #   bash scripts/daily_nba_stats_python_processor.sh -s 2026 -e 2026   # END years: 2026 = 2025-26
 #   DATASETS="player_game_logs team_game_logs" bash scripts/daily_nba_stats_python_processor.sh -s 1997 -e 2027
-#                                       # a subset of dataset keys (default: all)
+#                                       # a subset of dataset keys (default: all but team_strength)
 #
 # DROPLET-SAFE: unlike the R scrape, this makes NO stats.nba.com calls -- it only
 # reads local JSON and talks to `gh`. That is why it can run on the droplet where

@@ -8,7 +8,7 @@ NBA Stats League Standings V3 from hoopR data repository — `leaguestandingsv3`
 | **Release tag** | [`nba_stats_standings`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_standings) |
 | **File stem** | `standings_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-12-06 (newest release asset) |
+| **Last published** | 2026-12-15 (newest release asset) |
 | **Tag created** | 2026-07-24 |
 | **Release assets** | 97 |
 
@@ -33,8 +33,8 @@ NBA Stats League Standings V3 from hoopR data repository — `leaguestandingsv3`
 | `division` | String |  |
 | `division_record` | String |  |
 | `division_rank` | Int64 |  |
-| `wins` | Int64 |  |
-| `losses` | Int64 |  |
+| `wins` | Int64 | Games won. On team_strength, from the schedule's final scores, regular season only. |
+| `losses` | Int64 | Games lost. On team_strength, from the schedule's final scores, regular season only; a game never played counts for neither side. |
 | `win_pct` | Float64 |  |
 | `league_rank` | Int64 |  |
 | `record` | String |  |

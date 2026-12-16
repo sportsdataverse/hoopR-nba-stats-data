@@ -8,6 +8,7 @@ which is absent from Git Bash on Windows.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -155,3 +156,54 @@ def test_tree_copy_failure_sets_rc_and_stages_nothing(tmp_path: Path) -> None:
         TEST_PY=Path(sys.executable).as_posix(),
     )
     assert "could not copy" in r.stdout and "rc=1 paths=0" in r.stdout
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_team_strength_waits_for_a_committed_season(tmp_path: Path, committed: bool) -> None:
+    """The nightly's own block: no build and no upload until a season of the table is committed."""
+    script = (LIB.parent / "nightly_nba_season_refresh.sh").read_text(encoding="utf-8")
+    block = re.search(r"^    if ! tree_committed .*?^    fi$", script, re.M | re.S)
+    assert block and script.count("--datasets team_strength") == 1
+    season = tmp_path / "nba_stats" / "team_strength" / "parquet" / "team_strength_2026.parquet"
+    season.parent.mkdir(parents=True)
+    season.write_bytes(b"x")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]
+    subprocess.run([*git, "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "first"], cwd=tmp_path, check=True)
+    # staged either way: only a committed file may switch the step on
+    subprocess.run([*git, "add", season.as_posix()], cwd=tmp_path, check=True)
+    if committed:
+        subprocess.run([*git, "commit", "-q", "-m", "season"], cwd=tmp_path, check=True)
+    r = _run(
+        'built() { echo "BUILT $*"; }; PY=built; SEASON=2027; LD_MODE=--publish; EXECUTE=--execute; rc=0; copy_rc=0\n'
+        f'{block.group()}\necho "rc=$rc"',
+        tmp_path,
+    )
+    assert "rc=0" in r.stdout, r.stderr
+    assert ("BUILT" in r.stdout) is committed
+    assert ("skipped" in r.stdout) is not committed
+
+
+@pytest.mark.parametrize("earlier_rc", [0, 1])
+@pytest.mark.parametrize("bad", ["none", "possessions", "schedules"])
+def test_team_strength_is_not_built_from_older_inputs(
+    tmp_path: Path, bad: str, earlier_rc: int
+) -> None:
+    """A v3 file that did not reach the tree stops the build; an earlier failure alone does not."""
+    script = (LIB.parent / "nightly_nba_season_refresh.sh").read_text(encoding="utf-8")
+    block = re.search(r"^    rc_before=.*?^    fi$", script, re.M | re.S).group()
+    r = _run(
+        """
+        tree_copy() { case "$2" in */"${BAD}"/*) rc=1 ;; esac; }
+        tree_committed() { return 0; }
+        build() { echo BUILT; }
+        declare -A V3_KEY=([schedule]=schedules [possessions]=possessions)
+        PY=build; SEASON=2027; LD_MODE=--publish; rc=${EARLIER_RC}
+        """
+        + f'{block}\necho "rc=$rc"',
+        tmp_path,
+        BAD=bad,
+        EARLIER_RC=str(earlier_rc),
+    )
+    assert ("BUILT" in r.stdout) is (bad == "none"), r.stdout + r.stderr
+    assert f"rc={int(bad != 'none' or earlier_rc)}" in r.stdout

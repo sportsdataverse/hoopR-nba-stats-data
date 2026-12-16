@@ -66,7 +66,15 @@ import polars as pl
 from nba_data_build.publish import upload_artifacts
 
 from . import build as _build
-from .datasets import BY_KEY, DATASETS, GAME_REPORTS, INSIDE_THE_GAME, RELEASE_NOTES, Dataset
+from .datasets import (
+    BY_KEY,
+    DATASETS,
+    GAME_REPORTS,
+    INSIDE_THE_GAME,
+    NIGHTLY_ONLY,
+    RELEASE_NOTES,
+    Dataset,
+)
 from .injury_report import build_injury_report
 from .inside_the_game import build_game_report, build_inside_the_game
 from .io import write_release_formats
@@ -89,7 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         default=None,
         metavar="KEY",
-        help=f"subset of dataset keys to build (default: all). Choices: {', '.join(BY_KEY)}",
+        help=f"subset of dataset keys to build (default: all but team_strength). Choices: {', '.join(BY_KEY)}",
     )
     ap.add_argument(
         "--root",
@@ -121,9 +129,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _resolve_datasets(keys: Optional[list[str]]) -> list[Dataset]:
-    """Datasets to build, in registry order. Raises on an unknown key."""
+    """Datasets to build, in registry order (None: all but ``NIGHTLY_ONLY``). Raises on an unknown key."""
     if keys is None:
-        return list(DATASETS)
+        return [d for d in DATASETS if d.key not in NIGHTLY_ONLY]
     unknown = [k for k in keys if k not in BY_KEY]
     if unknown:
         raise SystemExit(f"unknown dataset key(s): {', '.join(unknown)}")
@@ -155,6 +163,8 @@ def build_dataset(
         return _build.build_shots(pbp)
     if dataset.key == "rolling_windows":
         return _build.build_rolling_windows(base, season, _shots)
+    if dataset.key == "team_strength":
+        return _build.build_team_strength(base, season)
     if dataset.key == "metric_curves":
         shots = _shots if _shots is not None else _build.committed_shots(base, season)
         return _build.build_metric_curves(shots)

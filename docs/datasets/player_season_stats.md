@@ -8,7 +8,7 @@ NBA Stats Player Season Stats from hoopR data repository — `leaguedashplayerst
 | **Release tag** | [`nba_stats_player_season_stats`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_player_season_stats) |
 | **File stem** | `player_season_stats_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | 2026-12-06 (newest release asset) |
+| **Last published** | 2026-12-16 (newest release asset) |
 | **Tag created** | 2026-07-24 |
 | **Release assets** | 97 |
 
@@ -48,16 +48,16 @@ NBA Stats Player Season Stats from hoopR data repository — `leaguedashplayerst
 | `reb_pct` | Float64 |  |
 | `tm_tov_pct` | Float64 |  |
 | `e_tov_pct` | Float64 |  |
-| `efg_pct` | Float64 |  |
+| `efg_pct` | Float64 | Effective field-goal percentage, (FGM + 0.5 * 3PM) / FGA, as a fraction. |
 | `ts_pct` | Float64 |  |
 | `usg_pct` | Float64 |  |
 | `e_usg_pct` | Float64 |  |
 | `e_pace` | Float64 |  |
-| `pace` | Float64 |  |
+| `pace` | Float64 | Possessions per 48 minutes. On team_strength, computed from the v3 possessions and their game clock; elsewhere stats.nba.com's own PACE. |
 | `pace_per40` | Float64 |  |
 | `sp_work_pace` | Float64 |  |
 | `pie` | Float64 |  |
-| `poss` | Int64 |  |
+| `poss` | Int64 | Possessions. On team_strength, the team's offensive possessions counted from the v3 possession rows; elsewhere stats.nba.com's own count. |
 | `fgm` | Float64 | Field goals made. |
 | `fga` | Float64 | Field goals attempted. |
 | `fgm_pg` | Float64 |  |
@@ -85,12 +85,12 @@ NBA Stats Player Season Stats from hoopR data repository — `leaguedashplayerst
 | `reb_pct_rank` | Int64 |  |
 | `tm_tov_pct_rank` | Int64 |  |
 | `e_tov_pct_rank` | Int64 |  |
-| `efg_pct_rank` | Int64 |  |
+| `efg_pct_rank` | Int64 | Rank of efg_pct within the season, 1 = best. On team_strength, among teams with at least half the most games played and efg_pct_n of at least 1,200; elsewhere stats.nba.com's own rank. |
 | `ts_pct_rank` | Int64 |  |
 | `usg_pct_rank` | Int64 |  |
 | `e_usg_pct_rank` | Int64 |  |
 | `e_pace_rank` | Int64 |  |
-| `pace_rank` | Int64 |  |
+| `pace_rank` | Int64 | Rank of pace within the season, 1 = fastest. On team_strength, among teams with at least half the most games played and pace_n of at least 5; elsewhere stats.nba.com's own rank. |
 | `sp_work_pace_rank` | Int64 |  |
 | `pie_rank` | Int64 |  |
 | `fgm_rank` | Int64 |  |
