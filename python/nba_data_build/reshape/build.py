@@ -615,17 +615,18 @@ def build_team_strength(base: str | Path, season: int) -> pl.DataFrame:
     sdv-py's ``nba_team_strength_from_frames`` over the season's committed v3 files,
     ``{base}/possessions/parquet/nba_possessions_{season}.parquet`` and
     ``{base}/schedules/parquet/nba_schedule_{season}.parquet``: regular season only.
-    A season with either file missing, or with no regular-season game played yet
-    (preseason), is an empty frame, which the CLI skips. Two files that disagree (a
-    ``game_id`` dtype, a season, no game in common) raise instead.
+    A season with either file missing, or with no possessions from a played
+    regular-season game yet, is an empty frame, which the CLI skips. Files that disagree
+    (a ``game_id`` dtype, a season, made shots that do not add up to the points) raise.
     """
     poss = Path(base) / "possessions" / "parquet" / f"nba_possessions_{season}.parquet"
     sched = Path(base) / "schedules" / "parquet" / f"nba_schedule_{season}.parquet"
     if not (poss.is_file() and sched.is_file()):
         return pl.DataFrame()
-    schedule = pl.read_parquet(sched)
-    if schedule.filter(
+    possessions, schedule = pl.read_parquet(poss), pl.read_parquet(sched)
+    played = schedule.filter(
         (pl.col("season_type") == "regular-season") & pl.col("home_pts").is_not_null()
-    ).is_empty():
+    )
+    if possessions.join(played, on="game_id", how="semi").is_empty():
         return pl.DataFrame()
-    return nba_team_strength_from_frames(pl.read_parquet(poss), schedule)
+    return nba_team_strength_from_frames(possessions, schedule)

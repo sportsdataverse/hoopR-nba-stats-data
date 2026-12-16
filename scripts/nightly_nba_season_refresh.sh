@@ -135,11 +135,13 @@ elif "$PY" -m nba_data_build.v3_backfill -s "$SEASON" -e "$SEASON" \
     for fam in "${!V3_KEY[@]}"; do
       tree_copy "v3_staging/nba_${fam}_${SEASON}.parquet" "nba_stats/${V3_KEY[$fam]}/parquet"
     done
-    # team_strength derives from the possessions + schedules just copied in. A season with
-    # no regular-season game played writes no file: nothing to copy, not an error.
+    # team_strength derives from the possessions + schedules just copied in (with -n nothing
+    # is copied, so it plans from the tree as it is). A season with no regular-season game
+    # played writes no file: nothing to copy, not an error, and never last time's file.
+    src="build_out/team_strength/nba_stats_team_strength/team_strength_${SEASON}.parquet"
+    rm -f "$src"
     if "$PY" -m nba_data_build.reshape --datasets team_strength --seasons "$SEASON" \
          --out build_out/team_strength "${LD_MODE}"; then
-      src="build_out/team_strength/nba_stats_team_strength/team_strength_${SEASON}.parquet"
       if [ -e "$src" ]; then tree_copy "$src" nba_stats/team_strength/parquet; fi
     else
       rc=1

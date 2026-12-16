@@ -46,6 +46,27 @@ def test_schema_and_ratings(strength: pl.DataFrame) -> None:
     assert strength.select(pl.corr("adj_net_rtg", "net_rtg")).item() > 0.98
 
 
+def test_released_slice_builds_the_contract() -> None:
+    """The first 120 games of 2025 from the release: runs in CI, where the tree is absent."""
+    fixture = Path(__file__).parent / "fixtures" / "team_strength"
+    out = build.build_team_strength(fixture, 2025)
+    assert dict(out.schema) == dict(polars_schema("team_strength"))
+    sched = pl.read_parquet(fixture / "schedules" / "parquet" / "nba_schedule_2025.parquet")
+    won: dict[int, int] = {}
+    lost: dict[int, int] = {}
+    for g in sched.iter_rows(named=True):
+        sides = [g["home_team_id"], g["away_team_id"]]
+        winner, loser = sides if g["home_pts"] > g["away_pts"] else sides[::-1]
+        won[winner] = won.get(winner, 0) + 1
+        lost[loser] = lost.get(loser, 0) + 1
+    for row in out.iter_rows(named=True):
+        assert (row["wins"], row["losses"]) == (
+            won.get(row["team_id"], 0),
+            lost.get(row["team_id"], 0),
+        )
+    assert out["games"].sum() == 2 * sched.height
+
+
 def _tree(base: Path, home_pts: int | None) -> Path:
     """Opening night in the schedule, one preseason possession in the possessions file."""
     for key, stem, frame in (
@@ -69,10 +90,13 @@ def _tree(base: Path, home_pts: int | None) -> Path:
     return base
 
 
-def test_no_regular_season_game_played_is_skipped_not_fatal(tmp_path: Path, capsys) -> None:
-    # Every October the daily build sees preseason possessions only. sdv-py raises on that, and a
-    # raise would stop every later dataset of the run.
-    base = _tree(tmp_path / "tree", None)
+@pytest.mark.parametrize("home_pts", [None, 100])
+def test_no_regular_season_possessions_is_skipped_not_fatal(
+    tmp_path: Path, capsys, home_pts
+) -> None:
+    # Preseason possessions only, before opening night (None) or with its final already in the
+    # schedule (100). sdv-py raises on that, and a raise would stop every later dataset of the run.
+    base = _tree(tmp_path / "tree", home_pts)
     out = tmp_path / "out"
     argv = [
         "--datasets",
