@@ -85,6 +85,7 @@ BUILDER = {
     "game_report_shots": "python/nba_stats_27_game_report_shots_creation.py",
     "game_report_spotlights": "python/nba_stats_28_game_report_spotlights_creation.py",
     "game_report_moments": "python/nba_stats_29_game_report_moments_creation.py",
+    "team_strength": "python/nba_stats_30_team_strength_creation.py",
     "schedule_master": "python/nba_stats_99_schedule_master_creation.py",
     "games_in_data_repo": "python/nba_stats_99_schedule_master_creation.py",
 }

@@ -155,6 +155,8 @@ def build_dataset(
         return _build.build_shots(pbp)
     if dataset.key == "rolling_windows":
         return _build.build_rolling_windows(base, season, _shots)
+    if dataset.key == "team_strength":
+        return _build.build_team_strength(base, season)
     if dataset.key == "metric_curves":
         shots = _shots if _shots is not None else _build.committed_shots(base, season)
         return _build.build_metric_curves(shots)

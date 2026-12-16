@@ -96,6 +96,7 @@ here so the manifest keeps matching what this repo publishes.
 | `game_matchups` (stage 16) | `nba_stats_game_matchups` | `boxscorematchupsv3` | `nba_data_build.reshape` | 27 | 2,160,589 | 2018–2026 |
 | `rolling_windows` (stage 17) | `nba_stats_rolling_windows` | derived from the committed `shots` + schedule master (sdv-py `shot_events` + `rolling_windows`) | `nba_data_build.reshape` | — | — | 1997–2026 once backfilled (F3b-T2) |
 | `metric_curves` (stage 18) | `nba_stats_metric_curves` | derived from the committed `shots` (sdv-py `metric_curves`) | `nba_data_build.reshape` | — | — | 1997–2026 once backfilled (F4-T4) |
+| `team_strength` (stage 30) | `nba_stats_team_strength` | derived from the committed v3 `possessions` + `schedules` (sdv-py `nba_team_strength`) | `nba_data_build.reshape` | — | — | 1997–2027 once backfilled |
 | `shot_quality` (stage 21) | `nba_stats_shot_quality` | `shotqualityleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
 | `gravity` (stage 22) | `nba_stats_gravity` | `gravityleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
 | `leverage` (stage 23) | `nba_stats_leverage` | `leverageleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
