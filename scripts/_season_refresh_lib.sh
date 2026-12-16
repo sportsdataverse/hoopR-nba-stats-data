@@ -34,11 +34,11 @@ sdv_season_lock() {
   export SEASON_REFRESH_LOCK_HELD=1
 }
 
-# True once git tracks a parquet under DIR. Asks git, not the disk: a leftover or untracked
-# file must not count, and a sparse checkout must not hide a tracked one.
-#   tree_tracked DIR
-tree_tracked() {
-  [ -n "$(git ls-files -- "$1/*.parquet")" ]
+# True once a parquet under DIR is committed. Asks the commit, not the disk or the index: a
+# leftover or merely staged file must not count, and a sparse checkout must not hide one.
+#   tree_committed DIR
+tree_committed() {
+  git ls-tree -r --name-only HEAD -- "$1" | grep '\.parquet$' >/dev/null
 }
 
 # Copy one built parquet into the tree dir -- never in a dry run, which publishes

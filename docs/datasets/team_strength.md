@@ -16,7 +16,7 @@ Team strength -- adjusted offensive, defensive and net ratings, strength of sche
 
 ## Automation
 
-`.github/workflows/daily_nba_stats.yml` — nightly reshape + publish from the raw store (capture runs in `hoopR-nba-stats-raw`; this repo makes no stats.nba.com calls). Runs `scripts/daily_nba_stats_python_processor.sh`; the stage-99 schedule master is restamped at the end of every run.
+`scripts/nightly_nba_season_refresh.sh` (droplet cron) — rebuilds and publishes the current season right after that night's possessions and schedules land. The daily workflow never builds it. Off until a past season is committed to this repo.
 
 ## Columns
 

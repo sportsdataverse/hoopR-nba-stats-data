@@ -140,7 +140,7 @@ elif "$PY" -m nba_data_build.v3_backfill -s "$SEASON" -e "$SEASON" \
     # played writes no file: nothing to copy, not an error, and never last time's file.
     # Off until the first backfill: publishing that release is an owner decision, and its past
     # seasons are committed here in the same sitting. Until then this step neither builds nor uploads.
-    if tree_tracked nba_stats/team_strength/parquet; then
+    if tree_committed nba_stats/team_strength/parquet; then
       src="build_out/team_strength/nba_stats_team_strength/team_strength_${SEASON}.parquet"
       rm -f "$src"
       if "$PY" -m nba_data_build.reshape --datasets team_strength --seasons "$SEASON" \
