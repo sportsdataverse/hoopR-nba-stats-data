@@ -53,7 +53,12 @@ def _tree(base: Path, home_pts: int | None) -> Path:
         (
             "schedules",
             "nba_schedule_2099",
-            {"season": [2099], "season_type": ["regular-season"], "game_id": ["1"], "home_pts": [home_pts]},
+            {
+                "season": [2099],
+                "season_type": ["regular-season"],
+                "game_id": ["1"],
+                "home_pts": [home_pts],
+            },
         ),
     ):
         (base / key / "parquet").mkdir(parents=True)
@@ -69,7 +74,16 @@ def test_no_regular_season_game_played_is_skipped_not_fatal(tmp_path: Path, caps
     # raise would stop every later dataset of the run.
     base = _tree(tmp_path / "tree", None)
     out = tmp_path / "out"
-    argv = ["--datasets", "team_strength", "--seasons", "2099", "--base", str(base), "--out", str(out)]
+    argv = [
+        "--datasets",
+        "team_strength",
+        "--seasons",
+        "2099",
+        "--base",
+        str(base),
+        "--out",
+        str(out),
+    ]
     assert cli.main(argv) == 0
     assert "skip team_strength 2099: no rows" in capsys.readouterr().out
     assert not list(out.rglob("*.parquet"))
@@ -81,5 +95,9 @@ def test_missing_files_are_an_empty_frame(tmp_path: Path) -> None:
 
 def test_registry_entry() -> None:
     ds = datasets.BY_KEY["team_strength"]
-    assert (ds.release_tag, ds.stem, ds.level) == ("nba_stats_team_strength", "team_strength", "derived")
+    assert (ds.release_tag, ds.stem, ds.level) == (
+        "nba_stats_team_strength",
+        "team_strength",
+        "derived",
+    )
     assert ds.release_tag in datasets.RELEASE_NOTES

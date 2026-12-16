@@ -778,15 +778,19 @@ small_duration: >-
 games: >-
   Games with at least one possession in the season (from the possession release).
 wins: >-
-  Wins in the season type's completed games (the schedule's final scores).
+  Games won. On team_strength, from the schedule's final scores, regular season
+  only.
 losses: >-
-  Losses in the season type's completed games.
+  Games lost. On team_strength, from the schedule's final scores, regular season
+  only; a game never played counts for neither side.
 poss: >-
-  Offensive possessions in the season, counted from possession rows.
+  Possessions. On team_strength, the team's offensive possessions counted from the
+  v3 possession rows; elsewhere stats.nba.com's own count.
 opp_poss: >-
   Defensive possessions in the season (the opponents' offensive possessions).
 opp_pts: >-
-  Points allowed on the team's defensive possessions in the season.
+  Points scored by the opponent. On team_strength, over the team's defensive
+  possessions.
 adj_off_rtg: >-
   Adjusted offensive rating: points per 100 possessions against an average defense
   on a neutral court. The ridge intercept plus the team's offense coefficient
@@ -812,8 +816,8 @@ def_rtg: >-
 net_rtg: >-
   Net rating: off_rtg minus def_rtg.
 pace: >-
-  Pace: possessions per 48 minutes, the mean of poss and opp_poss over the game
-  clock those possessions used.
+  Possessions per 48 minutes. On team_strength, computed from the v3 possessions and
+  their game clock; elsewhere stats.nba.com's own PACE.
 efg_pct: >-
   Effective field-goal percentage, (FGM + 0.5 * 3PM) / FGA, as a fraction.
 tov_pct: >-
@@ -875,17 +879,11 @@ net_rtg_rank: >-
   non-qualifier, a sample under that gate, a null rate, or fewer than five
   qualifiers.
 pace_rank: >-
-  Rank of pace within the season (the highest value ranks 1; pace has no better
-  direction; ties average), among teams that played at least half the most games any
-  team played in the season, whose pace_n is at least 5 games (the sample at which
-  the rate is half signal, rate_gates); null for a non-qualifier, a sample under
-  that gate, a null rate, or fewer than five qualifiers.
+  Rank of pace within the season, 1 = fastest. On team_strength, among the teams
+  that qualify to be ranked; elsewhere stats.nba.com's own rank.
 efg_pct_rank: >-
-  Rank of efg_pct within the season (the highest value ranks 1; ties average), among
-  teams that played at least half the most games any team played in the season,
-  whose efg_pct_n is at least 1,200 field-goal attempts (the sample at which the
-  rate is half signal, rate_gates); null for a non-qualifier, a sample under that
-  gate, a null rate, or fewer than five qualifiers.
+  Rank of efg_pct within the season, 1 = best. On team_strength, among the teams
+  that qualify to be ranked; elsewhere stats.nba.com's own rank.
 tov_pct_rank: >-
   Rank of tov_pct within the season (the lowest value ranks 1; ties average), among
   teams that played at least half the most games any team played in the season,

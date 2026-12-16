@@ -10,9 +10,9 @@ From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Insid
 | **Release tag** | [`nba_stats_zone_defense`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_zone_defense) |
 | **File stem** | `zone_defense_{season}.{parquet,csv,rds}` |
 | **Seasons built** | — |
-| **Last published** | — (newest release asset) |
-| **Tag created** | — |
-| **Release assets** | — |
+| **Last published** | 2026-12-15 (newest release asset) |
+| **Tag created** | 2026-12-07 |
+| **Release assets** | 8 |
 
 ## Automation
 
@@ -30,7 +30,7 @@ From stats.nba.com `zonedefenseteamleaders`, the endpoint behind nba.com's Insid
 | `team_name` | String | Team nickname or full name as the source endpoint ships it. |
 | `team_abbreviation` | String | Three-letter team code ("ATL"). |
 | `gp` | Int64 |  |
-| `poss` | Int64 |  |
+| `poss` | Int64 | Possessions. On team_strength, the team's offensive possessions counted from the v3 possession rows; elsewhere stats.nba.com's own count. |
 | `poss_zone` | Int64 | Possessions in zone (the team playing zone when `type` is defense, facing one when offense). |
 | `pct_poss_zone` | Float64 | Share of the team's possessions in zone (`poss_zone` / `poss`). |
 | `poss_zone_pts` | Int64 | Points scored on the zone possessions. |
