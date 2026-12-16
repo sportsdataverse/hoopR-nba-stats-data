@@ -8,6 +8,7 @@ which is absent from Git Bash on Windows.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -155,3 +156,25 @@ def test_tree_copy_failure_sets_rc_and_stages_nothing(tmp_path: Path) -> None:
         TEST_PY=Path(sys.executable).as_posix(),
     )
     assert "could not copy" in r.stdout and "rc=1 paths=0" in r.stdout
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_team_strength_waits_for_a_committed_season(tmp_path: Path, committed: bool) -> None:
+    """The nightly's own block: no build and no upload until git tracks a season of the table."""
+    script = (LIB.parent / "nightly_nba_season_refresh.sh").read_text(encoding="utf-8")
+    block = re.search(r"^    if tree_tracked .*?^    fi$", script, re.M | re.S)
+    assert block and script.count("--datasets team_strength") == 1
+    season = tmp_path / "nba_stats" / "team_strength" / "parquet" / "team_strength_2026.parquet"
+    season.parent.mkdir(parents=True)
+    season.write_bytes(b"x")  # on disk either way: only a tracked file may switch the step on
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    if committed:
+        subprocess.run(["git", "add", season.as_posix()], cwd=tmp_path, check=True)
+    r = _run(
+        'built() { echo "BUILT $*"; }; PY=built; SEASON=2027; LD_MODE=--publish; EXECUTE=--execute; rc=0\n'
+        f'{block.group()}\necho "rc=$rc"',
+        tmp_path,
+    )
+    assert "rc=0" in r.stdout, r.stderr
+    assert ("BUILT" in r.stdout) is committed
+    assert ("skipped" in r.stdout) is not committed

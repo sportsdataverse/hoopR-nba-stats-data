@@ -138,13 +138,19 @@ elif "$PY" -m nba_data_build.v3_backfill -s "$SEASON" -e "$SEASON" \
     # team_strength derives from the possessions + schedules just copied in (with -n nothing
     # is copied, so it plans from the tree as it is). A season with no regular-season game
     # played writes no file: nothing to copy, not an error, and never last time's file.
-    src="build_out/team_strength/nba_stats_team_strength/team_strength_${SEASON}.parquet"
-    rm -f "$src"
-    if "$PY" -m nba_data_build.reshape --datasets team_strength --seasons "$SEASON" \
-         --out build_out/team_strength "${LD_MODE}"; then
-      if [ -e "$src" ]; then tree_copy "$src" nba_stats/team_strength/parquet; fi
+    # Off until the first backfill: publishing that release is an owner decision, and its past
+    # seasons are committed here in the same sitting. Until then this step neither builds nor uploads.
+    if tree_tracked nba_stats/team_strength/parquet; then
+      src="build_out/team_strength/nba_stats_team_strength/team_strength_${SEASON}.parquet"
+      rm -f "$src"
+      if "$PY" -m nba_data_build.reshape --datasets team_strength --seasons "$SEASON" \
+           --out build_out/team_strength "${LD_MODE}"; then
+        if [ -e "$src" ]; then tree_copy "$src" nba_stats/team_strength/parquet; fi
+      else
+        rc=1
+      fi
     else
-      rc=1
+      echo "team_strength: no season committed yet, so the first backfill has not been published -- skipped"
     fi
   else
     rc=1
