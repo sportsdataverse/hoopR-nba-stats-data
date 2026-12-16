@@ -222,7 +222,8 @@ season 1997-2026.
 only after every file is uploaded (the daily jobs commit whatever is in the tree), and the next nightly
 takes over the current season.
 **Backfill from the release files, not this tree:** pass `--base <dir>` holding
-`possessions/parquet/` and `schedules/parquet/` downloaded from the release. The tree's past
+`possessions/parquet/` and `schedules/parquet/` downloaded from the release, and an empty `--out`
+(a publish uploads whatever it finds there). The tree's past
 seasons predate the 2026-12-11 release rebuild.
 Tag `nba_stats_team_strength`.
 
