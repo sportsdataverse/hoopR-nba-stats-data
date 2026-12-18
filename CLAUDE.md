@@ -217,10 +217,10 @@ publishes it right after the v3 files land; nothing else does. A run that names 
 build and one raise would upload nothing for that season. A season with no possessions from a
 played regular-season game yet is skipped. Wins and losses match `nba_stats/standings` for every completed
 season 1997-2026.
-**Off until the first backfill:** the nightly skips this step while no parquet is committed under
-`nba_stats/team_strength/parquet/`. Publishing the backfill is an owner decision; copy its seasons there
-only after every file is uploaded (the daily jobs commit whatever is in the tree), and the next nightly
-takes over the current season.
+**Nightly team strength is enabled.** The first backfill is committed under
+`nba_stats/team_strength/parquet/`. The nightly refresh builds the current season from
+the updated possessions and schedules. It skips this step if the directory has no committed Parquet files.
+
 **Backfill from the release files, not this tree:** pass `--base <dir>` holding
 `possessions/parquet/` and `schedules/parquet/` downloaded from the release, and an empty `--out`
 (a publish uploads whatever it finds there). The tree's past
