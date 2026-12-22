@@ -12,12 +12,20 @@ def test_bucket_allows_up_to_cap_without_sleeping():
 
 
 def test_bucket_sleeps_when_window_full(monkeypatch):
-    slept = []
-    monkeypatch.setattr("nba_data_build.scrape.rate_limit.time.sleep", lambda s: slept.append(s))
+    # A clock the stubbed sleep moves: with the real one, the wait loop spun for the whole 100 s window
+    # and grew `slept` to about 13 GB.
+    slept, clock = [], [1000.0]
+
+    def sleep(s):
+        slept.append(s)
+        clock[0] += s
+
+    monkeypatch.setattr("nba_data_build.scrape.rate_limit.time.sleep", sleep)
+    monkeypatch.setattr("nba_data_build.scrape.rate_limit.time.monotonic", lambda: clock[0])
     b = TokenBucket(n_hits=1, max_calls=2, window_s=100.0)
     for _ in range(3):
         b.acquire()
-    assert slept and slept[0] > 0  # the 3rd acquire had to wait
+    assert len(slept) == 1 and 100 < slept[0] < 101  # the 3rd acquire waited out the window, once
 
 
 def test_bucket_env_defaults(monkeypatch):
