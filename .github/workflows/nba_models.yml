@@ -5,16 +5,16 @@ name: NBA Model Datasets
 # SPM / BPM / DARKO / WAR) built by python/nba_model_publish over the committed
 # hoopR-nba-stats-raw store.
 #
-# NO cron on purpose -- the build is long and rate-budgeted and must never
-# auto-fire; `dry_run` defaults to true so even a stray dispatch publishes
+# NO cron on purpose -- it rewrites published seasons and must never auto-fire; `dry_run` defaults to true so even a stray dispatch publishes
 # nothing. It exists because the 2026-08-02 pipeline audit found this model had
 # no trigger of any kind (its WNBA sibling already had one): a model whose only
 # retrain path is a person remembering a shell command is a decaying asset.
 #
-# Scope: incremental, one or a few seasons. A FULL-history rebuild (1997:2026)
-# reads ~120k payloads and should run from the droplet via
-# `scripts/run_impact_backfill.sh` after `scripts/hydrate_raw_store.sh` -- the
-# per-file URL backend used here is right for a refresh, not a backfill.
+# Scope: any season range, the full history included ('1997:2027'). Possessions come
+# from the published nba_stats_possessions files (seconds a season), not from ~120k
+# per-game captures, and only the season-level files are read from the raw store. A
+# range that starts after 1997 takes the earlier seasons from the published
+# nba_player_impact files (the BOBAN panel and the adj-RAPM prior).
 #
 # Credential scoping: the cross-repo publish PAT (SDV_GH_TOKEN) is NOT exported
 # job-wide; it is set only on the build+publish step.
@@ -42,7 +42,7 @@ env:
 jobs:
   models:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: python
@@ -92,6 +92,7 @@ jobs:
             --seasons "$SEASONS" \
             --out out/nba_player_impact \
             --raw-store-dir "$NBA_RAW_STORE" \
+            --possessions-from-release \
             --repo "$PUBLISH_REPO" \
             --tag nba_player_impact \
             ${{ inputs.dry_run && '--dry-run' || '--publish' }}

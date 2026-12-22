@@ -49,6 +49,9 @@ ACTIVE_DAYS = 365
 #: yet, so the release does not carry them.
 UNVALIDATED_COLUMNS = ("o_current_impact_sd", "d_current_impact_sd", "current_impact_sd")
 
+#: Game-id prefix of each season type in the possession files.
+GAME_ID_PREFIX = {"Regular Season": "002", "Playoffs": "004"}
+
 #: Release tag of the compiled possessions :func:`release_possessions` reads.
 POSSESSIONS_TAG = "nba_stats_possessions"
 #: Regular-season games with no compiled possessions (checked 2026-12-22 over 2005-2027): the published
@@ -206,8 +209,9 @@ def release_possessions(
     repo: str,
     tag: str = POSSESSIONS_TAG,
     read: Callable[[str, str, str], pl.DataFrame] = _release_parquet,
+    season_type: str = "Regular Season",
 ) -> pl.DataFrame:
-    """A season's regular-season possessions from the published release, dated from the game log.
+    """A season's possessions of one season type from the published release, dated from the game log.
 
     The stand-in for ``compile_nba_season`` over the raw store's per-game captures, so a runner needs no
     checkout of them. The release is this repo's V3 build of the same captures; on 35 games of 2026-27,
@@ -220,9 +224,10 @@ def release_possessions(
         repo: Repository holding the release.
         tag: Its tag.
         read: ``(repo, tag, asset name) -> frame``.
+        season_type: ``"Regular Season"`` (game ids ``002``) or ``"Playoffs"`` (``004``).
 
     Returns:
-        The season's ``002`` possessions with ``game_date``.
+        The season type's possessions with ``game_date``.
 
     Raises:
         RawStoreMissError: If the game log is missing or captured with 0 rows (``skip_empty_capture`` turns
@@ -234,7 +239,7 @@ def release_possessions(
     try:
         log = leaguegamelog(
             season=f"{season - 1}-{season % 100:02d}",
-            season_type_all_star="Regular Season",
+            season_type_all_star=season_type,
             player_or_team_abbreviation="T",
         )
     except SystemExit as e:  # the store-backed fetch exits on a missing AND on a 0-row capture
@@ -248,7 +253,8 @@ def release_possessions(
     newest = games["game_date"].max()
     today = _today()
     live = season == today.year + (today.month >= 10) and games.height < FULL_SEASON_GAMES
-    if live and (today - newest).days > MAX_LOG_AGE_DAYS:
+    # The playoffs end in June with the season still the newest one: only the regular season must be fresh.
+    if live and season_type == "Regular Season" and (today - newest).days > MAX_LOG_AGE_DAYS:
         raise ValueError(
             f"season {season}: the newest game in leaguegamelog is {newest}, {(today - newest).days} days ago; "
             "check the hoopR-nba-stats-raw refresh"
@@ -256,7 +262,7 @@ def release_possessions(
     poss = read(repo, tag, f"nba_possessions_{season}").with_columns(
         pl.col("game_id").cast(pl.Utf8).str.zfill(10)
     )
-    poss = poss.filter(pl.col("game_id").str.starts_with("002")).drop("game_date", strict=False)
+    poss = poss.filter(pl.col("game_id").str.starts_with(GAME_ID_PREFIX[season_type])).drop("game_date", strict=False)
     undated = poss.join(games, on="game_id", how="anti")["game_id"].n_unique()
     if undated:
         raise ValueError(f"season {season}: {undated} possession games are not in the leaguegamelog")
