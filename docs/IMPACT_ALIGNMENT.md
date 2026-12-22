@@ -162,3 +162,28 @@ The 2026-12-22 rehearsal used the 2027 producer files through December 21.
 The card under `tests/fixtures/impact_replay` comes from the
 `sportsdataverse/sportsdataverse-data` release tag `nba_player_impact`,
 SHA-256 `f3b133474254473712393e77d3771efe59f28049d31a74c581d9f3679e1b42ca`.
+
+## Release controls and the retained archive
+
+The parquets committed to this repository are not a synchronized copy of
+three GitHub releases. In particular, the December 22 impact refresh replaced
+the 2025 impact parquet while the earlier possessions remained. That pair
+has 60 fewer possessions per side in the refit, and 424 players have different
+counts. The archive check requires that exact pair to fail, then rechecks the
+previously matching impact bytes from `c7fe6bef`. The retained positive fixture
+in `tests/fixtures/impact_replay` is the unchanged file from that commit at
+`nba_stats/player_impact/parquet/nba_player_impact_2025.parquet`. When either
+retained input changes the positive check uses the repository files directly.
+
+Also exercise the actual published snapshots independently of the repository
+archive. Supply one flat folder with the shared release card, all three
+parquets for each of 2025, 2026 and 2027, and `digests.json` covering those
+ten files as described above.
+
+```sh
+NBA_IMPACT_SNAPSHOT=/absolute/path/to/snapshot uv run --frozen pytest -q tests/test_impact_alignment.py
+```
+
+Both completed years must retain 1,230 games and the expected player counts.
+Every season must match the captured release bytes, full regular-season
+coverage, per-player counts and the fixed-penalty fit before staging succeeds.
