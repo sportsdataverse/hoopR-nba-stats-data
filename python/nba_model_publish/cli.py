@@ -503,6 +503,7 @@ def main(argv=None) -> int:
         )
 
         history, compile_season = None, None
+        captured = None
         if min(args.seasons) > FIRST_SEASON and not args.no_history:
             history = published_history(min(args.seasons), repo=args.repo, tag=gates.TAG)
             print(f"impact: history seeded from {len(history)} published seasons, {min(history)}-{max(history)}")
@@ -517,8 +518,15 @@ def main(argv=None) -> int:
                 "leaguegamelog", nba_stats_leaguegamelog, None, args.raw_store_dir, False
             )
 
+            from .alignment import capture_reader
+
+            captured = {}
+            read = capture_reader(captured)
+
             def compile_season(season, season_type):
-                return release_possessions(season, game_log, repo=args.repo, season_type=season_type)
+                return release_possessions(
+                    season, game_log, repo=args.repo, season_type=season_type, read=read
+                )
 
         provider = _resolve_proxy_provider(args.no_proxy, args.raw_store_dir)
         built = build_nba_player_impact(
@@ -559,25 +567,29 @@ def main(argv=None) -> int:
                 f"publish: BLOCKED, BOBAN is empty for seasons {blank}: the build had no earlier seasons to "
                 "learn from (drop --no-history, or build from 1997)"
             )
-        if built:
-            # Both json sidecars on the release are canonical: the SPM sidecar (one
-            # record per published season) and the card (every published season plus
-            # the full-history gates). A partial build overlays its seasons instead of
-            # replacing them -- before ANY upload, so an unreadable release copy blocks
-            # the publish rather than half-completing it. Runs on --dry-run too: the
-            # merged files are part of the plan (the lines they print are the preview).
-            from .builders import (
-                merge_model_card,
-                merge_spm_coefficients,
-                published_model_card,
-                published_spm_coefficients,
-            )
+        if not built:
+            print("impact: no seasons built, nothing to publish")
+            return 0
+        # Both json sidecars on the release are canonical: the SPM sidecar (one
+        # record per published season) and the card (every published season plus
+        # the full-history gates). A partial build overlays its seasons instead of
+        # replacing them -- before ANY upload, so an unreadable release copy blocks
+        # the publish rather than half-completing it. Runs on --dry-run too: the
+        # merged files are part of the plan (the lines they print are the preview).
+        from .alignment import stamp
+        from .builders import (
+            merge_model_card,
+            merge_spm_coefficients,
+            published_model_card,
+            published_spm_coefficients,
+        )
 
-            seasons = [b["season"] for b in built]
-            merge_spm_coefficients(
-                Path(args.out), seasons, published_spm_coefficients(args.repo, args.tag)
-            )
-            merge_model_card(Path(args.out), seasons, published_model_card(args.repo, args.tag))
+        seasons = [b["season"] for b in built]
+        stamp(Path(args.out), seasons, args.repo, args.lineup_source, captured)
+        merge_spm_coefficients(
+            Path(args.out), seasons, published_spm_coefficients(args.repo, args.tag)
+        )
+        merge_model_card(Path(args.out), seasons, published_model_card(args.repo, args.tag))
         res = upload_artifacts(
             args.out,
             args.tag,
@@ -589,6 +601,8 @@ def main(argv=None) -> int:
             notes=_IMPACT_RELEASE_NOTES,
             dry_run=args.dry_run,
         )
+        if res.get("failed"):
+            raise SystemExit(f"impact: data upload failed, withholding card: {res['failed']}")
         card_res = upload_artifacts(
             args.out,
             args.tag,
@@ -608,6 +622,7 @@ def main(argv=None) -> int:
             f"files={len(res['files']) + len(card_res['files'])}"
             f"{failed_part} -> {args.repo}:{args.tag}{suffix}"
         )
+        return 1 if failed else 0
     elif args.cmd == "gates":
         import json as _json
 

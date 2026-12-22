@@ -96,6 +96,7 @@ def impact_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[...,
     monkeypatch.setattr(
         "nba_model_publish.builders.merge_spm_coefficients", lambda *a, **k: order.append("spm-merge")
     )
+    monkeypatch.setattr("nba_model_publish.alignment.stamp", lambda *a: order.append("align"))
     cli._order_for_tests = order
 
     # The publish floors run against the BUILT assets; this builder is stubbed
@@ -157,7 +158,7 @@ def test_sidecar_merges_run_before_any_upload_and_never_on_a_plain_build(
     for flag in ("--publish", "--dry-run"):
         cli._order_for_tests.clear()
         impact_run(flag)
-        assert cli._order_for_tests == ["spm-merge", "card-merge", "upload", "upload"]
+        assert cli._order_for_tests == ["align", "spm-merge", "card-merge", "upload", "upload"]
 
 
 def test_dry_run_wins_over_publish(impact_run: Callable[..., list[bool]]) -> None:
@@ -211,6 +212,7 @@ def test_possessions_from_release_needs_the_game_logs(
     )
     impact_run("--possessions-from-release", "--raw-store-dir", "/store")
     cli._build_kwargs_for_tests["compile_season"](2024, "Playoffs")
+    assert callable(seen[0][1].pop("read"))
     assert seen == [(2024, {"repo": cli._REPO_DEFAULT, "season_type": "Playoffs"})]
     impact_run()
     assert cli._build_kwargs_for_tests["compile_season"] is None
@@ -273,3 +275,27 @@ def test_the_publish_floors_run_on_every_invocation(impact_run: Callable[..., li
     assert cli._gate_calls_for_tests == [[2024]]
     impact_run("--publish")
     assert cli._gate_calls_for_tests[-1] == [2024]
+
+
+def test_alignment_blocks_before_any_upload(impact_run, monkeypatch):
+    def mismatch(*args):
+        raise ValueError("release RAPM mismatch")
+
+    monkeypatch.setattr("nba_model_publish.alignment.stamp", mismatch)
+    for flag in ("--publish", "--dry-run"):
+        with pytest.raises(ValueError, match="RAPM mismatch"):
+            impact_run(flag)
+    assert cli._order_for_tests == []
+
+
+def test_partial_upload_withholds_card(impact_run, monkeypatch):
+    calls = []
+
+    def upload(*args, **kwargs):
+        calls.append(kwargs)
+        return {"failed": ["season"]}
+
+    monkeypatch.setattr(cli, "upload_artifacts", upload)
+    with pytest.raises(SystemExit, match="withholding card"):
+        impact_run("--publish")
+    assert len(calls) == 1
