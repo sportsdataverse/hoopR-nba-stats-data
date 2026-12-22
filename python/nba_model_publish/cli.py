@@ -13,7 +13,7 @@ Usage::
 
     python -m nba_model_publish upload \\
         --dir out/impact \\
-        --tag nba_player_impact \\
+        --tag impact-staging \\
         [--pattern "*.parquet"] \\
         [--repo sportsdataverse/sportsdataverse-data] \\
         [--dry-run]
@@ -30,8 +30,8 @@ passed; ``--dry-run`` plans the uploads without performing them and wins over
 recovery lines pass ``--publish`` explicitly — see
 ``scripts/P0_DROPLET_RUNBOOK.md``.
 
-``upload`` publishes an already-built directory without recomputing anything;
-that is its entire purpose, so it needs no ``--publish`` gate. With
+``upload`` publishes an already-built directory to a staging tag without
+recomputation. It cannot replace the canonical impact tag. With
 ``--dry-run`` it is fully network-free (hermetic).
 """
 
@@ -246,8 +246,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Read each season's possessions from the published nba_stats_possessions release instead of "
         "compiling them game by game. Seconds a season instead of minutes to hours, so a full-history "
-        "rebuild fits on a GitHub runner. The nightly does not use it: last night's games reach the release "
-        "later than the raw store.",
+        "rebuild fits on a GitHub runner. The nightly default fits this public snapshot with auto "
+        "lineups. An explicit lineup override uses the raw compiler.",
     )
     imp.add_argument(
         "--no-history",
@@ -577,19 +577,16 @@ def main(argv=None) -> int:
         # the publish rather than half-completing it. Runs on --dry-run too: the
         # merged files are part of the plan (the lines they print are the preview).
         from .alignment import stamp
-        from .builders import (
-            merge_model_card,
-            merge_spm_coefficients,
-            published_model_card,
-            published_spm_coefficients,
-        )
+        from .builders import CARD_NAME, SPM_SIDECAR_NAME, merge_model_card, merge_spm_coefficients
+        from .release_guard import ReleaseGuard
 
         seasons = [b["season"] for b in built]
         stamp(Path(args.out), seasons, args.repo, args.lineup_source, captured)
-        merge_spm_coefficients(
-            Path(args.out), seasons, published_spm_coefficients(args.repo, args.tag)
-        )
-        merge_model_card(Path(args.out), seasons, published_model_card(args.repo, args.tag))
+        out = Path(args.out)
+        guard = ReleaseGuard(args.repo, args.tag)
+        merge_spm_coefficients(out, seasons, guard.read(SPM_SIDECAR_NAME))
+        merge_model_card(out, seasons, guard.read(CARD_NAME))
+        guard.check(out, seasons, phase="data")
         res = upload_artifacts(
             args.out,
             args.tag,
@@ -604,6 +601,8 @@ def main(argv=None) -> int:
         if res.get("failed"):
             print(f"impact: data upload failed, withholding card: {res['failed']}")
             return 1
+        if not args.dry_run:
+            guard.check(out, seasons, phase="sidecars")
         card_res = upload_artifacts(
             args.out,
             args.tag,
@@ -616,6 +615,8 @@ def main(argv=None) -> int:
         )
         suffix = " (dry-run)" if args.dry_run else ""
         failed = card_res.get("failed") or []
+        if not args.dry_run and not failed:
+            guard.check(out, seasons, phase="finished")
         failed_part = f" failed={len(failed)}" if failed else ""
         print(
             f"publish: seasons={len(built)} rows={total_rows} "
@@ -661,6 +662,11 @@ def main(argv=None) -> int:
             Path(args.dir), _parse_seasons(args.seasons), published_model_card(args.repo, args.tag)
         )
     elif args.cmd == "d38-append":
+        if args.tag == gates.TAG and args.publish and not args.dry_run:
+            raise SystemExit(
+                "d38-append cannot replace stamped impact files. Build locally and use "
+                "upload with a separate tag, or run impact --publish for a full release."
+            )
         import io
 
         import polars as pl
@@ -776,6 +782,11 @@ def main(argv=None) -> int:
 
         return value_stages.run(args.cmd, args)
     elif args.cmd == "upload":
+        if args.tag == gates.TAG and not args.dry_run:
+            raise SystemExit(
+                "Generic upload cannot replace the impact release. Rerun impact --publish "
+                "for the affected seasons to validate data and merge both sidecars."
+            )
         res = upload_artifacts(
             args.artifacts_dir,
             args.tag,

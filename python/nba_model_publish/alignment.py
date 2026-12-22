@@ -164,5 +164,7 @@ def stamp(
             revision=revision,
             lineup_source=lineup_source,
         )
+        if captured is not None and entry["alignment"]["parity"]["differing_counts"]:
+            raise ValueError(f"season {year}: per-player possession counts differ from fit input")
         entry["alignment"]["fit_source"] = "release" if captured is not None else "raw-compile"
     path.write_text(json.dumps(card, indent=2, allow_nan=False), encoding="utf-8")

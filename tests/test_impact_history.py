@@ -28,3 +28,17 @@ def test_history_diagnostic_distinguishes_count_and_rating_gaps(tmp_path):
     assert fit["differing_counts"] == 2
     assert fit["max_gap"][1] > 0.1
     assert not fit["passes"]
+
+
+def test_existing_report_fails_before_reading_inputs(tmp_path, monkeypatch):
+    import sys
+
+    from nba_model_publish.history_audit import main
+
+    report = tmp_path / "audit.json"
+    report.write_text("original")
+    monkeypatch.setattr(sys, "argv", ["audit", "absent1", "absent2", str(report)])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert report.read_text() == "original"

@@ -45,9 +45,9 @@ def test_retained_release_matches(tmp_path, monkeypatch, year, players):
     monkeypatch.setattr(A, "release_bytes", lambda repo, tag, name: files[name].read_bytes())
     with pytest.raises(ValueError, match="changed before publication"):
         A.stamp(tmp_path, [year], "offline", "auto", {})
-    A.stamp(
-        tmp_path, [year], "offline", "auto", {p.stem: hashlib.sha256(p.read_bytes()).hexdigest()}
-    )
+    # These retained files came from a separate compile. Aggregate parity
+    # suffices only for that path, never for a fit claiming the same bytes.
+    A.stamp(tmp_path, [year], "offline", "auto", None)
     entry = json.loads(card.read_text())["seasons"][0]["alignment"]
     assert entry["sha256"] == {
         f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in (p, s, i)
@@ -55,3 +55,12 @@ def test_retained_release_matches(tmp_path, monkeypatch, year, players):
     assert entry["parity"]["passes"]
     assert entry["parity"]["players"] == players
     assert len(entry["game_ids"]) == 1230
+    if entry["parity"]["differing_counts"]:
+        with pytest.raises(ValueError, match="per-player possession counts"):
+            A.stamp(
+                tmp_path,
+                [year],
+                "offline",
+                "auto",
+                {p.stem: hashlib.sha256(p.read_bytes()).hexdigest()},
+            )

@@ -52,6 +52,8 @@ def main() -> None:
     parser.add_argument("report", type=Path, help="new JSON report path")
     parser.add_argument("--years", type=int, nargs="+", default=range(1997, 2027))
     args = parser.parse_args()
+    if args.report.exists():
+        parser.error(f"report already exists: {args.report}")
     rows = []
     for year in args.years:
         row = audit_year(args.public, args.retained, year)

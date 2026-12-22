@@ -88,13 +88,18 @@ def impact_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[...,
     monkeypatch.setattr(cli, "upload_artifacts", _fake_upload)
     # The stubbed builder writes no card, and the release read is network: record
     # the card merge instead (its own teeth live in tests/test_impact_gates.py).
-    monkeypatch.setattr("nba_model_publish.builders.published_model_card", lambda *a, **k: None)
+    from unittest.mock import Mock
+
+    guard = Mock()
+    guard.read.return_value = None
+    monkeypatch.setattr("nba_model_publish.release_guard.ReleaseGuard", lambda *a: guard)
+    cli._guard_for_tests = guard
     monkeypatch.setattr(
         "nba_model_publish.builders.merge_model_card", lambda *a, **k: order.append("card-merge")
     )
-    monkeypatch.setattr("nba_model_publish.builders.published_spm_coefficients", lambda *a, **k: None)
     monkeypatch.setattr(
-        "nba_model_publish.builders.merge_spm_coefficients", lambda *a, **k: order.append("spm-merge")
+        "nba_model_publish.builders.merge_spm_coefficients",
+        lambda *a, **k: order.append("spm-merge"),
     )
     monkeypatch.setattr("nba_model_publish.alignment.stamp", lambda *a: order.append("align"))
     cli._order_for_tests = order
@@ -183,7 +188,9 @@ def test_dry_run_wins_over_publish(impact_run: Callable[..., list[bool]]) -> Non
 # --- a one-season build starts from the published earlier seasons ---------------
 
 
-def test_a_build_after_1997_is_seeded_from_the_release(impact_run: Callable[..., list[bool]]) -> None:
+def test_a_build_after_1997_is_seeded_from_the_release(
+    impact_run: Callable[..., list[bool]],
+) -> None:
     """Without the history BOBAN is null and adj-RAPM has no prior: 2026 and 2027 shipped that way."""
     impact_run()
     history = cli._build_kwargs_for_tests["history"]
@@ -204,9 +211,9 @@ def test_an_empty_boban_season_is_not_published(
 
 def test_blank_boban_seasons_reads_the_built_files(tmp_path: Path) -> None:
     for season, value in ((1997, None), (2025, 1.5), (2026, None)):
-        pl.DataFrame({"boban_filtered_skill": pl.Series([value, None], dtype=pl.Float64)}).write_parquet(
-            tmp_path / f"nba_player_impact_{season}.parquet"
-        )
+        pl.DataFrame(
+            {"boban_filtered_skill": pl.Series([value, None], dtype=pl.Float64)}
+        ).write_parquet(tmp_path / f"nba_player_impact_{season}.parquet")
     assert blank_boban_seasons(tmp_path, [2026, 1997, 2025]) == [2026]
 
 
@@ -318,3 +325,44 @@ def test_partial_upload_fails_without_publishing_later_assets(
     assert "pattern" not in calls[0]
     if fail_on == 2:
         assert calls[1]["pattern"] == "*.json"
+
+
+def test_no_alternate_route_around_impact_preflight(tmp_path):
+    tag = ["--tag", "nba_player_impact"]
+    with pytest.raises(SystemExit, match="Generic upload"):
+        main(["upload", "--dir", str(tmp_path), *tag])
+    with pytest.raises(SystemExit, match="d38-append"):
+        main(
+            [
+                "d38-append",
+                "--built",
+                str(tmp_path),
+                "--out",
+                str(tmp_path),
+                "--seasons",
+                "2025",
+                "--publish",
+                *tag,
+            ]
+        )
+
+
+def test_guards_cover_both_upload_phases(impact_run):
+    impact_run("--publish")
+    checks = cli._guard_for_tests.check.call_args_list
+    assert [call.kwargs["phase"] for call in checks] == ["data", "sidecars", "finished"]
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+@pytest.mark.parametrize("args", [[], ["--lineup-source=pbp"], ["--lineup-source", "pbp"]])
+def test_nightly_preserves_explicit_lineup_source(args, monkeypatch):
+    monkeypatch.delenv("NBA_IMPACT_LINEUP_SOURCE", raising=False)
+    script = _read(REPO / "scripts/nightly_nba_impact.sh")
+    snippet = script[script.index('case " $* " in', script.index("Lineup source pinned")) :]
+    snippet = snippet[: snippet.index("esac") + 4] + "\n" + 'printf "%s\\n" "$@"'
+    actual = subprocess.check_output(
+        [shutil.which("bash"), "-c", snippet, "nightly", *args], text=True, timeout=60
+    )
+    assert actual.splitlines() == (
+        args or ["--lineup-source", "auto", "--possessions-from-release"]
+    )

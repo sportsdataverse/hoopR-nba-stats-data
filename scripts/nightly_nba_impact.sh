@@ -79,7 +79,7 @@ fi
 # correlation >= 0.998 vs the old release (sdv-py #818 measurement, 2026-10-12).
 # Changing this again means another full-history re-run in the new mode.
 case " $* " in
-  *" --lineup-source "*) ;;
+  *" --lineup-source "*|*" --lineup-source="*) ;;
   *)
     source="${NBA_IMPACT_LINEUP_SOURCE:-auto}"
     set -- "$@" --lineup-source "$source"

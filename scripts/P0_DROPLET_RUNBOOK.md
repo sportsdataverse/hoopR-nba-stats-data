@@ -167,9 +167,10 @@ multi-hour build whose output never reaches the tag — and exits 0.
   skipped — only the remainder refetches.
 - **Re-tune pace mid-run:** Ctrl-C, change `SDV_NBA_DELAY_S`, rerun. Env-only,
   no code changes.
-- **Died after build, before upload?** The upload runs once at the end. Recover
-  without recomputing:
-  `uv run python -m nba_model_publish upload --dir build_out/impact --tag nba_player_impact`
+- **Interrupted build or upload?** Rerun the same impact command with
+  `--publish` for every affected season. This repeats preflight, repairs the
+  data formats and merges both sidecars. Generic upload cannot repair or
+  overwrite the canonical impact release.
 
 Re-enable the R cron when done:
 

@@ -33,7 +33,23 @@ snapshot held 20 games beyond that date (0022600400 through 0022600419).
 Excluding 3,927 rows for those games matched all 499 players, both totals and
 the rating limits. That result cannot certify a later schedule.
 
-## Audit on 2026-12-22
+## Publishing safely
+
+On a direct release fit every player's possession counts must match.
+A separate raw compile can use different on-floor assignments. In that case
+the contract requires identical players, both aggregate totals, the same
+correlation and error limits, and records any individual count differences.
+
+The manual workflow serializes its runs. The nightly and manual workflows
+check release digests before data, before sidecars, and after both writes.
+A stale base or replacement asset fails the job. GitHub allows no atomic
+transaction across these tags. Avoid overlapping independent publishers.
+After a failed write or a concurrent run, reconcile all affected seasons
+together with `impact --publish`, including the preflight and both sidecars.
+Generic upload and D38 append cannot replace the canonical release. Stage
+D38 changes locally and upload to a separate tag if needed.
+
+## Audit before the 2026-12-22 20:28 UTC refresh
 
 Hold schedule, ratings, calculation code and NBA ridge penalty
 (2682.6957952797247) fixed and swap only the possessions. Use the end year.
@@ -105,3 +121,13 @@ No penalty tuning or player substitutions were used. Without the original
 training inputs these observations cannot establish a unique historical
 cause. Compare game-level lineups against the producer archives and reproduce
 the complete fit before proposing a correction.
+
+## After the 2026-12-22 refresh
+
+A second check of 93 SHA-256 verified files found all 31 fits through
+2026–27 now matched, with zero player-count differences and maximum rating
+error below 6e-15. The active season now includes the Dec 20–21 games.
+Coverage still blocks three historical seasons. Possession points disagree
+with the schedule for 0029600070, 0029600332, 0029600370 and 0020300778.
+Game 0021201214 has no possession rows. Resolve those source differences
+before including the affected years in a complete republication.

@@ -26,6 +26,26 @@ def coverage(
     played = played.drop_nulls(["home_pts", "away_pts"])
     if played.is_empty() or played["game_date"].null_count():
         raise ValueError("expected dated regular games with final scores")
+    # A game ID alone also matches a truncated capture. Check each team's
+    # points independently, so swaps cannot cancel across the game.
+    scores = possessions.group_by("game_id", "offense_team_id").agg(
+        pl.col("points").sum().alias("points"),
+        pl.col("points").null_count().alias("nulls"),
+    )
+    incomplete = set()
+    for side in ("home", "away"):
+        totals = played.join(
+            scores,
+            left_on=["game_id", f"{side}_team_id"],
+            right_on=["game_id", "offense_team_id"],
+            how="left",
+        )
+        bad = totals.filter(
+            pl.col("points").is_null()
+            | (pl.col("nulls") > 0)
+            | (pl.col("points") != pl.col(f"{side}_pts"))
+        )
+        incomplete.update(bad["game_id"])
     dates = dict(played.select("game_id", "game_date").iter_rows())
     if through is not None:
         through = dt.date.fromisoformat(through).isoformat()
@@ -41,6 +61,7 @@ def coverage(
         "cutoff": end,
         "game_ids": games,
         "missing_games": sorted(eligible - observed),
+        "incomplete_games": sorted(incomplete & eligible & observed),
         "unscheduled_games": sorted(observed - dates.keys()),
         "later_games": sorted(dates.keys() - eligible),
     }
@@ -48,7 +69,9 @@ def coverage(
 
 def check_coverage(info: dict) -> None:
     excluded = {
-        k: info[k] for k in ("missing_games", "unscheduled_games", "later_games") if info[k]
+        k: info[k]
+        for k in ("missing_games", "incomplete_games", "unscheduled_games", "later_games")
+        if info[k]
     }
     if excluded or not info["game_ids"]:
         raise ValueError(f"partial regular-season coverage: {excluded}")
@@ -77,8 +100,8 @@ def main() -> None:
             {
                 **info,
                 "excluded_rows": rows.height - matched.height,
-                "all_rows": compare(rows, i),
-                "common_date": compare(matched, i),
+                "all_rows": compare(rows, i) if rows.height else None,
+                "common_date": compare(matched, i) if matched.height else None,
             },
             indent=2,
             allow_nan=False,
