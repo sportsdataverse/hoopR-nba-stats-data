@@ -142,7 +142,8 @@ must come from a trusted snapshot, never from hashing the files being checked.
 
 ```sh
 PYTHONPATH=python uv run --frozen python -m nba_model_publish.rehearse snapshot digests.json 2027 pilot
-# From the sportsdataverse-py checkout, with the absolute folder from above
+# In a separate sportsdataverse-py checkout at 4baa610a9cb7c7359804d90562a67074d8587dd8
+# The producer SDK pin predates this reader. Keep that pin unchanged.
 python -m tools.verified_nba_release /absolute/path/to/pilot 2027
 ```
 

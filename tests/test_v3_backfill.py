@@ -433,3 +433,31 @@ def test_main_exits_nonzero_when_an_earlier_season_failed(tmp_path: Path, monkey
 def test_main_passes_allow_unpinned_cache_through(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert _main_kwargs(tmp_path / "a", monkeypatch)["allow_unpinned"] is False
     assert _main_kwargs(tmp_path / "b", monkeypatch, "--allow-unpinned-cache")["allow_unpinned"] is True
+
+
+def test_cancelled_game_invalidates_pre_rule_checkpoint(tmp_path: Path) -> None:
+    staging = tmp_path / "staging"
+    cache = tmp_path / "cache"
+    paths = vb.season_paths(staging, 2013)
+    staging.mkdir()
+    for path in paths.values():
+        path.touch()
+    # Real published 0-0 row and a pre-rule checkpoint under the same SDK.
+    historical = pl.read_parquet(FIXTURE_RAW.parent / "game_disputes/schedule.parquet")
+    old = historical.filter(pl.col("game_id") == "0021201214")
+    assert old.select("home_pts", "away_pts").row(0) == (0, 0)
+    old.write_parquet(paths["schedule"])
+    key = cache_key(IDENT)
+    vb.summary_path(staging, 2013).write_text(
+        json.dumps(_summary(season=2013, cache_key=key)), encoding="utf-8"
+    )
+    assert not vb.season_done(staging, 2013, key)
+    for force in (False, True):
+        if force:
+            old.write_parquet(paths["schedule"])
+        result = vb.build_season(FIXTURE_RAW, 2013, staging, cache, rebuild=force, identity=IDENT)
+        assert result["status"] == "built"
+        assert vb.season_done(staging, 2013, key)
+        schedule = pl.read_parquet(paths["schedule"].read_bytes())
+        assert schedule.select("home_pts", "away_pts").row(0) == (None, None)
+        assert vb.build_season(FIXTURE_RAW, 2013, staging, cache, identity=IDENT)["status"] == "skipped"
