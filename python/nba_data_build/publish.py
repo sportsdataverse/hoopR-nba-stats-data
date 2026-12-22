@@ -51,6 +51,47 @@ def _release_digests(tag: str, repo: str, run: Runner) -> Optional[dict[str, str
     return dict(ln.split("\t", 1) for ln in (out or "").splitlines() if "\t" in ln)
 
 
+def _clear_unfinished(tag: str, repo: str, name: str, run: Runner) -> bool:
+    """Delete the half-uploaded asset *name* of *tag*, if any; True when one was deleted.
+
+    An upload GitHub drops midway leaves an asset in state ``starter``: it downloads
+    as a 404, the release object (and so ``--clobber``) does not list it, and it makes
+    every later upload of that name fail. Only the assets listing shows it.
+    """
+    try:
+        rid = run(["api", f"repos/{repo}/releases/tags/{tag}", "--jq", ".id"]).strip()
+        if not rid.isdigit():
+            return False
+        listing = run(
+            [
+                "api",
+                "--paginate",
+                f"repos/{repo}/releases/{rid}/assets?per_page=100",
+                "--jq",
+                r'.[] | select(.state != "uploaded") | "\(.id)\t\(.name)"',
+            ]
+        )
+        ids = [ln.split("\t")[0] for ln in listing.splitlines() if ln.split("\t")[1:] == [name]]
+        for asset_id in ids:
+            run(["api", "-X", "DELETE", f"repos/{repo}/releases/assets/{asset_id}"])
+    except subprocess.CalledProcessError as exc:
+        print(f"WARNING: could not clear {name}: {exc.stderr or exc}", file=sys.stderr)
+        return False
+    return bool(ids)
+
+
+def _upload(path: Path, tag: str, repo: str, run: Runner, attempts: int = 3) -> None:
+    """Upload one asset, again only after clearing a half-uploaded copy of it."""
+    for attempt in range(1, attempts + 1):
+        try:
+            run(["release", "upload", tag, str(path), "--repo", repo, "--clobber"])
+            return
+        except subprocess.CalledProcessError:
+            if attempt == attempts or not _clear_unfinished(tag, repo, path.name, run):
+                raise
+            print(f"{path.name}: cleared a half-uploaded asset, uploading again", file=sys.stderr)
+
+
 def _sha256(path: Path) -> str:
     with open(path, "rb") as fh:
         return "sha256:" + hashlib.file_digest(fh, "sha256").hexdigest()
@@ -251,10 +292,13 @@ def upload_artifacts(
                 skipped.append(f.name)
                 continue
             try:
-                run(["release", "upload", tag, str(f), "--repo", repo, "--clobber"])
+                _upload(f, tag, repo, run)
                 uploaded.append(f.name)
             except subprocess.CalledProcessError as exc:
-                print(f"WARNING: upload failed for {f.name}: {exc}", file=sys.stderr)
+                print(
+                    f"WARNING: upload failed for {f.name}: {exc} {exc.stderr or ''}".rstrip(),
+                    file=sys.stderr,
+                )
                 failed.append(f.name)
                 sibling_failed = True
     if skipped:
