@@ -258,7 +258,8 @@ def release_possessions(
     ).unique("game_id")
     newest = games["game_date"].max()
     today = _today()
-    live = season == today.year + (today.month >= 10) and games.height < FULL_SEASON_GAMES
+    current = season == today.year + (today.month >= 10)
+    live = current and games.height < FULL_SEASON_GAMES
     # The playoffs end in June with the season still the newest one: only the regular season must be fresh.
     if live and season_type == "Regular Season" and (today - newest).days > MAX_LOG_AGE_DAYS:
         raise ValueError(
@@ -281,17 +282,16 @@ def release_possessions(
     have, gone = split()
     # The release may lag by the latest game days; any other missing game is a data fault, whatever the store has.
     last, days = have["game_date"].max(), gone["game_date"].unique()
-    lags = bool(
-        live and gone.height and last is not None and days.min() >= last and days.len() <= TAIL_GAME_DAYS
-    )
-    if build_game and lags:
+    lags = bool(gone.height and last is not None and days.min() >= last and days.len() <= TAIL_GAME_DAYS)
+    # `current`, not `live`: the final night's games are logged before the release holds them, too.
+    if build_game and current and lags:
         built = _built_games(gone["game_id"].sort().to_list(), build_game, log)
         if built:
             poss = pl.concat([poss, *built], how="diagonal_relaxed")
             have, gone = split()
     if gone.height:
         days = gone["game_date"].unique().sort()
-        if not lags:
+        if not (live and lags):
             raise ValueError(
                 f"season {season}: {gone.height} logged games have no possessions in {repo}:{tag}, the first "
                 f"{days[0]} and the latest {days[-1]}"

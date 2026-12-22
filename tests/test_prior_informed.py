@@ -389,6 +389,21 @@ def test_release_possessions_rate_through_the_day_before_the_first_broken_one(da
     assert got["game_date"].max() == dt.date(2014, 11, 5)
 
 
+def test_release_possessions_build_the_final_night(data, monkeypatch):
+    """The log is full on the season's last night: the games are still built, but all of them must be."""
+    logged = data["poss"].filter(pl.col("season") == 2015)["game_id"].n_unique()
+    monkeypatch.setattr(P, "FULL_SEASON_GAMES", logged)
+    behind = _without(data, pl.col("game_date") == dt.date(2014, 11, 7))
+    got = _release(data, monkeypatch, behind, build_game=_build_game(data, []))
+    assert got["game_date"].max() == dt.date(2014, 11, 7)
+    with pytest.raises(ValueError, match="1 logged games have no possessions"):
+        _release(data, monkeypatch, behind, build_game=_build_game(data, [], (_night(data)[0], _raise)))
+    calls = []  # an earlier season is never filled from the store
+    with pytest.raises(ValueError, match="logged games have no possessions"):
+        _release(data, monkeypatch, behind, dt.date(2016, 1, 1), build_game=_build_game(data, calls))
+    assert not calls
+
+
 @pytest.mark.parametrize("why", ["gap", "long tail"])
 def test_release_possessions_do_not_paper_over_a_stopped_publish(data, monkeypatch, why):
     """More than the latest game days missing is the release's fault: fail, whatever the store holds."""

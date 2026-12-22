@@ -113,7 +113,8 @@ jobs:
       # `main` can still be yesterday's log. A commit's files never change, so read the pushed commit.
       - name: Resolve the raw store
         env:
-          RAW_REF: ${{ inputs.raw_ref || github.event.client_payload.sha || 'main' }}
+          # A raw push names its commit; one that does not is refused, not read as `main`.
+          RAW_REF: ${{ inputs.raw_ref || github.event.client_payload.sha || (github.event_name == 'repository_dispatch' && 'missing' || 'main') }}
         run: |
           if [[ "$RAW_REF" != main && ! "$RAW_REF" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::raw_ref must be main or a full commit sha"; exit 1
