@@ -719,7 +719,7 @@ def test_skip_empty_capture_returns_none_only_for_a_readable_zero_row_capture(tm
     assert B.skip_empty_capture(lambda s, **kw: frame, empty, "Regular Season")(2026) is frame
 
 
-def _cli_current_impact(monkeypatch, tmp_path, store, today="2026-10-20"):
+def _cli_current_impact(monkeypatch, tmp_path, store, today="2026-10-20", extra=()):
     """Run the real CLI with the real (read-only) compile_nba_season; only the filter build and the upload
     are stubbed, and the date is fixed, so this checks what the CLI hands the build and what it does with
     an empty result."""
@@ -741,7 +741,7 @@ def _cli_current_impact(monkeypatch, tmp_path, store, today="2026-10-20"):
     monkeypatch.setattr(CLI, "upload_artifacts", no_upload)
     out = ["--out", str(tmp_path / "out"), "--cache-dir", str(tmp_path / "c")]
     argv = ["current-impact", "--seasons", "2027", *out, "--raw-store-dir", store, "--publish"]
-    return CLI.main(argv), seen
+    return CLI.main([*argv, *extra]), seen
 
 
 def test_cli_current_impact_skips_a_season_with_no_games_yet(monkeypatch, tmp_path, capsys):
@@ -751,22 +751,34 @@ def test_cli_current_impact_skips_a_season_with_no_games_yet(monkeypatch, tmp_pa
     assert "nothing to publish" in capsys.readouterr().out
 
 
-def test_cli_current_impact_fails_when_the_log_is_still_empty_past_its_due_date(
-    monkeypatch, tmp_path, capsys
+@pytest.mark.parametrize(("today", "code"), [("2026-10-20", 0), ("2026-12-01", 1)])
+def test_cli_current_impact_from_the_release_reads_an_empty_log_the_same_way(
+    monkeypatch, tmp_path, today, code
 ):
-    """The weekly cron never runs in October: an empty log in December is a data fault, so exit 1."""
+    """--possessions-from-release: a 0-row log is "not started", and a data fault past its due date."""
     store = _store_with_log(tmp_path / "store", 2027, "regular-season", _EMPTY_LOG)
-    rc, seen = _cli_current_impact(monkeypatch, tmp_path, store, today="2026-12-01")
-    assert rc == 1 and seen["compiled"] == {2027: None}
-    assert "FAILED" in capsys.readouterr().out
+    extra = ["--possessions-from-release"]
+    rc, seen = _cli_current_impact(monkeypatch, tmp_path, store, today=today, extra=extra)
+    assert rc == code and seen["compiled"] == {2027: None}
 
 
-def test_cli_current_impact_still_fails_on_a_missing_capture(monkeypatch, tmp_path):
+@pytest.mark.parametrize("extra", [[], ["--possessions-from-release"]])
+def test_cli_current_impact_still_fails_on_a_missing_capture(monkeypatch, tmp_path, extra):
     from sportsdataverse.errors import RawStoreMissError
 
     (tmp_path / "store").mkdir()
     with pytest.raises(RawStoreMissError):
-        _cli_current_impact(monkeypatch, tmp_path, str(tmp_path / "store"))
+        _cli_current_impact(monkeypatch, tmp_path, str(tmp_path / "store"), extra=extra)
+
+
+def test_cli_current_impact_fails_when_the_log_is_still_empty_past_its_due_date(
+    monkeypatch, tmp_path, capsys
+):
+    """An empty log in December is a data fault, so exit 1."""
+    store = _store_with_log(tmp_path / "store", 2027, "regular-season", _EMPTY_LOG)
+    rc, seen = _cli_current_impact(monkeypatch, tmp_path, store, today="2026-12-01")
+    assert rc == 1 and seen["compiled"] == {2027: None}
+    assert "FAILED" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

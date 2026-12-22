@@ -9,6 +9,7 @@ import numpy as np
 import polars as pl
 import pytest
 from nba_model_publish import prior_informed as P
+from sportsdataverse.errors import RawStoreMissError
 from sportsdataverse.nba import nba_box_logs
 from sportsdataverse.nba.nba_box_prior import BOX_PRIOR_FEATURES, apply_box_prior
 from sportsdataverse.nba.nba_current_impact import CURRENT_IMPACT_SCHEMA
@@ -113,7 +114,11 @@ def test_current_impact_build(data, models, tmp_path):
     (res,) = _build(data, models, tmp_path)
     out = pl.read_parquet(res["path"])
     assert res["rows"] == out.height > 0
-    assert out["as_of"].unique().sort().to_list() == [dt.date(2014, 10, 28), dt.date(2014, 11, 4)]
+    # weekly, then the day after the latest game (Nov 7)
+    days = [dt.date(2014, 10, 28), dt.date(2014, 11, 4), dt.date(2014, 11, 8)]
+    assert out["as_of"].unique().sort().to_list() == days
+    newest = out.filter(pl.col("as_of") == days[-1])
+    assert newest["last_game_date"].max() == dt.date(2014, 11, 7)
     assert out["season"].unique().to_list() == [
         2015
     ]  # opening night too (its last games are 2014's)
@@ -175,8 +180,12 @@ def test_current_impact_skips_the_newest_season_with_no_games_yet(data, models, 
     full = P.build_nba_current_impact(
         [2014, 2015], tmp_path / "full", compile_season=_compile_with_no_games(data, set()), **kw
     )
-    # 2014's file holds the same ratings with or without 2015 in the run (the filter never reads ahead)
+    # 2014's weekly ratings are the same with or without 2015 in the run (the filter never reads ahead); as the
+    # newest season it also has the day after its last game
     got, ref = (pl.read_parquet(r[0]["path"]).sort("as_of", "player_id") for r in (res, full))
+    extra = got.filter(~pl.col("as_of").is_in(ref["as_of"].unique().implode()))
+    assert extra["as_of"].unique().to_list() == [dt.date(2014, 4, 17)]
+    got = got.join(extra, on="as_of", how="anti", maintain_order="left")
     assert got.height == ref.height > 0
     np.testing.assert_allclose(got["current_impact"], ref["current_impact"], rtol=0, atol=1e-12)
 
@@ -229,6 +238,71 @@ def test_current_impact_raises_when_an_earlier_season_has_no_games(data, models,
 def test_current_impact_needs_a_model_for_every_filter_season(data, models, tmp_path):
     with pytest.raises(ValueError, match="no box prior model"):
         _build(data, {k: v for k, v in models.items() if k != 2015}, tmp_path)
+
+
+def _release(data, monkeypatch, poss=None, today=dt.date(2014, 11, 8), season=2015):
+    """``release_possessions`` over the fixture: its possessions as the release file, its log as the store's."""
+    monkeypatch.setattr(P, "_today", lambda: today)
+    asked = []
+
+    def read(repo, tag, name):
+        asked.append((repo, tag, name))
+        f = data["poss"] if poss is None else poss
+        return f.filter(pl.col("season") == season).drop("game_date")  # the release has no game_date
+
+    out = P.release_possessions(season, _fetches(data)["leaguegamelog"], repo="o/r", read=read)
+    assert asked == [("o/r", "nba_stats_possessions", f"nba_possessions_{season}")]
+    return out
+
+
+def test_release_possessions_match_the_compiled_season(data, monkeypatch):
+    """The release rows, dated from the log, are the compiled season's."""
+    want = data["poss"].filter(pl.col("season") == 2015)
+    got = _release(data, monkeypatch)
+    assert got.select(want.columns).equals(want)
+
+
+def _without(data, cond):
+    return data["poss"].filter(~((pl.col("season") == 2015) & cond))
+
+
+def test_release_possessions_rate_through_the_last_complete_day(data, monkeypatch, capsys):
+    """Possessions a day behind the log: the whole partly-covered day is left out, with a warning."""
+    last = dt.date(2014, 11, 7)
+    games = data["poss"].filter(pl.col("game_date") == last)["game_id"].unique().sort()
+    assert games.len() > 1
+    got = _release(data, monkeypatch, _without(data, pl.col("game_id") == games[0]))
+    assert got["game_date"].max() == last - dt.timedelta(days=1)
+    assert "::warning::season 2015: 1 logged games" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("why", ["gap", "long tail", "finished season"])
+def test_release_possessions_refuse_missing_games(data, monkeypatch, why):
+    today = dt.date(2014, 11, 8)
+    if why == "gap":  # one game missing in the middle of the season
+        gid = data["poss"].filter(pl.col("game_date") == dt.date(2014, 11, 1))["game_id"][0]
+        cond = pl.col("game_id") == gid
+    else:
+        cond = pl.col("game_date") >= dt.date(2014, 11, 5 if why == "long tail" else 7)
+        today = today if why == "long tail" else dt.date(2016, 1, 1)
+    with pytest.raises(ValueError, match="logged games have no possessions"):
+        _release(data, monkeypatch, _without(data, cond), today)
+
+
+def test_release_possessions_refuse_a_stale_log_and_unlogged_games(data, monkeypatch):
+    with pytest.raises(ValueError, match="newest game in leaguegamelog is 2014-11-07, 11 days ago"):
+        _release(data, monkeypatch, today=dt.date(2014, 11, 18))
+    assert _release(data, monkeypatch, today=dt.date(2014, 11, 17)).height  # the All-Star break is shorter
+    extra = data["poss"].with_columns(pl.col("game_id").str.replace("^00214000", "00214009"))
+    with pytest.raises(ValueError, match="not in the leaguegamelog"):
+        _release(data, monkeypatch, extra)
+
+
+def test_release_possessions_before_opening_night_is_a_store_miss(data, monkeypatch):
+    """A log captured with 0 rows: ``skip_empty_capture`` reads this as "not started"."""
+    log = data["logs"][("2014-15", "T")].clear()
+    with pytest.raises(RawStoreMissError):
+        P.release_possessions(2015, lambda **kw: log, repo="o/r", read=None)
 
 
 def test_append_d38_keeps_every_published_column(tmp_path):

@@ -1,0 +1,112 @@
+name: NBA Current Impact (daily in season)
+
+# Daily in-season publisher for the `nba_current_impact` release (BB-D39): the Kalman
+# filter over the per-season box prior, rebuilt for the season in progress and uploaded.
+# Owner decision 2026-12-22 (NM-0575): "Every night from now on", replacing the weekly
+# droplet cron of scripts/weekly_nba_current_impact.sh. The file keeps its weekly as-of
+# dates (opening night, then every 7 days) and adds the day after the latest game, so a
+# daily run moves the newest date forward. The WNBA twin is
+# wehoop-wnba-stats-data/.github/workflows/daily_wnba_current_impact.yml.
+#
+# No stats.nba.com calls. Every input is already on GitHub: the leaguegamelog, playerindex
+# and leaguedashplayerbiostats captures from the committed hoopR-nba-stats-raw store over
+# raw.githubusercontent.com, the possessions from the `nba_stats_possessions` release
+# (--possessions-from-release) and the box prior models from models/box_prior_v2.json. A
+# missing capture fails the run; nothing falls back to a live fetch.
+#
+# Each run rebuilds the season from the 2006 start of the filter (about 7 minutes and 7 GB),
+# so a missed day loses nothing. It fails rather than publish when a logged game has no
+# possessions (the latest two game days excepted: it then rates through the day before) or
+# when the season's newest logged game is more than 10 days old.
+#
+# Release only, no commit. An unchanged file is not uploaded again.
+#
+# Each new season needs its record in models/box_prior_v2.json first
+# (scripts/export_box_prior_models.py OUT --next YEAR). 2027 is in the file.
+
+concurrency:
+  group: ${{ github.repository }}-current-impact
+  cancel-in-progress: false   # a cancelled run can leave the release tag half-uploaded
+
+on:
+  schedule:
+    # 16:30 UTC = 11:30 AM EST / 12:30 PM EDT: after the raw refresh (08:00 and 09:00 ET) and the
+    # droplet's 10:15 ET possessions publish. Opening night through April: the regular season
+    # ends mid-April and nothing moves after it.
+    - cron: '30 16 20-31 10 *'
+    - cron: '30 16 * 11,12 *'
+    - cron: '30 16 * 1-4 *'
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'END year (2027 = 2026-27) or an inclusive range such as 2025:2026. Default: the current season.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build and plan the uploads without publishing'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH_REPO: sportsdataverse/sportsdataverse-data
+  NBA_RAW_STORE: https://raw.githubusercontent.com/sportsdataverse/hoopR-nba-stats-raw/main/nba_stats/json
+  # A schedule event has no inputs, so it publishes; a dispatch defaults to a dry run.
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+
+jobs:
+  current_impact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            models
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - name: Sync deps
+        run: uv sync --frozen
+
+      # NBA seasons are END years and roll over in October.
+      - name: Resolve seasons
+        env:
+          # Via env, not `${{ }}` inline in the script: a dispatch input
+          # interpolated straight into `run:` is a shell-injection sink.
+          SEASONS_INPUT: ${{ inputs.seasons }}
+        run: |
+          if [ -n "$SEASONS_INPUT" ]; then
+            SEASONS="$SEASONS_INPUT"
+          else
+            YEAR=$(date -u +%Y)
+            if [ "$(date -u +%-m)" -ge 10 ]; then SEASONS=$((YEAR + 1)); else SEASONS=$YEAR; fi
+          fi
+          echo "SEASONS=$SEASONS" >> "$GITHUB_ENV"
+          echo "building nba_current_impact for seasons: $SEASONS (dry run: $DRY_RUN)"
+
+      - name: Build + publish nba_current_impact
+        working-directory: python
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then MODE=--dry-run; else MODE=--publish; fi
+          uv run --no-sync python -m nba_model_publish current-impact \
+            --seasons "$SEASONS" \
+            --out "$RUNNER_TEMP/current_impact" \
+            --raw-store-dir "$NBA_RAW_STORE" \
+            --possessions-from-release \
+            --repo "$PUBLISH_REPO" \
+            --tag nba_current_impact \
+            "$MODE"

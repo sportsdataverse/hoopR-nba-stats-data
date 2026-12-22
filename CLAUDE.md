@@ -53,8 +53,11 @@ bash scripts/run_impact_backfill.sh        # nba_player_impact full-history back
 #   (reads the committed raw store + a FULL possession cache: set SDV_PY_NBA_CACHE_DIR; the script warns if either is missing)
 bash scripts/run_impact_backfill.sh 2025 --publish   # ...and upload to the release (deliberate)
 bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only, no commit
-python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --raw-store-dir <raw>/nba_stats/json   # BB-D39 weekly current rating, BUILD-ONLY (--publish uploads nba_current_impact)
-bash scripts/weekly_nba_current_impact.sh --dry-run   # current season of the above, plan only (droplet cron `0 15 * 1-6,11,12 2` ET passes --publish; release only, no commit)
+python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --raw-store-dir <raw>/nba_stats/json   # BB-D39 current rating, BUILD-ONLY (--publish uploads nba_current_impact)
+#   published daily in season by .github/workflows/daily_nba_current_impact.yml (16:30 UTC, Oct 20-Apr; release only, no commit):
+#   the same command with --possessions-from-release and an https raw store, so no checkout of the raw repo. Dispatch it by hand
+#   with `seasons` / `dry_run` (default true) to rebuild an earlier season.
+bash scripts/weekly_nba_current_impact.sh --dry-run   # the same build from a local raw store on the droplet, plan only; its Tuesday cron is superseded by the workflow
 python -m nba_model_publish d38-append --seasons 1997:2026 --built out/impact --out out/d38   # BB-D38 columns onto the published seasons (--publish)
 bash scripts/nightly_nba_impact.sh 2026 --publish    # ...publish AND commit the artifacts
 bash scripts/run_value_stages.sh --dry-run           # value stages 10-13 (shot/tracking value, playtype, play context), offline; current season: full build + card, plans the upload, uploads nothing

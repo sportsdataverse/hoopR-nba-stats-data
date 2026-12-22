@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Weekly current-season nba_current_impact (BB-D39): build and publish.
+# Current-season nba_current_impact (BB-D39) from a local raw store: build and publish.
 #
-# The product is one row per player per as-of date: opening night and every 7 days
-# after it (Tuesdays in 2026-27), each from the games BEFORE that date. Each run
+# Superseded as a schedule by .github/workflows/daily_nba_current_impact.yml, which
+# publishes the same file every day in season (owner decision 2026-12-22). Kept to run
+# the build by hand from the droplet's raw store; the Tuesday cron below is to be removed.
+#
+# The product is one row per player per as-of date: opening night, every 7 days
+# after it (Tuesdays in 2026-27) and the day after the latest game, each from the
+# games BEFORE that date. Each run
 # rebuilds the whole season up to today, so a missed week loses nothing; the next
 # run writes every as-of date again.
 #
@@ -11,7 +16,7 @@
 # heavy in CPU and memory (the box-prior filter compiles every season from 2006),
 # so the cron runs it under a memory cap and outside the 10:00-14:10 ET window.
 #
-# Cron (droplet, ET): 0 15 * 1-6,11,12 2 -- Tuesday afternoon, after the 08:00 raw
+# Old cron (droplet, ET): 0 15 * 1-6,11,12 2 -- Tuesday afternoon, after the 08:00 raw
 # capture has stored Monday's games. Late-October Tuesdays are skipped on purpose:
 # a day-of-month field would OR with the weekday and run daily. The first November
 # run writes the October as-of dates too.
