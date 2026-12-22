@@ -602,7 +602,8 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
         )
         if res.get("failed"):
-            raise SystemExit(f"impact: data upload failed, withholding card: {res['failed']}")
+            print(f"impact: data upload failed, withholding card: {res['failed']}")
+            return 1
         card_res = upload_artifacts(
             args.out,
             args.tag,
@@ -614,7 +615,7 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
         )
         suffix = " (dry-run)" if args.dry_run else ""
-        failed = list(res.get("failed") or []) + list(card_res.get("failed") or [])
+        failed = card_res.get("failed") or []
         failed_part = f" failed={len(failed)}" if failed else ""
         print(
             f"publish: seasons={len(built)} rows={total_rows} "
@@ -783,4 +784,5 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
         )
         _print_result(res, args.repo, args.tag, args.dry_run)
+        return 1 if res.get("failed") else 0
     return 0

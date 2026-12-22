@@ -121,6 +121,19 @@ def impact_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[...,
 # --- the default is non-publishing -------------------------------------------
 
 
+def test_a_failed_upload_fails_the_run(
+    impact_run: Callable[..., list[bool]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """2026-12-22: the 31-season run was green with 2008's parquet not uploaded."""
+    monkeypatch.setattr(
+        cli,
+        "upload_artifacts",
+        lambda *a, **k: {"uploaded": 1, "files": ["x", "y"], "failed": ["y"]},
+    )
+    assert main(["impact", "--seasons", "2024", "--out", str(tmp_path), "--publish"]) == 1
+    assert main(["upload", "--dir", str(tmp_path), "--tag", "t"]) == 1
+
+
 def test_default_never_reaches_the_upload_path(
     impact_run: Callable[..., list[bool]], capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -288,14 +301,20 @@ def test_alignment_blocks_before_any_upload(impact_run, monkeypatch):
     assert cli._order_for_tests == []
 
 
-def test_partial_upload_withholds_card(impact_run, monkeypatch):
+@pytest.mark.parametrize("fail_on", [1, 2])
+def test_partial_upload_fails_without_publishing_later_assets(
+    impact_run, monkeypatch, tmp_path, fail_on
+):
     calls = []
 
     def upload(*args, **kwargs):
         calls.append(kwargs)
-        return {"failed": ["season"]}
+        failed = ["asset"] if len(calls) == fail_on else []
+        return {"uploaded": int(not failed), "files": ["asset"], "failed": failed}
 
     monkeypatch.setattr(cli, "upload_artifacts", upload)
-    with pytest.raises(SystemExit, match="withholding card"):
-        impact_run("--publish")
-    assert len(calls) == 1
+    assert main(["impact", "--seasons", "2024", "--out", str(tmp_path), "--publish"]) == 1
+    assert len(calls) == fail_on
+    assert "pattern" not in calls[0]
+    if fail_on == 2:
+        assert calls[1]["pattern"] == "*.json"
