@@ -321,6 +321,19 @@ def schedule_from_gamelog(raw_root: Union[str, Path], season_end: int) -> pl.Dat
             rec[f"{side}_wl"] = s["wl"]
         if home is not None:
             rec["matchup"] = home["matchup"] or None
+        # The league kept an unplayed 0-0 in both team logs after the
+        # cancellation. Keep the scheduled fixture, with no final score.
+        # https://pr.nba.com/pacers-celtics-game-canceled/
+        if (
+            gid == "0021201214"
+            and season_end == 2013
+            and rec["game_date"] == "2013-04-16"
+            and rec.get("home_team_id") == 1610612738
+            and rec.get("away_team_id") == 1610612754
+            and len(sides) == 2
+            and all(s["pts"] == 0 and s["wl"] is None for s in sides)
+        ):
+            rec["home_pts"] = rec["away_pts"] = None
 
     rows_out = [
         {k: g.get(k) for k in _SCHEDULE_SCHEMA}
