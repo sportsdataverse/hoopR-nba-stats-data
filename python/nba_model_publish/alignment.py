@@ -19,6 +19,7 @@ from sportsdataverse.nba.nba_player_factor_rapm import nba_factor_rapm_rows
 from sportsdataverse.nba.nba_rapm import RAPM_PENALTY, nba_rapm
 
 from .builders import CARD_NAME
+from .coverage import check_coverage, coverage
 from .prior_informed import POSSESSIONS_TAG, release_bytes
 
 
@@ -98,9 +99,8 @@ def manifest(
         if frame["season"].unique().to_list() != [year]:
             raise ValueError(f"wrong end year for {year}")
     rows = nba_factor_rapm_rows(p, s, "regular-season")
-    games = s.filter(pl.col("season_type") == "regular-season").join(
-        rows.select("game_id").unique(), on="game_id", how="semi"
-    )
+    games = coverage(p, s)
+    check_coverage(games)
     parity = compare(rows, i)
     if not parity["passes"]:
         raise ValueError(f"season {year}: release RAPM mismatch: {parity}")
@@ -116,8 +116,7 @@ def manifest(
                 ("player_impact", impact),
             )
         },
-        "cutoff": str(games["game_date"].max()),
-        "game_ids": sorted(games["game_id"]),
+        **games,
         "lineup_source": lineup_source,
         "producer_revision": revision,
         "penalty": RAPM_PENALTY["00"],
