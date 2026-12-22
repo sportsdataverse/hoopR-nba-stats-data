@@ -110,7 +110,8 @@ git push -u origin fix/nba-player-impact-schema-season-type && gh pr create --ba
 
 ```bash
 cd /mnt/sdv_repos/hoopR-nba-stats-data/python
-uv run python -m nba_model_publish upload --dir build_out/impact --tag nba_player_impact
+# Repeat the original validated build with its seasons and capture source.
+uv run python -m nba_model_publish impact --seasons "$SEASONS" --raw-store-dir "$RAW_STORE_DIR" --possessions-from-release --out build_out/impact --publish
 gh release view nba_player_impact -R sportsdataverse/sportsdataverse-data
 ```
 

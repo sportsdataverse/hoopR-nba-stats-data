@@ -32,6 +32,11 @@ on:
         type: boolean
         default: true
 
+# The canonical model card is shared by every season in this tag.
+concurrency:
+  group: nba-player-impact-publish
+  cancel-in-progress: false
+
 permissions:
   contents: read
 

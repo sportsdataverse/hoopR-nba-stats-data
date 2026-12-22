@@ -79,8 +79,14 @@ fi
 # correlation >= 0.998 vs the old release (sdv-py #818 measurement, 2026-10-12).
 # Changing this again means another full-history re-run in the new mode.
 case " $* " in
-  *" --lineup-source "*) ;;
-  *) set -- "$@" --lineup-source "${NBA_IMPACT_LINEUP_SOURCE:-auto}" ;;
+  *" --lineup-source "*|*" --lineup-source="*) ;;
+  *)
+    source="${NBA_IMPACT_LINEUP_SOURCE:-auto}"
+    set -- "$@" --lineup-source "$source"
+    # Fit on the public snapshot by default. An explicit lineup override
+    # still compiles from captures and faces the same release parity gate.
+    if [ "$source" = auto ]; then set -- "$@" --possessions-from-release; fi
+    ;;
 esac
 RAW_STORE="${NBA_RAW_STORE:-/mnt/sdv_repos/hoopR-nba-stats-raw/nba_stats/json}"
 

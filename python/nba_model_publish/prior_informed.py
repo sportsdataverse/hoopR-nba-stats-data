@@ -182,7 +182,7 @@ def append_d38(published: pl.DataFrame, built: pl.DataFrame) -> pl.DataFrame:
     return out
 
 
-def _release_parquet(repo: str, tag: str, name: str) -> pl.DataFrame:
+def release_bytes(repo: str, tag: str, name: str) -> bytes:
     """A release asset, downloaded whole; three tries, then the HTTP error."""
     import requests
 
@@ -191,7 +191,7 @@ def _release_parquet(repo: str, tag: str, name: str) -> pl.DataFrame:
         try:
             r = requests.get(url, timeout=120)
             r.raise_for_status()
-            return pl.read_parquet(io.BytesIO(r.content))
+            return r.content
         except requests.RequestException:
             if attempt == 2:
                 raise
@@ -201,6 +201,10 @@ def _release_parquet(repo: str, tag: str, name: str) -> pl.DataFrame:
 
 def _today() -> dt.date:
     return dt.datetime.now(dt.timezone.utc).date()
+
+
+def _release_parquet(repo: str, tag: str, name: str) -> pl.DataFrame:
+    return pl.read_parquet(io.BytesIO(release_bytes(repo, tag, name)))
 
 
 def release_possessions(

@@ -13,7 +13,7 @@ Usage::
 
     python -m nba_model_publish upload \\
         --dir out/impact \\
-        --tag nba_player_impact \\
+        --tag impact-staging \\
         [--pattern "*.parquet"] \\
         [--repo sportsdataverse/sportsdataverse-data] \\
         [--dry-run]
@@ -30,8 +30,8 @@ passed; ``--dry-run`` plans the uploads without performing them and wins over
 recovery lines pass ``--publish`` explicitly — see
 ``scripts/P0_DROPLET_RUNBOOK.md``.
 
-``upload`` publishes an already-built directory without recomputing anything;
-that is its entire purpose, so it needs no ``--publish`` gate. With
+``upload`` publishes an already-built directory to a staging tag without
+recomputation. It cannot replace the canonical impact tag. With
 ``--dry-run`` it is fully network-free (hermetic).
 """
 
@@ -246,8 +246,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Read each season's possessions from the published nba_stats_possessions release instead of "
         "compiling them game by game. Seconds a season instead of minutes to hours, so a full-history "
-        "rebuild fits on a GitHub runner. The nightly does not use it: last night's games reach the release "
-        "later than the raw store.",
+        "rebuild fits on a GitHub runner. The nightly default fits this public snapshot with auto "
+        "lineups. An explicit lineup override uses the raw compiler.",
     )
     imp.add_argument(
         "--no-history",
@@ -503,6 +503,7 @@ def main(argv=None) -> int:
         )
 
         history, compile_season = None, None
+        captured = None
         if min(args.seasons) > FIRST_SEASON and not args.no_history:
             history = published_history(min(args.seasons), repo=args.repo, tag=gates.TAG)
             print(f"impact: history seeded from {len(history)} published seasons, {min(history)}-{max(history)}")
@@ -517,8 +518,15 @@ def main(argv=None) -> int:
                 "leaguegamelog", nba_stats_leaguegamelog, None, args.raw_store_dir, False
             )
 
+            from .alignment import capture_reader
+
+            captured = {}
+            read = capture_reader(captured)
+
             def compile_season(season, season_type):
-                return release_possessions(season, game_log, repo=args.repo, season_type=season_type)
+                return release_possessions(
+                    season, game_log, repo=args.repo, season_type=season_type, read=read
+                )
 
         provider = _resolve_proxy_provider(args.no_proxy, args.raw_store_dir)
         built = build_nba_player_impact(
@@ -559,25 +567,26 @@ def main(argv=None) -> int:
                 f"publish: BLOCKED, BOBAN is empty for seasons {blank}: the build had no earlier seasons to "
                 "learn from (drop --no-history, or build from 1997)"
             )
-        if built:
-            # Both json sidecars on the release are canonical: the SPM sidecar (one
-            # record per published season) and the card (every published season plus
-            # the full-history gates). A partial build overlays its seasons instead of
-            # replacing them -- before ANY upload, so an unreadable release copy blocks
-            # the publish rather than half-completing it. Runs on --dry-run too: the
-            # merged files are part of the plan (the lines they print are the preview).
-            from .builders import (
-                merge_model_card,
-                merge_spm_coefficients,
-                published_model_card,
-                published_spm_coefficients,
-            )
+        if not built:
+            print("impact: no seasons built, nothing to publish")
+            return 0
+        # Both json sidecars on the release are canonical: the SPM sidecar (one
+        # record per published season) and the card (every published season plus
+        # the full-history gates). A partial build overlays its seasons instead of
+        # replacing them -- before ANY upload, so an unreadable release copy blocks
+        # the publish rather than half-completing it. Runs on --dry-run too: the
+        # merged files are part of the plan (the lines they print are the preview).
+        from .alignment import stamp
+        from .builders import CARD_NAME, SPM_SIDECAR_NAME, merge_model_card, merge_spm_coefficients
+        from .release_guard import ReleaseGuard
 
-            seasons = [b["season"] for b in built]
-            merge_spm_coefficients(
-                Path(args.out), seasons, published_spm_coefficients(args.repo, args.tag)
-            )
-            merge_model_card(Path(args.out), seasons, published_model_card(args.repo, args.tag))
+        seasons = [b["season"] for b in built]
+        stamp(Path(args.out), seasons, args.repo, args.lineup_source, captured)
+        out = Path(args.out)
+        guard = ReleaseGuard(args.repo, args.tag)
+        merge_spm_coefficients(out, seasons, guard.read(SPM_SIDECAR_NAME))
+        merge_model_card(out, seasons, guard.read(CARD_NAME))
+        guard.check(out, seasons, phase="data")
         res = upload_artifacts(
             args.out,
             args.tag,
@@ -589,6 +598,11 @@ def main(argv=None) -> int:
             notes=_IMPACT_RELEASE_NOTES,
             dry_run=args.dry_run,
         )
+        if res.get("failed"):
+            print(f"impact: data upload failed, withholding card: {res['failed']}")
+            return 1
+        if not args.dry_run:
+            guard.check(out, seasons, phase="sidecars")
         card_res = upload_artifacts(
             args.out,
             args.tag,
@@ -600,7 +614,9 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
         )
         suffix = " (dry-run)" if args.dry_run else ""
-        failed = list(res.get("failed") or []) + list(card_res.get("failed") or [])
+        failed = card_res.get("failed") or []
+        if not args.dry_run and not failed:
+            guard.check(out, seasons, phase="finished")
         failed_part = f" failed={len(failed)}" if failed else ""
         print(
             f"publish: seasons={len(built)} rows={total_rows} "
@@ -608,7 +624,6 @@ def main(argv=None) -> int:
             f"files={len(res['files']) + len(card_res['files'])}"
             f"{failed_part} -> {args.repo}:{args.tag}{suffix}"
         )
-        # a season left at its old file must not read as a finished publish
         return 1 if failed else 0
     elif args.cmd == "gates":
         import json as _json
@@ -647,6 +662,11 @@ def main(argv=None) -> int:
             Path(args.dir), _parse_seasons(args.seasons), published_model_card(args.repo, args.tag)
         )
     elif args.cmd == "d38-append":
+        if args.tag == gates.TAG and args.publish and not args.dry_run:
+            raise SystemExit(
+                "d38-append cannot replace stamped impact files. Build locally and use "
+                "upload with a separate tag, or run impact --publish for a full release."
+            )
         import io
 
         import polars as pl
@@ -762,6 +782,11 @@ def main(argv=None) -> int:
 
         return value_stages.run(args.cmd, args)
     elif args.cmd == "upload":
+        if args.tag == gates.TAG and not args.dry_run:
+            raise SystemExit(
+                "Generic upload cannot replace the impact release. Rerun impact --publish "
+                "for the affected seasons to validate data and merge both sidecars."
+            )
         res = upload_artifacts(
             args.artifacts_dir,
             args.tag,
