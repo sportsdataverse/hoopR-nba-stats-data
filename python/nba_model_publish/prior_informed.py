@@ -6,8 +6,9 @@
   (``nba_reml_rapm(penalty="fixed")``: ``o_reml_rapm`` / ``d_reml_rapm`` / ``reml_rapm``). Per 100
   possessions, ``d`` positive = good defense.
 * **BB-D39** (:func:`build_nba_current_impact`, release ``nba_current_impact``): ``nba_current_impact`` at
-  opening night, every 7 days after it and, for the newest season, the day after the latest game; one row
-  per player per as-of date, from the games before the date only.
+  opening night, every 7 days after it and, for the newest season, its latest game day and the day after
+  (before and after the last night of games); one row per player per as-of date, from the games before the
+  date only.
 
 The box prior models are fitted by sportsdataverse-py ``tools/fit_box_prior_v2.py`` (walk-forward: the
 model for season ``s`` learned from earlier seasons only, leave-one-season-out through 2005) and committed
@@ -210,6 +211,7 @@ def release_possessions(
     tag: str = POSSESSIONS_TAG,
     read: Callable[[str, str, str], pl.DataFrame] = _release_parquet,
     season_type: str = "Regular Season",
+    build_game: Optional[Callable[[str], pl.DataFrame]] = None,
 ) -> pl.DataFrame:
     """A season's possessions of one season type from the published release, dated from the game log.
 
@@ -225,6 +227,10 @@ def release_possessions(
         tag: Its tag.
         read: ``(repo, tag, asset name) -> frame``.
         season_type: ``"Regular Season"`` (game ids ``002``) or ``"Playoffs"`` (``004``).
+        build_game: ``game id -> its possessions`` from the raw store (``nba_possessions``), for the season
+            in progress: the games of the latest :data:`TAIL_GAME_DAYS` game days that the release does not
+            hold yet (it is published at 10:15 ET, the captures land about 08:20 ET). A game it cannot build
+            whole (:func:`_built_games`) stays missing. ``None`` reads the release alone.
 
     Returns:
         The season type's possessions with ``game_date``.
@@ -266,14 +272,26 @@ def release_possessions(
     undated = poss.join(games, on="game_id", how="anti")["game_id"].n_unique()
     if undated:
         raise ValueError(f"season {season}: {undated} possession games are not in the leaguegamelog")
-    have = games.join(poss.select("game_id").unique(), on="game_id", how="semi")
-    gone = games.join(have, on="game_id", how="anti").filter(
-        ~pl.col("game_id").is_in(list(NO_POSSESSIONS))
+
+    def split() -> tuple[pl.DataFrame, pl.DataFrame]:
+        have = games.join(poss.select("game_id").unique(), on="game_id", how="semi")
+        gone = games.join(have, on="game_id", how="anti")
+        return have, gone.filter(~pl.col("game_id").is_in(list(NO_POSSESSIONS)))
+
+    have, gone = split()
+    # The release may lag by the latest game days; any other missing game is a data fault, whatever the store has.
+    last, days = have["game_date"].max(), gone["game_date"].unique()
+    lags = bool(
+        live and gone.height and last is not None and days.min() >= last and days.len() <= TAIL_GAME_DAYS
     )
+    if build_game and lags:
+        built = _built_games(gone["game_id"].sort().to_list(), build_game, log)
+        if built:
+            poss = pl.concat([poss, *built], how="diagonal_relaxed")
+            have, gone = split()
     if gone.height:
-        last = have["game_date"].max()
         days = gone["game_date"].unique().sort()
-        if not (live and last is not None and days[0] >= last and days.len() <= TAIL_GAME_DAYS):
+        if not lags:
             raise ValueError(
                 f"season {season}: {gone.height} logged games have no possessions in {repo}:{tag}, the first "
                 f"{days[0]} and the latest {days[-1]}"
@@ -286,6 +304,56 @@ def release_possessions(
         )
         games = games.filter(pl.col("game_date") < days[0])
     return poss.join(games, on="game_id", how="inner")
+
+
+def _built_games(
+    game_ids: list[str], build_game: Callable[[str], pl.DataFrame], log: pl.DataFrame
+) -> list[pl.DataFrame]:
+    """The games ``build_game`` builds whole: possession points equal to the game log's final score.
+
+    They are equal in all 2,884 regular-season games of 2024-25 through 2026-12-20 (checked 2026-12-22), so
+    a game that differs was captured part way or is missing a period: it is left out with a warning.
+    """
+    final = dict(
+        log.group_by(pl.col("game_id").cast(pl.Utf8).str.zfill(10))
+        .agg(pl.col("pts").cast(pl.Int64).sum())
+        .iter_rows()
+    )
+    out = []
+    for gid in game_ids:
+        try:
+            p = build_game(gid)
+            why = f"{p['points'].sum()} points, final {final[gid]}" if p.height else "no possessions"
+            ok = p.height > 0 and p["points"].sum() == final[gid]
+        except Exception as e:  # noqa: BLE001 - a missing or torn capture is this game's problem only
+            ok, why = False, f"{type(e).__name__}: {e}"
+        if ok:
+            out.append(p.with_columns(pl.col("game_id").cast(pl.Utf8).str.zfill(10)))
+        else:
+            print(f"::warning::game {gid} not built from the raw store ({why})", flush=True)
+    print(f"current-impact: {len(out)} of {len(game_ids)} new games built from the raw store", flush=True)
+    return out
+
+
+def with_prior(rated: pl.DataFrame, prior: pl.DataFrame) -> pl.DataFrame:
+    """``rated`` (rows of one date) with that date's own box prior in force instead of the one it was read at.
+
+    A rating is the prior plus the filter's deviation, and a date's deviation comes from the games before it,
+    so the prior in force on the date only shifts the level (a player the prior does not list gets 0).
+    """
+    own = prior.select("player_id", _o="o_prior", _d="d_prior")
+    return (
+        rated.join(own, on="player_id", how="left", maintain_order="left")
+        .with_columns(pl.col("_o", "_d").fill_null(0.0))
+        .with_columns(
+            o_current_impact=pl.col("o_current_impact") - pl.col("o_prior") + pl.col("_o"),
+            d_current_impact=pl.col("d_current_impact") - pl.col("d_prior") + pl.col("_d"),
+            o_prior="_o",
+            d_prior="_d",
+        )
+        .with_columns(current_impact=pl.col("o_current_impact") + pl.col("d_current_impact"))
+        .select(rated.columns)
+    )
 
 
 def eval_dates(game_dates: pl.Series, *, latest: bool = False) -> list[dt.date]:
@@ -315,7 +383,9 @@ def build_nba_current_impact(
     The filter runs over every regular season from :data:`CURRENT_IMPACT_START` to ``max(seasons)``, with a
     window box prior (``current_impact_prior``: the 365 days of box lines before the date, scored with that
     season's BB-D38 model) at each as-of date. A season's file holds its as-of dates (:func:`eval_dates`);
-    the newest one's also holds the day after its latest game, which moves forward with every run.
+    the newest one's also holds its latest game day and the day after, which move forward with every run: the
+    ratings before and after the last night of games. The game day is the previous run's newest date, rated the
+    same way, and adding it changes no other date (:func:`with_prior`).
     ``season`` is that season (opening night included) and ``off_poss`` / ``def_poss`` count its
     possessions before the date (0 on opening night), and a player is listed while his last game is
     within :data:`ACTIVE_DAYS` of the date. No uncertainty column: the filter's SDs
@@ -374,7 +444,7 @@ def build_nba_current_impact(
             )
         return regular_possessions(raw)
 
-    poss_all, priors, dates = [], [], {}
+    poss_all, priors, dates, night = [], [], {}, None
     prev = None
     for s in run:
         s_str = f"{s - 1}-{s % 100:02d}"
@@ -393,12 +463,20 @@ def build_nba_current_impact(
         dates[s] = eval_dates(poss["game_date"], latest=s == run[-1])
         for d in dates[s]:
             priors.append(current_impact_prior(cat[1], cat[2], cat[0], bio, models[s], d))
+        last = poss["game_date"].max()
+        if s == run[-1] and last not in dates[s]:
+            # Kept out of `priors`: the filter would re-read it for that night's games and move the newest date.
+            night = (last, current_impact_prior(cat[1], cat[2], cat[0], bio, models[s], last))
+            dates[s] = sorted([*dates[s], last])
         poss_all.append(poss)
         prev = (poss, lp, lt)
         print(f"current-impact: season={s} poss={poss.height:,} dates={len(dates[s])}", flush=True)
 
     every = [d for s in want for d in dates[s]]
     cur = nba_current_impact(pl.concat(poss_all, how="diagonal_relaxed"), pl.concat(priors), every)
+    if night:
+        on = pl.col("as_of") == night[0]
+        cur = pl.concat([cur.filter(~on), with_prior(cur.filter(on), night[1])]).sort("as_of", "player_id")
     results = []
     for s in want:
         f = (

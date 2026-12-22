@@ -57,7 +57,8 @@ python -m nba_model_publish impact --seasons 1997:2027 --out out/impact --raw-st
 #   they are the BOBAN panel and the adj-RAPM prior. Without them (--no-history) BOBAN is null and the CLI refuses to publish.
 bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only, no commit
 python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --raw-store-dir <raw>/nba_stats/json   # BB-D39 current rating, BUILD-ONLY (--publish uploads nba_current_impact)
-#   published daily in season by .github/workflows/daily_nba_current_impact.yml (16:30 UTC, Oct 20-Apr; release only, no commit):
+#   published daily in season by .github/workflows/daily_nba_current_impact.yml (when hoopR-nba-stats-raw pushes last night's
+#   captures, about 08:20 ET; backstop 16:30 UTC, Oct 20-Apr; release only, no commit):
 #   the same command with --possessions-from-release and an https raw store, so no checkout of the raw repo. Dispatch it by hand
 #   with `seasons` / `dry_run` (default true) to rebuild an earlier season.
 bash scripts/weekly_nba_current_impact.sh --dry-run   # the same build from a local raw store on the droplet, plan only; its Tuesday cron is superseded by the workflow

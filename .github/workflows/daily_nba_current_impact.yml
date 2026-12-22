@@ -4,15 +4,21 @@ name: NBA Current Impact (daily in season)
 # filter over the per-season box prior, rebuilt for the season in progress and uploaded.
 # Owner decision 2026-12-22 (NM-0575): "Every night from now on", replacing the weekly
 # droplet cron of scripts/weekly_nba_current_impact.sh. The file keeps its weekly as-of
-# dates (opening night, then every 7 days) and adds the day after the latest game, so a
-# daily run moves the newest date forward. The WNBA twin is
+# dates (opening night, then every 7 days) and adds the latest game day and the day after it:
+# the ratings before and after the last night of games, which move forward with every run. The WNBA twin is
 # wehoop-wnba-stats-data/.github/workflows/daily_wnba_current_impact.yml.
 #
 # No stats.nba.com calls. Every input is already on GitHub: the leaguegamelog, playerindex
 # and leaguedashplayerbiostats captures from the committed hoopR-nba-stats-raw store over
 # raw.githubusercontent.com, the possessions from the `nba_stats_possessions` release
 # (--possessions-from-release) and the box prior models from models/box_prior_v2.json. A
-# missing capture fails the run; nothing falls back to a live fetch.
+# missing season-level capture fails the run; nothing falls back to a live fetch.
+#
+# The morning run: hoopR-nba-stats-raw pushes last night's captures about 08:20 ET and its
+# nba_current_impact_trigger.yml dispatches this job with that commit, so the file is out
+# about 08:35 ET, before the 10:00 ET database load. The possessions release only takes last
+# night's games at 10:15 ET, so until then the run builds those games from the captures (each
+# must add up to its final score, or the night is left for the next run).
 #
 # Each run rebuilds the season from the 2006 start of the filter (about 7 minutes and 7 GB),
 # so a missed day loses nothing. It fails rather than publish when a logged game has no
@@ -29,9 +35,13 @@ concurrency:
   cancel-in-progress: false   # a cancelled run can leave the release tag half-uploaded
 
 on:
+  repository_dispatch:
+    types: [nba_raw_refreshed]
   schedule:
-    # 16:30 UTC = 11:30 AM EST / 12:30 PM EDT: after the raw refresh (08:00 and 09:00 ET) and the
-    # droplet's 10:15 ET possessions publish. Opening night through April: the regular season
+    # The backstop for a morning whose dispatch did not run or had a broken capture. 16:30 UTC =
+    # 11:30 AM EST / 12:30 PM EDT, after the droplet's 10:15 ET possessions publish; GitHub starts
+    # this repo's schedules hours late (6 to 19 in December 2026), so it can't be the morning run.
+    # Opening night through April: the regular season
     # ends mid-April and nothing moves after it.
     - cron: '30 16 20-31 10 *'
     - cron: '30 16 * 11,12 *'
@@ -47,15 +57,18 @@ on:
         required: false
         type: boolean
         default: true
+      raw_ref:
+        description: 'hoopR-nba-stats-raw commit to read the captures from. Default: main.'
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 env:
   PUBLISH_REPO: sportsdataverse/sportsdataverse-data
-  NBA_RAW_STORE: https://raw.githubusercontent.com/sportsdataverse/hoopR-nba-stats-raw/main/nba_stats/json
-  # A schedule event has no inputs, so it publishes; a dispatch defaults to a dry run.
-  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+  # A schedule or a raw push publishes; a dispatch by hand defaults to a dry run.
+  DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'repository_dispatch' && github.event.client_payload.dry_run == true) }}
 
 jobs:
   current_impact:
@@ -95,6 +108,18 @@ jobs:
           fi
           echo "SEASONS=$SEASONS" >> "$GITHUB_ENV"
           echo "building nba_current_impact for seasons: $SEASONS (dry run: $DRY_RUN)"
+
+      # raw.githubusercontent.com serves a branch from a cache up to 5 minutes old: right after a push,
+      # `main` can still be yesterday's log. A commit's files never change, so read the pushed commit.
+      - name: Resolve the raw store
+        env:
+          RAW_REF: ${{ inputs.raw_ref || github.event.client_payload.sha || 'main' }}
+        run: |
+          if [[ "$RAW_REF" != main && ! "$RAW_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::raw_ref must be main or a full commit sha"; exit 1
+          fi
+          echo "NBA_RAW_STORE=https://raw.githubusercontent.com/sportsdataverse/hoopR-nba-stats-raw/$RAW_REF/nba_stats/json" >> "$GITHUB_ENV"
+          echo "reading the captures at $RAW_REF"
 
       - name: Build + publish nba_current_impact
         working-directory: python
