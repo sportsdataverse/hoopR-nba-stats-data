@@ -295,3 +295,32 @@ def test_first_failure_stops_the_stem(tmp_path):
     )
     assert sorted(res["failed"]) == ["m_2026.csv", "m_2026.parquet", "m_2026.rds"]
     assert [Path(c[3]).name for c in calls if c[:2] == ["release", "upload"]] == ["m_2026.csv"]
+
+
+@pytest.mark.parametrize("deletable", [True, False])
+def test_half_uploaded_asset_is_cleared_and_uploaded_again(tmp_path, deletable):
+    """2026-12-22, nba_player_impact_2008.rds: a dropped upload left asset 923654955 in
+    state ``starter``, which the release object omits, so 2008 kept its old parquet."""
+    for ext in ("parquet", "rds"):
+        (tmp_path / f"m_2008.{ext}").write_bytes(b"x")
+    stuck = {"923654955": "m_2008.rds", "923654956": "m_2009.rds"}
+    calls = []
+
+    def runner(args):
+        calls.append(args)
+        if "DELETE" in args:
+            if not deletable:
+                raise subprocess.CalledProcessError(1, args, stderr="HTTP 403")
+            del stuck[args[-1].rsplit("/", 1)[1]]
+        elif args[-1] == ".id":
+            return "357060675\n"
+        elif "--paginate" in args:
+            return "".join(f"{i}\t{n}\n" for i, n in stuck.items())
+        elif args[0] == "release" and Path(args[3]).name in stuck.values():
+            raise subprocess.CalledProcessError(1, args, stderr="already_exists")
+        return ""
+
+    res = upload_artifacts(tmp_path, tag="t", repo="r/r", exts=("parquet", "rds"), runner=runner)
+    assert res["failed"] == ([] if deletable else ["m_2008.rds", "m_2008.parquet"])
+    assert "923654956" in stuck  # another season's asset is not this upload's to delete
+    assert sum(Path(c[3]).name == "m_2008.rds" for c in calls if c[0] == "release") == 1 + deletable

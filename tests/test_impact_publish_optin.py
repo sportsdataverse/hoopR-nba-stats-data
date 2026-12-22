@@ -120,6 +120,19 @@ def impact_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[...,
 # --- the default is non-publishing -------------------------------------------
 
 
+def test_a_failed_upload_fails_the_run(
+    impact_run: Callable[..., list[bool]], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """2026-12-22: the 31-season run was green with 2008's parquet not uploaded."""
+    monkeypatch.setattr(
+        cli,
+        "upload_artifacts",
+        lambda *a, **k: {"uploaded": 1, "files": ["x", "y"], "failed": ["y"]},
+    )
+    assert main(["impact", "--seasons", "2024", "--out", str(tmp_path), "--publish"]) == 1
+    assert main(["upload", "--dir", str(tmp_path), "--tag", "t"]) == 1
+
+
 def test_default_never_reaches_the_upload_path(
     impact_run: Callable[..., list[bool]], capsys: pytest.CaptureFixture[str]
 ) -> None:

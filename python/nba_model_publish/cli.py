@@ -608,6 +608,8 @@ def main(argv=None) -> int:
             f"files={len(res['files']) + len(card_res['files'])}"
             f"{failed_part} -> {args.repo}:{args.tag}{suffix}"
         )
+        # a season left at its old file must not read as a finished publish
+        return 1 if failed else 0
     elif args.cmd == "gates":
         import json as _json
 
@@ -768,4 +770,5 @@ def main(argv=None) -> int:
             dry_run=args.dry_run,
         )
         _print_result(res, args.repo, args.tag, args.dry_run)
+        return 1 if res.get("failed") else 0
     return 0
