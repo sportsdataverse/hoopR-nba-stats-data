@@ -131,3 +131,34 @@ Coverage still blocks three historical seasons. Possession points disagree
 with the schedule for 0029600070, 0029600332, 0029600370 and 0020300778.
 Game 0021201214 has no possession rows. Resolve those source differences
 before including the affected years in a complete republication.
+
+## Rehearse a local card and recovery
+
+Download a consistent season snapshot into a separate folder. Include the three
+parquet files above and the original model card. Capture four independent asset
+digests from the matching GitHub release metadata as a single JSON object keyed
+by filename, each value the complete `sha256:...` string. The digest inventory
+must come from a trusted snapshot, never from hashing the files being checked.
+
+```sh
+PYTHONPATH=python uv run --frozen python -m nba_model_publish.rehearse snapshot digests.json 2027 pilot
+# From the sportsdataverse-py checkout, with the absolute folder from above
+python -m tools.verified_nba_release /absolute/path/to/pilot 2027
+```
+
+The command verifies all four digests, row count, game coverage, cutoff,
+player IDs, every player's possession counts, the fixed-penalty RAPM fit and
+factor sums. It writes only into a new directory. A card marked
+`local_rehearsal` and `fit_source=local-replay` identifies the replay revision.
+It cannot establish which inputs a historical build read and must never be
+uploaded. The original card digest identifies that separate source.
+
+On stale or partial inputs, retain the previous verified directory. Retrieve
+the entire snapshot and digest inventory again and retry into a fresh folder.
+On an interrupted write, ignore the new directory until the card is present
+and the reader succeeds. This command never calls the upload path.
+
+The 2026-12-22 rehearsal used the 2027 producer files through December 21.
+The card under `tests/fixtures/impact_replay` comes from the
+`sportsdataverse/sportsdataverse-data` release tag `nba_player_impact`,
+SHA-256 `f3b133474254473712393e77d3771efe59f28049d31a74c581d9f3679e1b42ca`.
