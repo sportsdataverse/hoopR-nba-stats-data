@@ -5,8 +5,8 @@ name: NBA Model Datasets
 # SPM / BPM / DARKO / WAR) built by python/nba_model_publish over the committed
 # hoopR-nba-stats-raw store.
 #
-# NO cron on purpose -- it rewrites published seasons and must never auto-fire; `dry_run` defaults to true so even a stray dispatch publishes
-# nothing. It exists because the 2026-08-02 pipeline audit found this model had
+# NO cron on purpose -- it rewrites published seasons and must never auto-fire;
+# `dry_run` defaults to true so even a stray dispatch publishes nothing. It exists because the 2026-08-02 pipeline audit found this model had
 # no trigger of any kind (its WNBA sibling already had one): a model whose only
 # retrain path is a person remembering a shell command is a decaying asset.
 #
