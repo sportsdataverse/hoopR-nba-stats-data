@@ -252,6 +252,63 @@ def test_darko_null_until_two_seasons(stubbed, tmp_path):
     assert stubbed["darko_panels"][0]["season"].n_unique() == 2
 
 
+def test_a_season_seeded_from_published_files_equals_the_full_build(stubbed, tmp_path):
+    """The nightly builds one season: the earlier ones' files must stand in for building them."""
+    chain = B.build_nba_player_impact([2022, 2023, 2024], tmp_path / "chain")
+    past = {r["season"]: pl.read_parquet(r["path"]) for r in chain[:2]}
+    want = {"prior": stubbed["priors"][-2:], "panel": stubbed["darko_panels"][-1]}
+    stubbed["compile_order"].clear()
+
+    seeded = B.build_nba_player_impact([2024], tmp_path / "seeded", history=past)
+
+    assert [r["season"] for r in seeded] == [2024]
+    assert set(stubbed["compile_order"]) == {2024}  # the history is read, not rebuilt
+    assert stubbed["priors"][-2:] == want["prior"]
+    assert stubbed["priors"][-2] != {}
+    assert stubbed["darko_panels"][-1].equals(want["panel"])
+    assert pl.read_parquet(seeded[0]["path"]).equals(pl.read_parquet(chain[2]["path"]))
+
+
+def test_history_must_reach_the_first_season_built(stubbed, tmp_path):
+    past = pl.read_parquet(B.build_nba_player_impact([2022], tmp_path)[0]["path"])
+    with pytest.raises(ValueError, match="history ends in 2022, the build starts in 2024"):
+        B.build_nba_player_impact([2024], tmp_path, history={2022: past})
+
+
+def test_carry_forward_weights_the_playoffs_by_minutes_and_possessions():
+    """One player with a playoff row, one without, and one with possessions but no box line."""
+    rs, po = "Regular Season", "Playoffs"
+    rows = [
+        (1, rs, 2.0, 300, 300, 3.0, 1.0, 4.0, 900.0),
+        (1, po, 6.0, 100, 100, 7.0, 5.0, 12.0, 300.0),
+        (2, rs, -1.0, 50, 50, 0.5, 0.5, 1.0, 100.0),
+        (3, rs, 0.5, 10, 10, None, None, None, None),
+    ]
+    spm, panel = B.carry_forward(pl.DataFrame(rows, schema=B._CARRY_COLS, orient="row"))
+    assert spm.rows() == [(1, 4.0, 2.0, 6.0, 1200.0), (2, 0.5, 0.5, 1.0, 100.0)]
+    assert panel.rows() == [(1, 3.0, 800), (2, -1.0, 100), (3, 0.5, 20)]
+
+
+def test_published_history_reads_every_earlier_season_and_a_gap_raises():
+    cols = {c: [1] for c in [*B._CARRY_COLS, "war"]}
+    asked = []
+
+    def read(repo, tag, name):
+        asked.append((repo, tag, name))
+        return pl.DataFrame(cols)
+
+    got = B.published_history(2000, repo="o/r", tag="t", read=read)
+    assert asked == [("o/r", "t", f"nba_player_impact_{s}") for s in (1997, 1998, 1999)]
+    assert list(got) == [1997, 1998, 1999]
+    assert got[1997].columns == B._CARRY_COLS
+
+    def gap(repo, tag, name):
+        raise OSError(name)
+
+    with pytest.raises(OSError, match="nba_player_impact_1997"):
+        B.published_history(2000, repo="o/r", tag="t", read=gap)
+
+
 def test_model_card_written(stubbed, tmp_path):
     B.build_nba_player_impact([2023], tmp_path, season_types=["Regular Season"])
     card = json.loads((tmp_path / "nba_player_impact_card.json").read_text())

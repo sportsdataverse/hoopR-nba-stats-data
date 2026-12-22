@@ -241,6 +241,20 @@ def build_parser() -> argparse.ArgumentParser:
         "*_EPM_data.csv) for the concurrent-validity floors; defaults to "
         "$SDV_PY_NBA_ORACLE_DIR. Absent -> those gates report SKIPPED (never PASS).",
     )
+    imp.add_argument(
+        "--possessions-from-release",
+        action="store_true",
+        help="Read each season's possessions from the published nba_stats_possessions release instead of "
+        "compiling them game by game. Seconds a season instead of minutes to hours, so a full-history "
+        "rebuild fits on a GitHub runner. The nightly does not use it: last night's games reach the release "
+        "later than the raw store.",
+    )
+    imp.add_argument(
+        "--no-history",
+        action="store_true",
+        help="Do not seed a build that starts after 1997 from the published earlier seasons. The first "
+        "season built then has no adj-RAPM prior and null BOBAN columns, and cannot be published.",
+    )
     imp.add_argument("--tag", default="nba_player_impact", help="GitHub release tag.")
     imp.add_argument(
         "--publish",
@@ -478,7 +492,33 @@ def _resolve_proxy_provider(no_proxy: bool, raw_store_dir: str | None = None):
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     if args.cmd == "impact":
-        from .builders import build_nba_player_impact
+        from sportsdataverse.nba.nba_stats import nba_stats_leaguegamelog
+
+        from .builders import (
+            FIRST_SEASON,
+            _store_backed,
+            blank_boban_seasons,
+            build_nba_player_impact,
+            published_history,
+        )
+
+        history, compile_season = None, None
+        if min(args.seasons) > FIRST_SEASON and not args.no_history:
+            history = published_history(min(args.seasons), repo=args.repo, tag=gates.TAG)
+            print(f"impact: history seeded from {len(history)} published seasons, {min(history)}-{max(history)}")
+        if args.possessions_from_release:
+            from .prior_informed import release_possessions
+
+            if not args.raw_store_dir:
+                raise SystemExit("impact: --possessions-from-release needs --raw-store-dir (the game logs)")
+            if args.lineup_source != "auto":  # the card would name lineups the release does not hold
+                raise SystemExit("impact: the released possessions hold 'auto' lineups only")
+            game_log = _store_backed(
+                "leaguegamelog", nba_stats_leaguegamelog, None, args.raw_store_dir, False
+            )
+
+            def compile_season(season, season_type):
+                return release_possessions(season, game_log, repo=args.repo, season_type=season_type)
 
         provider = _resolve_proxy_provider(args.no_proxy, args.raw_store_dir)
         built = build_nba_player_impact(
@@ -493,6 +533,8 @@ def main(argv=None) -> int:
             raw_store_dir=args.raw_store_dir,
             # No proxy and no --no-proxy: a store miss must fail, not go live.
             allow_live=provider is not None or args.no_proxy,
+            history=history,
+            compile_season=compile_season,
         )
         total_rows = sum(b["rows"] for b in built)
         if built:
@@ -511,6 +553,12 @@ def main(argv=None) -> int:
                 f"or --dry-run to plan the upload)"
             )
             return 0
+        blank = blank_boban_seasons(Path(args.out), [b["season"] for b in built])
+        if blank:
+            raise SystemExit(
+                f"publish: BLOCKED, BOBAN is empty for seasons {blank}: the build had no earlier seasons to "
+                "learn from (drop --no-history, or build from 1997)"
+            )
         if built:
             # Both json sidecars on the release are canonical: the SPM sidecar (one
             # record per published season) and the card (every published season plus

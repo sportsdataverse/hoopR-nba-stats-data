@@ -76,7 +76,13 @@ from sportsdataverse.nba.nba_stats import (
     nba_stats_playerindex,
 )
 
-from .prior_informed import D38_COLUMNS, box_prior_columns, load_box_prior_models, season_bio
+from .prior_informed import (
+    D38_COLUMNS,
+    _release_parquet,
+    box_prior_columns,
+    load_box_prior_models,
+    season_bio,
+)
 
 #: Zero-arg callable yielding a proxy URL (``RoundRobin.next`` matches this).
 ProxyProvider = Callable[[], Optional[str]]
@@ -86,6 +92,13 @@ ProxyProvider = Callable[[], Optional[str]]
 DEFAULT_REPLACEMENT_LEVEL = -2.0
 
 _BOBAN_COLS = ["boban_filtered_skill", "boban_projected_rating", "boban_projected_sd"]
+
+#: Season END year of the first published season: the only one with no earlier season to learn from.
+FIRST_SEASON = 1997
+
+#: The published columns the forward carry reads (:func:`carry_forward`).
+_CARRY_COLS = ["player_id", "season_type"]
+_CARRY_COLS += ["rapm", "off_poss", "def_poss", "ospm", "dspm", "spm", "min"]
 
 
 def _season_str(year: int) -> str:
@@ -171,6 +184,76 @@ def _blend_by_poss(
     return joined.select("player_id", *exprs)
 
 
+def carry_forward(impact: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """What a season hands the next one: its blended SPM (the adj-RAPM prior) and its BOBAN panel row.
+
+    The one definition of the carry, used on a season just built and on a published season file alike, so a
+    one-season build seeded from the release equals the same season inside a full-history build.
+
+    Args:
+        impact: One season's impact rows (:data:`_CARRY_COLS`), one row per player and ``season_type``.
+
+    Returns:
+        ``(spm, panel)``: ``player_id, ospm, dspm, spm, min`` weighted by minutes over the regular season and
+        the playoffs, and ``player_id, rating, weight`` with ``rapm`` weighted by possessions.
+    """
+    parts = {
+        t: impact.filter(pl.col("season_type") == t).sort("player_id")
+        for t in ("Regular Season", "Playoffs")
+    }
+
+    def pick(t: str, *exprs: Any) -> Optional[pl.DataFrame]:
+        f = parts[t].select("player_id", *exprs).drop_nulls()
+        return f if f.height else None
+
+    out = []
+    for exprs, values, weight in (
+        (["ospm", "dspm", "spm", "min"], ["ospm", "dspm", "spm"], "min"),
+        (
+            [
+                pl.col("rapm").alias("rating"),
+                (pl.col("off_poss") + pl.col("def_poss")).alias("weight"),
+            ],
+            ["rating"],
+            "weight",
+        ),
+    ):
+        rs = pick("Regular Season", *exprs)
+        if rs is None:
+            raise ValueError("no regular-season rows to carry forward")
+        out.append(_blend_by_poss(rs, pick("Playoffs", *exprs), values, weight).sort("player_id"))
+    return out[0], out[1]
+
+
+def blank_boban_seasons(out_dir: Path, seasons: Sequence[int]) -> list[int]:
+    """The built seasons after :data:`FIRST_SEASON` whose file has no BOBAN value at all."""
+    return [
+        s
+        for s in sorted(seasons)
+        if s > FIRST_SEASON
+        and pl.read_parquet(
+            out_dir / f"nba_player_impact_{s}.parquet", columns=["boban_filtered_skill"]
+        )["boban_filtered_skill"].is_null().all()
+    ]
+
+
+def published_history(
+    before: int,
+    *,
+    repo: str,
+    tag: str,
+    read: Callable[[str, str, str], pl.DataFrame] = _release_parquet,
+) -> dict[int, pl.DataFrame]:
+    """``{season END year: published impact rows}`` for every season before ``before``.
+
+    A season that cannot be read raises: a gap would blank BOBAN and drop the adj-RAPM prior without a word.
+    """
+    return {
+        s: read(repo, tag, f"nba_player_impact_{s}").select(_CARRY_COLS)
+        for s in range(FIRST_SEASON, before)
+    }
+
+
 def _write_model_card(
     out_dir: Path,
     results: list[dict],
@@ -205,8 +288,9 @@ def _write_model_card(
                 "anchor is what makes a ~15-game playoff sample usable. Across "
                 "seasons the prior is the possession-weighted blend of the "
                 "season's Regular Season + Playoffs SPM, so a thin playoff "
-                "sample never overrides a full regular season (empty for the "
-                "first season of an invocation)."
+                "sample never overrides a full regular season. A build that "
+                "starts after 1997 takes the earlier seasons from the published "
+                "files; 1997 has no prior."
             ),
             "spm": (
                 "sportsdataverse.nba.train_spm + nba_spm. Coefficients are "
@@ -758,6 +842,8 @@ def build_nba_player_impact(
     raw_store_dir: Optional[str] = None,
     allow_live: bool = True,
     box_prior_models: Optional[dict] = None,
+    history: Optional[dict[int, pl.DataFrame]] = None,
+    compile_season: Optional[Callable[[int, str], Optional[pl.DataFrame]]] = None,
 ) -> list[dict]:
     """Build per-season consolidated player-impact tables and write parquet.
 
@@ -818,6 +904,12 @@ def build_nba_player_impact(
             columns (``prior_informed.D38_COLUMNS``, Regular Season rows only);
             default the committed ``models/box_prior_v2.json``. A season without
             a model gets the columns null.
+        history: ``{season END year: impact rows}`` of the seasons before the first one built
+            (:func:`published_history`). They seed the adj-RAPM prior and the BOBAN panel, and are not
+            built or written. Without them the first season built has no prior and null BOBAN columns,
+            which is right for 1997 only.
+        compile_season: ``(season END year, season type) -> possessions``, in place of
+            ``compile_nba_season`` (e.g. ``release_possessions``).
 
     Returns:
         List of ``{"season": int, "rows": int, "path": str}`` dicts, one per
@@ -855,6 +947,9 @@ def build_nba_player_impact(
     panel_frames: list[pl.DataFrame] = []
     age_frames: list[pl.DataFrame] = []
     built_season_types: list[str] = []
+    history = history or {}
+    if history and max(history) + 1 != min(seasons):
+        raise ValueError(f"history ends in {max(history)}, the build starts in {min(seasons)}")
 
     # Every stats.nba.com surface this builder touches must be proxied, not just
     # the possession compile -- an unproxied leaguegamelog/playerindex call hangs
@@ -876,6 +971,14 @@ def build_nba_player_impact(
         allow_live,
     )
 
+    for past in sorted(history):
+        prev_spm, past_panel = carry_forward(history[past])
+        start = pl.lit(past - 1, dtype=pl.Int64).alias("season")
+        panel_frames.append(past_panel.with_columns(start))
+        age_frames.append(
+            nba_player_ages(_season_str(past - 1), fetch=_biostats).with_columns(start)
+        )
+
     for end_year in sorted(seasons):
         season = end_year - 1  # start-year drives the internal DARKO domain + _season_str
         s_str = _season_str(season)
@@ -886,10 +989,7 @@ def build_nba_player_impact(
         # internal use of `season` stay start-year -- do not flip those.
         season_end = season + 1
         frames: list[pl.DataFrame] = []
-        rapm_rs: Optional[pl.DataFrame] = None
         spm_rs: Optional[pl.DataFrame] = None
-        rapm_po: Optional[pl.DataFrame] = None
-        spm_po: Optional[pl.DataFrame] = None
         coef = None
         pts_per_win = None
         # Season-type-independent -- lazily fetched once per season (guarded
@@ -909,18 +1009,21 @@ def build_nba_player_impact(
             # so this only changes which season's games get discovered, not
             # how already-cached games are looked up.
             try:
-                poss = compile_nba_season(
-                    season_end,
-                    season_type=stype,
-                    lineup_source=lineup_source,
-                    cache_dir=cache_dir,
-                    delay_s=delay_s,
-                    proxy_provider=proxy_provider,
-                    raw_store_dir=raw_store_dir,
-                    # Pure consumer: the -raw repo's own sweep is the only writer, so
-                    # a store miss never persists back (and a URL store cannot).
-                    raw_store_readonly=True if raw_store_dir else None,
-                )
+                if compile_season is not None:
+                    poss = compile_season(season_end, stype)
+                else:
+                    poss = compile_nba_season(
+                        season_end,
+                        season_type=stype,
+                        lineup_source=lineup_source,
+                        cache_dir=cache_dir,
+                        delay_s=delay_s,
+                        proxy_provider=proxy_provider,
+                        raw_store_dir=raw_store_dir,
+                        # Pure consumer: the -raw repo's own sweep is the only writer, so
+                        # a store miss never persists back (and a URL store cannot).
+                        raw_store_readonly=True if raw_store_dir else None,
+                    )
             except RawStoreMissError:
                 # Since sdv-py #1406 a read-only compile raises when the store yields no
                 # leaguegamelog rows for this season type, where it used to fall back to
@@ -1034,10 +1137,8 @@ def build_nba_player_impact(
             )
 
             if stype == "Regular Season":
-                rapm_rs, spm_rs = rapm, spm
+                spm_rs = spm
                 poss_rs, logs_rs = poss, logs
-            else:
-                rapm_po, spm_po = rapm, spm
 
             impact = rapm
             impact = _join_on_player(
@@ -1092,28 +1193,16 @@ def build_nba_player_impact(
         # season. Inserting a playoff time step would apply a season of aging
         # twice and mis-scale the per-season process variance, so playoff form
         # enters as a possession-weighted blend instead of a second step.
-        panel_rs = rapm_rs.select(
-            "player_id",
-            pl.col("rapm").alias("rating"),
-            (pl.col("off_poss") + pl.col("def_poss")).alias("weight"),
-        )
-        panel_po = (
-            rapm_po.select(
-                "player_id",
-                pl.col("rapm").alias("rating"),
-                (pl.col("off_poss") + pl.col("def_poss")).alias("weight"),
-            )
-            if rapm_po is not None
-            else None
-        )
+        #
+        # prev_spm is the next season's adj-RAPM prior: the minutes-weighted RS+PO blend, NOT the
+        # playoff estimate, since a ~15-game sample must not override a 1230-game one.
+        prev_spm, panel_row = carry_forward(pl.concat(frames, how="vertical"))
         # DARKO panel/age tags stay START-year (internal domain) -- do NOT
         # flip to season_end. This is what keeps the Kalman panel's season
         # sequencing and the last_season join below correct regardless of
         # what the OUTPUT "season" column says.
         panel_frames.append(
-            _blend_by_poss(panel_rs, panel_po, ["rating"], "weight").with_columns(
-                pl.lit(season, dtype=pl.Int64).alias("season")
-            )
+            panel_row.with_columns(pl.lit(season, dtype=pl.Int64).alias("season"))
         )
         ages_s = nba_player_ages(s_str, fetch=_biostats)
         age_frames.append(ages_s.with_columns(pl.lit(season, dtype=pl.Int64).alias("season")))
@@ -1189,19 +1278,6 @@ def build_nba_player_impact(
             f"impact: season={season} (output season={season_end}) rows={impact.height} "
             f"types={impact['season_type'].unique().to_list()} -> {path}"
         )
-
-        # --- forward carry ---------------------------------------------------
-        # The next season's adj-RAPM prior is the possession-weighted RS+PO
-        # blend, NOT the playoff estimate: a ~15-game sample must not override a
-        # 1230-game one as the prior for the following regular season.
-        if spm_po is not None:
-            # weight_col="min" (minutes), not possessions -- SPM's own frame
-            # doesn't carry a possession count, so minutes is used as a
-            # defensible proxy here. Not a bug; see _blend_by_poss's docstring
-            # for the possession-weighted case (the DARKO panel blend above).
-            prev_spm = _blend_by_poss(spm_rs, spm_po, ["ospm", "dspm", "spm"], "min")
-        else:
-            prev_spm = spm_rs
 
     if results:
         # The card attests what was actually built, not merely what was

@@ -27,7 +27,9 @@ from pathlib import Path
 from typing import Any
 
 import nba_model_publish.cli as cli
+import polars as pl
 import pytest
+from nba_model_publish.builders import blank_boban_seasons
 from nba_model_publish.cli import main
 
 REPO = Path(__file__).resolve().parents[1]
@@ -60,10 +62,19 @@ def impact_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Callable[...,
     ``dry_run`` values ``upload_artifacts`` was called with -- empty list means
     the upload path was never reached.
     """
+    built: dict[str, Any] = {}
+
+    def _fake_build(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+        built.update(kwargs)
+        return [{"season": 2024, "rows": 3}]
+
+    monkeypatch.setattr("nba_model_publish.builders.build_nba_player_impact", _fake_build)
+    cli._build_kwargs_for_tests = built
+    # The published earlier seasons are network, and the stubbed builder writes no file.
     monkeypatch.setattr(
-        "nba_model_publish.builders.build_nba_player_impact",
-        lambda *a, **k: [{"season": 2024, "rows": 3}],
+        "nba_model_publish.builders.published_history", lambda before, **k: {before - 1: k}
     )
+    monkeypatch.setattr("nba_model_publish.builders.blank_boban_seasons", lambda *a: [])
     monkeypatch.setattr(cli, "_resolve_proxy_provider", lambda *a, **k: None)
 
     calls: list[bool] = []
@@ -153,6 +164,61 @@ def test_dry_run_wins_over_publish(impact_run: Callable[..., list[bool]]) -> Non
     """Two flags, one rule: --dry-run is the stronger one, so a pasted-in
     --publish alongside it cannot upgrade the run into a real publish."""
     assert impact_run("--publish", "--dry-run") == [True, True]
+
+
+# --- a one-season build starts from the published earlier seasons ---------------
+
+
+def test_a_build_after_1997_is_seeded_from_the_release(impact_run: Callable[..., list[bool]]) -> None:
+    """Without the history BOBAN is null and adj-RAPM has no prior: 2026 and 2027 shipped that way."""
+    impact_run()
+    history = cli._build_kwargs_for_tests["history"]
+    assert history == {2023: {"repo": cli._REPO_DEFAULT, "tag": "nba_player_impact"}}
+    impact_run("--no-history")
+    assert cli._build_kwargs_for_tests["history"] is None
+
+
+def test_an_empty_boban_season_is_not_published(
+    impact_run: Callable[..., list[bool]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("nba_model_publish.builders.blank_boban_seasons", lambda *a: [2024])
+    assert impact_run() == []  # a build that uploads nothing is allowed
+    for flag in ("--publish", "--dry-run"):
+        with pytest.raises(SystemExit, match=r"BOBAN is empty for seasons \[2024\]"):
+            impact_run(flag)
+
+
+def test_blank_boban_seasons_reads_the_built_files(tmp_path: Path) -> None:
+    for season, value in ((1997, None), (2025, 1.5), (2026, None)):
+        pl.DataFrame({"boban_filtered_skill": pl.Series([value, None], dtype=pl.Float64)}).write_parquet(
+            tmp_path / f"nba_player_impact_{season}.parquet"
+        )
+    assert blank_boban_seasons(tmp_path, [2026, 1997, 2025]) == [2026]
+
+
+def test_possessions_from_release_needs_the_game_logs(
+    impact_run: Callable[..., list[bool]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SDV_PY_NBA_RAW_JSON_DIR", raising=False)
+    with pytest.raises(SystemExit, match="needs --raw-store-dir"):
+        impact_run("--possessions-from-release")
+    with pytest.raises(SystemExit, match="'auto' lineups only"):
+        impact_run("--possessions-from-release", "--raw-store-dir", "/s", "--lineup-source", "pbp")
+    seen = []
+    monkeypatch.setattr(
+        "nba_model_publish.prior_informed.release_possessions",
+        lambda season, log, **k: seen.append((season, k)),
+    )
+    impact_run("--possessions-from-release", "--raw-store-dir", "/store")
+    cli._build_kwargs_for_tests["compile_season"](2024, "Playoffs")
+    assert seen == [(2024, {"repo": cli._REPO_DEFAULT, "season_type": "Playoffs"})]
+    impact_run()
+    assert cli._build_kwargs_for_tests["compile_season"] is None
+
+
+def test_workflow_reads_the_released_possessions() -> None:
+    """A full rebuild fits on the runner only this way: compiling reads ~120k per-game files."""
+    assert "--possessions-from-release" in _read(WORKFLOW)
 
 
 # --- the wired invocations pass it -------------------------------------------

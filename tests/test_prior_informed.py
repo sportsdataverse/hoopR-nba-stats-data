@@ -305,6 +305,22 @@ def test_release_possessions_before_opening_night_is_a_store_miss(data, monkeypa
         P.release_possessions(2015, lambda **kw: log, repo="o/r", read=None)
 
 
+def test_release_possessions_of_the_playoffs(data, monkeypatch):
+    """The ``004`` games, dated from the playoff log, which may be weeks old: the playoffs end in June."""
+    monkeypatch.setattr(P, "_today", lambda: dt.date(2015, 9, 1))
+    to_po = pl.col("game_id").str.replace("^002", "004")
+    rs = data["poss"].filter(pl.col("season") == 2015)
+    logs = {"Playoffs": data["logs"][("2014-15", "T")].with_columns(to_po)}
+    got = P.release_possessions(
+        2015,
+        lambda **kw: logs[kw["season_type_all_star"]],
+        repo="o/r",
+        read=lambda *a: pl.concat([rs, rs.with_columns(to_po)]).drop("game_date"),
+        season_type="Playoffs",
+    )
+    assert got.select(rs.columns).equals(rs.with_columns(to_po))
+
+
 def test_append_d38_keeps_every_published_column(tmp_path):
     """The backfill path: published bytes untouched, D38 columns appended from the rebuild."""
     pub = pl.DataFrame(
