@@ -11,15 +11,17 @@ ROOT = Path(__file__).parents[1] / "nba_stats"
 
 @pytest.mark.archive
 def test_history_diagnostic_distinguishes_count_and_rating_gaps(tmp_path):
-    # Both paths intentionally use the same captured files. The published
-    # 2022 impact differs on two players despite both season totals matching.
+    # Both paths intentionally use the same captured files. The original 2022
+    # impact at 6ff22eab differs on two players despite matching totals.
+    # Keep this negative control independent of later impact-only refreshes.
     for group, stem in (
         ("schedules", "schedule"),
         ("possessions", "possessions"),
-        ("player_impact", "player_impact"),
     ):
         source = ROOT / group / "parquet" / f"nba_{stem}_2022.parquet"
         copyfile(source, tmp_path / source.name)
+    impact = Path(__file__).parent / "fixtures/impact_replay/nba_player_impact_2022.parquet"
+    copyfile(impact, tmp_path / impact.name)
     report = audit_year(tmp_path, ROOT / "possessions" / "parquet", 2022)
     assert report["changed_complete_counts"] == []
     assert report["release"] == report["retained"]

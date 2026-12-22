@@ -165,6 +165,11 @@ def read_summary(staging: Union[str, Path], season_end: int) -> Optional[dict[st
     return loaded
 
 
+# Bump only affected seasons for producer-side schedule changes. Missing
+# revisions denote original checkpoints. Per-game caches remain independent.
+_SCHEDULE_REVISIONS = {2013: 1}  # Canceled Boston–Indiana game.
+
+
 def season_done(staging: Union[str, Path], season_end: int, key: str) -> bool:
     """True when all four staged parquets **and** a valid build summary for *key* exist.
 
@@ -177,7 +182,11 @@ def season_done(staging: Union[str, Path], season_end: int, key: str) -> bool:
     if not all(p.exists() for p in season_paths(staging, season_end).values()):
         return False
     summary = read_summary(staging, season_end)
-    return summary is not None and summary.get("cache_key") == key
+    return (
+        summary is not None
+        and summary.get("cache_key") == key
+        and summary.get("schedule_revision", 0) == _SCHEDULE_REVISIONS.get(season_end, 0)
+    )
 
 
 def _read_gamelog(
@@ -321,6 +330,19 @@ def schedule_from_gamelog(raw_root: Union[str, Path], season_end: int) -> pl.Dat
             rec[f"{side}_wl"] = s["wl"]
         if home is not None:
             rec["matchup"] = home["matchup"] or None
+        # The league kept an unplayed 0-0 in both team logs after the
+        # cancellation. Keep the scheduled fixture, with no final score.
+        # https://pr.nba.com/pacers-celtics-game-canceled/
+        if (
+            gid == "0021201214"
+            and season_end == 2013
+            and rec["game_date"] == "2013-04-16"
+            and rec.get("home_team_id") == 1610612738
+            and rec.get("away_team_id") == 1610612754
+            and len(sides) == 2
+            and all(s["pts"] == 0 and s["wl"] is None for s in sides)
+        ):
+            rec["home_pts"] = rec["away_pts"] = None
 
     rows_out = [
         {k: g.get(k) for k in _SCHEDULE_SCHEMA}
@@ -575,6 +597,7 @@ def build_season(
         "no_pbp_sample": no_pbp[:5],
         "rows": rows,
         "cache_key": key,
+        "schedule_revision": _SCHEDULE_REVISIONS.get(season_end, 0),
         "sdv_pinned": pinned,
         "cache_hits": hits,
         "cache_misses": misses,

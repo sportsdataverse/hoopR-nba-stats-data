@@ -131,3 +131,68 @@ Coverage still blocks three historical seasons. Possession points disagree
 with the schedule for 0029600070, 0029600332, 0029600370 and 0020300778.
 Game 0021201214 has no possession rows. Resolve those source differences
 before including the affected years in a complete republication.
+
+## Rehearse a local card and recovery
+
+Download a consistent season snapshot into a separate folder. Include the three
+parquet files above and the original model card. Capture four independent asset
+digests from the matching GitHub release metadata as a single JSON object keyed
+by filename, each value the complete `sha256:...` string. The digest inventory
+must come from a trusted snapshot, never from hashing the files being checked.
+
+```sh
+PYTHONPATH=python uv run --frozen python -m nba_model_publish.rehearse snapshot digests.json 2027 pilot
+# In a separate sportsdataverse-py checkout at 4baa610a9cb7c7359804d90562a67074d8587dd8
+# The producer SDK pin predates this reader. Keep that pin unchanged.
+python -m tools.verified_nba_release /absolute/path/to/pilot 2027
+```
+
+The command verifies all four digests, row count, game coverage, cutoff,
+player IDs, every player's possession counts, the fixed-penalty RAPM fit and
+factor sums. It writes only into a new directory. A card marked
+`local_rehearsal` and `fit_source=local-replay` identifies the replay revision.
+It cannot establish which inputs a historical build read and must never be
+uploaded. The original card digest identifies that separate source.
+
+On stale or partial inputs, retain the previous verified directory. Retrieve
+the entire snapshot and digest inventory again and retry into a fresh folder.
+On an interrupted write, ignore the new directory until the card is present
+and the reader succeeds. This command never calls the upload path.
+
+The 2026-12-22 rehearsal used the 2027 producer files through December 21.
+The card under `tests/fixtures/impact_replay` comes from the
+`sportsdataverse/sportsdataverse-data` release tag `nba_player_impact`,
+SHA-256 `f3b133474254473712393e77d3771efe59f28049d31a74c581d9f3679e1b42ca`.
+
+## Release controls and the retained archive
+
+The parquets committed to this repository are not a synchronized copy of
+three GitHub releases. In particular, the December 22 impact refresh replaced
+the 2025 impact parquet while the earlier possessions remained. That pair
+has 60 fewer possessions per side in the refit, and 424 players have different
+counts. The archive check requires that exact pair to fail, then rechecks the
+previously matching impact bytes from `c7fe6bef`. The retained positive fixture
+in `tests/fixtures/impact_replay` is the unchanged file from that commit at
+`nba_stats/player_impact/parquet/nba_player_impact_2025.parquet`. When either
+retained input changes the positive check uses the repository files directly.
+
+Also exercise the actual published snapshots independently of the repository
+archive. Supply one flat folder with the shared release card, all three
+parquets for each of 2025, 2026 and 2027, and `digests.json` covering those
+ten files as described above.
+
+```sh
+NBA_IMPACT_SNAPSHOT=/absolute/path/to/snapshot uv run --frozen pytest -q tests/test_impact_alignment.py
+```
+
+Both completed years must retain 1,230 games and the expected player counts.
+Every season must match the captured release bytes, full regular-season
+coverage, per-player counts and the fixed-penalty fit before staging succeeds.
+
+For the negative historical comparison, the 2022 fixture in the same folder
+selects `season`, `season_type`, `player_id`, `off_poss`, `def_poss`, `o_rapm`
+and `d_rapm` from the original 2022 impact at `6ff22eab`. Original SHA-256
+`fc817bb1f50f4254814322f027ae36ccd448c930751aa1b31df8ab485b22c72d`.
+The 2022 test still requires equal aggregate possession counts, two individual
+count differences and a failed fit. Later impact-only refreshes changed the
+nature of the disagreement.
