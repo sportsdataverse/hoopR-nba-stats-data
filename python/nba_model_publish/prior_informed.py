@@ -6,8 +6,8 @@
   (``nba_reml_rapm(penalty="fixed")``: ``o_reml_rapm`` / ``d_reml_rapm`` / ``reml_rapm``). Per 100
   possessions, ``d`` positive = good defense.
 * **BB-D39** (:func:`build_nba_current_impact`, release ``nba_current_impact``): ``nba_current_impact`` at
-  opening night and every 7 days after it, one row per player per as-of date, from the games before the
-  date only.
+  opening night, every 7 days after it and, for the newest season, the day after the latest game; one row
+  per player per as-of date, from the games before the date only.
 
 The box prior models are fitted by sportsdataverse-py ``tools/fit_box_prior_v2.py`` (walk-forward: the
 model for season ``s`` learned from earlier seasons only, leave-one-season-out through 2005) and committed
@@ -18,13 +18,16 @@ BB-D38 columns.
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
+import time
 from pathlib import Path
 from typing import Callable, Optional
 
 import polars as pl
 from nba_data_build.reshape.io import RDS_CLASS
 from sportsdataverse._rds import write_rds
+from sportsdataverse.errors import RawStoreMissError
 from sportsdataverse.nba import nba_box_logs, nba_player_ages
 from sportsdataverse.nba.nba_box_prior import BoxPriorModel, apply_box_prior, box_prior_features
 from sportsdataverse.nba.nba_current_impact import current_impact_prior, nba_current_impact
@@ -45,6 +48,20 @@ ACTIVE_DAYS = 365
 #: The filter's posterior SDs (sportsdataverse-py added them for the WNBA build). Not validated for the NBA
 #: yet, so the release does not carry them.
 UNVALIDATED_COLUMNS = ("o_current_impact_sd", "d_current_impact_sd", "current_impact_sd")
+
+#: Release tag of the compiled possessions :func:`release_possessions` reads.
+POSSESSIONS_TAG = "nba_stats_possessions"
+#: Regular-season games with no compiled possessions (checked 2026-12-22 over 2005-2027): the published
+#: 2013 file lacks this one.
+NO_POSSESSIONS = frozenset({"0021201214"})
+#: In the season in progress, the latest game days of the log that may still lack possessions (the
+#: possessions are published after the log); more, or a gap before them, raises.
+TAIL_GAME_DAYS = 2
+#: In the season in progress the newest logged game is at most this many days old (the All-Star break is
+#: the longest gap): older means the raw capture stopped, and the ratings would silently stop with it.
+MAX_LOG_AGE_DAYS = 10
+#: A full regular season's games: a log holding them all is finished, however old its last game.
+FULL_SEASON_GAMES = 1230
 
 _OFF = [f"off_player_{i}" for i in range(1, 6)]
 _DEF = [f"def_player_{i}" for i in range(1, 6)]
@@ -161,10 +178,119 @@ def append_d38(published: pl.DataFrame, built: pl.DataFrame) -> pl.DataFrame:
     return out
 
 
-def eval_dates(game_dates: pl.Series) -> list[dt.date]:
-    """Opening night, then every :data:`STEP_DAYS` days through the season's last game day."""
+def _release_parquet(repo: str, tag: str, name: str) -> pl.DataFrame:
+    """A release asset, downloaded whole; three tries, then the HTTP error."""
+    import requests
+
+    url = f"https://github.com/{repo}/releases/download/{tag}/{name}.parquet"
+    for attempt in range(3):
+        try:
+            r = requests.get(url, timeout=120)
+            r.raise_for_status()
+            return pl.read_parquet(io.BytesIO(r.content))
+        except requests.RequestException:
+            if attempt == 2:
+                raise
+            time.sleep(5 * (attempt + 1))
+    raise AssertionError("unreachable")
+
+
+def _today() -> dt.date:
+    return dt.datetime.now(dt.timezone.utc).date()
+
+
+def release_possessions(
+    season: int,
+    leaguegamelog: Fetch,
+    *,
+    repo: str,
+    tag: str = POSSESSIONS_TAG,
+    read: Callable[[str, str, str], pl.DataFrame] = _release_parquet,
+) -> pl.DataFrame:
+    """A season's regular-season possessions from the published release, dated from the game log.
+
+    The stand-in for ``compile_nba_season`` over the raw store's per-game captures, so a runner needs no
+    checkout of them. The release is this repo's V3 build of the same captures; on 35 games of 2026-27,
+    every quarter-box fallback included, its possessions and points equal ``compile_nba_season``'s, and
+    so do the lineups but for 4 five-man units of one game (checked 2026-12-22).
+
+    Args:
+        season: Season END year.
+        leaguegamelog: The store-backed season fetch (its team lines date the games).
+        repo: Repository holding the release.
+        tag: Its tag.
+        read: ``(repo, tag, asset name) -> frame``.
+
+    Returns:
+        The season's ``002`` possessions with ``game_date``.
+
+    Raises:
+        RawStoreMissError: If the game log is missing or captured with 0 rows (``skip_empty_capture`` turns
+            the second, a season not started, into ``None``).
+        ValueError: If a possession game is not in the log, a logged game has no possessions (other than
+            :data:`NO_POSSESSIONS` and, in the season in progress, the latest :data:`TAIL_GAME_DAYS` game
+            days), or the season in progress has no game in the last :data:`MAX_LOG_AGE_DAYS` days.
+    """
+    try:
+        log = leaguegamelog(
+            season=f"{season - 1}-{season % 100:02d}",
+            season_type_all_star="Regular Season",
+            player_or_team_abbreviation="T",
+        )
+    except SystemExit as e:  # the store-backed fetch exits on a missing AND on a 0-row capture
+        raise RawStoreMissError(str(e)) from e
+    if log.height == 0:
+        raise RawStoreMissError(f"leaguegamelog/{season}: captured with 0 rows")
+    games = log.select(
+        pl.col("game_id").cast(pl.Utf8).str.zfill(10),
+        pl.col("game_date").cast(pl.Utf8).str.slice(0, 10).str.to_date(),
+    ).unique("game_id")
+    newest = games["game_date"].max()
+    today = _today()
+    live = season == today.year + (today.month >= 10) and games.height < FULL_SEASON_GAMES
+    if live and (today - newest).days > MAX_LOG_AGE_DAYS:
+        raise ValueError(
+            f"season {season}: the newest game in leaguegamelog is {newest}, {(today - newest).days} days ago; "
+            "check the hoopR-nba-stats-raw refresh"
+        )
+    poss = read(repo, tag, f"nba_possessions_{season}").with_columns(
+        pl.col("game_id").cast(pl.Utf8).str.zfill(10)
+    )
+    poss = poss.filter(pl.col("game_id").str.starts_with("002")).drop("game_date", strict=False)
+    undated = poss.join(games, on="game_id", how="anti")["game_id"].n_unique()
+    if undated:
+        raise ValueError(f"season {season}: {undated} possession games are not in the leaguegamelog")
+    have = games.join(poss.select("game_id").unique(), on="game_id", how="semi")
+    gone = games.join(have, on="game_id", how="anti").filter(
+        ~pl.col("game_id").is_in(list(NO_POSSESSIONS))
+    )
+    if gone.height:
+        last = have["game_date"].max()
+        days = gone["game_date"].unique().sort()
+        if not (live and last is not None and days[0] >= last and days.len() <= TAIL_GAME_DAYS):
+            raise ValueError(
+                f"season {season}: {gone.height} logged games have no possessions in {repo}:{tag}, the first "
+                f"{days[0]} and the latest {days[-1]}"
+            )
+        # Rate through the last complete day: a day with some of its games would count for some players only.
+        print(
+            f"::warning::season {season}: {gone.height} logged games from {days[0]} on have no possessions "
+            "yet; rated through the day before",
+            flush=True,
+        )
+        games = games.filter(pl.col("game_date") < days[0])
+    return poss.join(games, on="game_id", how="inner")
+
+
+def eval_dates(game_dates: pl.Series, *, latest: bool = False) -> list[dt.date]:
+    """Opening night, then every :data:`STEP_DAYS` days through the season's last game day.
+
+    ``latest`` adds the day after the last game day (a rating reads the games before its date, so without it
+    the days since the last weekly date are rated nowhere).
+    """
     d0, d1 = game_dates.min(), game_dates.max()
-    return [d0 + dt.timedelta(days=k) for k in range(0, (d1 - d0).days + 1, STEP_DAYS)]
+    out = [d0 + dt.timedelta(days=k) for k in range(0, (d1 - d0).days + 1, STEP_DAYS)]
+    return [*out, d1 + dt.timedelta(days=1)] if latest else out
 
 
 def build_nba_current_impact(
@@ -183,6 +309,7 @@ def build_nba_current_impact(
     The filter runs over every regular season from :data:`CURRENT_IMPACT_START` to ``max(seasons)``, with a
     window box prior (``current_impact_prior``: the 365 days of box lines before the date, scored with that
     season's BB-D38 model) at each as-of date. A season's file holds its as-of dates (:func:`eval_dates`);
+    the newest one's also holds the day after its latest game, which moves forward with every run.
     ``season`` is that season (opening night included) and ``off_poss`` / ``def_poss`` count its
     possessions before the date (0 on opening night), and a player is listed while his last game is
     within :data:`ACTIVE_DAYS` of the date. No uncertainty column: the filter's SDs
@@ -255,7 +382,9 @@ def build_nba_current_impact(
         cat = [pl.concat([a, b], how="diagonal_relaxed") for a, b in zip(prev, (poss, lp, lt))]
         if poss.height == 0:
             raise ValueError(f"season {s} has no regular-season possessions")
-        dates[s] = eval_dates(poss["game_date"])
+        # Only the newest season: an extra date in an earlier one would move every later weekly rating a little
+        # (the filter re-reads the prior at each date), away from what is published.
+        dates[s] = eval_dates(poss["game_date"], latest=s == run[-1])
         for d in dates[s]:
             priors.append(current_impact_prior(cat[1], cat[2], cat[0], bio, models[s], d))
         poss_all.append(poss)

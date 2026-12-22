@@ -58,8 +58,9 @@ _IMPACT_RELEASE_NOTES = (
 
 _CURRENT_RELEASE_NOTES = (
     "NBA current impact (BB-D39): each player's expected offense / defense impact per 100 "
-    "possessions as of opening night and every 7 days after, from the games before the date "
-    "only (box prior v2 plus a Kalman-filtered deviation; sportsdataverse nba_current_impact). "
+    "possessions as of opening night, every 7 days after and (season in progress) the day after "
+    "the latest game, from the games before the date only (box prior v2 plus a Kalman-filtered "
+    "deviation; sportsdataverse nba_current_impact). "
     "One parquet per season, one row per player per as-of date; Python-built by "
     "hoopR-nba-stats-data/python/nba_model_publish."
 )
@@ -306,7 +307,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ci = sub.add_parser(
         "current-impact",
-        help="Build (+ upload) the weekly BB-D39 current rating, nba_current_impact_{season}.parquet.",
+        help="Build (+ upload) the BB-D39 current rating, nba_current_impact_{season}.parquet.",
     )
     ci.add_argument(
         "--seasons", required=True, type=_parse_seasons, help="END years to write, 2007 or later."
@@ -320,6 +321,13 @@ def build_parser() -> argparse.ArgumentParser:
         required=not os.environ.get("SDV_PY_NBA_RAW_JSON_DIR"),
         help="Committed hoopR-nba-stats-raw JSON (local dir or http(s) base). Offline only: "
         "a capture missing from the store fails the run (no proxy path).",
+    )
+    ci.add_argument(
+        "--possessions-from-release",
+        action="store_true",
+        help="Read the published nba_stats_possessions files of --repo instead of compiling every season from "
+        "the raw store's per-game captures (--raw-store-dir then serves only the season-level captures, so an "
+        "http(s) base is enough). --lineup-source and --cache-dir are not used.",
     )
     ci.add_argument("--tag", default="nba_current_impact", help="GitHub release tag.")
     ci.add_argument("--publish", action="store_true", help="Upload the built seasons to --tag.")
@@ -634,7 +642,7 @@ def main(argv=None) -> int:
         )
 
         from .builders import _store_backed, skip_empty_capture
-        from .prior_informed import build_nba_current_impact
+        from .prior_informed import build_nba_current_impact, release_possessions
 
         raw = args.raw_store_dir
         if not raw:  # an empty value would make every fetch live and unproxied
@@ -642,6 +650,21 @@ def main(argv=None) -> int:
 
         def store(endpoint, fn):
             return _store_backed(endpoint, fn, None, raw, False)
+
+        leaguegamelog = store("leaguegamelog", nba_stats_leaguegamelog)
+
+        def compile_season(s):
+            if args.possessions_from_release:
+                return release_possessions(s, leaguegamelog, repo=args.repo)
+            return compile_nba_season(
+                s,
+                season_type="Regular Season",
+                lineup_source=args.lineup_source,
+                cache_dir=args.cache_dir,
+                delay_s=0.0,
+                raw_store_dir=raw,
+                raw_store_readonly=True,
+            )
 
         stale: list[int] = []
         built = build_nba_current_impact(
@@ -651,21 +674,9 @@ def main(argv=None) -> int:
             # written; a capture that is missing still fails the run, and so does one still empty past its
             # due date (Nov 15 of the start year; see stale_empty_log_warning).
             compile_season=skip_empty_capture(
-                lambda s: compile_nba_season(
-                    s,
-                    season_type="Regular Season",
-                    lineup_source=args.lineup_source,
-                    cache_dir=args.cache_dir,
-                    delay_s=0.0,
-                    raw_store_dir=raw,
-                    raw_store_readonly=True,
-                ),
-                raw,
-                "Regular Season",
-                label="current-impact",
-                stale=stale,
+                compile_season, raw, "Regular Season", label="current-impact", stale=stale
             ),
-            leaguegamelog=store("leaguegamelog", nba_stats_leaguegamelog),
+            leaguegamelog=leaguegamelog,
             playerindex=store("playerindex", nba_stats_playerindex),
             biostats=store("leaguedashplayerbiostats", nba_stats_leaguedashplayerbiostats),
         )
