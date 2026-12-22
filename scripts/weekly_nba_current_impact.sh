@@ -6,7 +6,7 @@
 # the build by hand from the droplet's raw store; the Tuesday cron below is to be removed.
 #
 # The product is one row per player per as-of date: opening night, every 7 days
-# after it (Tuesdays in 2026-27) and the day after the latest game, each from the
+# after it (Tuesdays in 2026-27), the latest game day and the day after it, each from the
 # games BEFORE that date. Each run
 # rebuilds the whole season up to today, so a missed week loses nothing; the next
 # run writes every as-of date again.

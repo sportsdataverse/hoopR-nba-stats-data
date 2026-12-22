@@ -58,8 +58,8 @@ _IMPACT_RELEASE_NOTES = (
 
 _CURRENT_RELEASE_NOTES = (
     "NBA current impact (BB-D39): each player's expected offense / defense impact per 100 "
-    "possessions as of opening night, every 7 days after and (season in progress) the day after "
-    "the latest game, from the games before the date only (box prior v2 plus a Kalman-filtered "
+    "possessions as of opening night, every 7 days after and (season in progress) the latest "
+    "game day and the day after it, from the games before the date only (box prior v2 plus a Kalman-filtered "
     "deviation; sportsdataverse nba_current_impact). "
     "One parquet per season, one row per player per as-of date; Python-built by "
     "hoopR-nba-stats-data/python/nba_model_publish."
@@ -340,8 +340,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--possessions-from-release",
         action="store_true",
         help="Read the published nba_stats_possessions files of --repo instead of compiling every season from "
-        "the raw store's per-game captures (--raw-store-dir then serves only the season-level captures, so an "
-        "http(s) base is enough). --lineup-source and --cache-dir are not used.",
+        "the raw store's per-game captures (an http(s) --raw-store-dir is enough: it serves the season-level "
+        "captures and the last game days the release does not hold yet). --cache-dir is not used.",
     )
     ci.add_argument("--tag", default="nba_current_impact", help="GitHub release tag.")
     ci.add_argument("--publish", action="store_true", help="Upload the built seasons to --tag.")
@@ -683,6 +683,7 @@ def main(argv=None) -> int:
         return 1 if res.get("failed") else 0
     elif args.cmd == "current-impact":
         from sportsdataverse.nba import compile_nba_season
+        from sportsdataverse.nba.nba_possessions import nba_possessions
         from sportsdataverse.nba.nba_stats import (
             nba_stats_leaguedashplayerbiostats,
             nba_stats_leaguegamelog,
@@ -701,9 +702,14 @@ def main(argv=None) -> int:
 
         leaguegamelog = store("leaguegamelog", nba_stats_leaguegamelog)
 
+        def build_game(gid):
+            return nba_possessions(
+                gid, lineup_source=args.lineup_source, raw_store_dir=raw, raw_store_readonly=True
+            )
+
         def compile_season(s):
             if args.possessions_from_release:
-                return release_possessions(s, leaguegamelog, repo=args.repo)
+                return release_possessions(s, leaguegamelog, repo=args.repo, build_game=build_game)
             return compile_nba_season(
                 s,
                 season_type="Regular Season",
