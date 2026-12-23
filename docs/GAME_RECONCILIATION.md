@@ -36,13 +36,33 @@ difference between the event and possession totals on both sides.
 | 0020300778 | 448 | NOH 120, WAS 98 | NOH 120, WAS 101 | The plays credit Jeffries (2407) with a three at 0:00 of Q4 that the log omits. |
 | 0021201214 | 0 | BOS 0, IND 0 | No rows | [The NBA canceled the game](https://pr.nba.com/pacers-celtics-game-canceled/). The two team rows have no result. |
 
-The 2013 schedule builder now keeps the canceled fixture with null points.
-The staged schedule passes coverage for all 1,229 played games. Rebuilding
-and publishing the schedule and corresponding card requires a release review.
+The committed 2013 schedule keeps the canceled fixture with null points, as
+the builder writes it. Those two cells are its only difference from the
+August 13, 2026 release file, and it passes coverage for all 1,229 played games.
+`republish_schedule.yml` publishes it (see below), and `nba_models.yml` then
+refits the 2013 ratings by itself.
 For the four conflicting games, the logs alone do not identify a trustworthy
 replacement play and lineup. Retain the rejection for both 1997 and 2004.
+They were downloaded again from stats.nba.com on December 23, 2026
+(`playbyplayv3`, the traditional box scores and the summaries, v2 and v3). The
+play counts, last scores and box scores are the same as the captures here, so
+another download will not settle them. What the NBA's own files say:
+
+- **0029600070:** the quarter scores add up to CLE 101, DEN 86, which matches the plays. The totals beside them say 108 and 79.
+- **0029600332 and 0029600370:** the quarter scores match the game logs. The final baskets are missing from the plays, so there is nothing to rebuild from.
+- **0020300778:** the quarter scores and both box scores give WAS 98. Only the plays and the v3 summary count the three at 0:00.
+
 Obtain corrected game captures, rebuild the affected games, then compare
 every player against a fresh fit and verify the 2025–27 controls.
+
+## Publish a corrected schedule
+
+Commit the corrected `nba_stats/schedules/parquet/nba_schedule_YEAR.parquet`
+in a reviewed pull request, then run the *Republish NBA schedule* workflow with
+the season and the game IDs the correction changes. It stops unless exactly
+those games differ from the release, with the same columns, games and order.
+`dry_run` is on by default and only prints the plan. Replacing a published file
+is the owner's call each time.
 
 ## Capture provenance
 

@@ -77,6 +77,7 @@ bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resum
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
 bash scripts/nightly_nba_season_refresh.sh         # droplet cron: current-season v3 + leaguedash publish
 bash scripts/nightly_nba_season_refresh.sh 2027 -n # ...build + gate + plan, upload nothing
+PYTHONPATH=python python -m nba_data_build.schedule_republish --season 2013 --games 0021201214   # publish a finished season's corrected, committed schedule; PLAN ONLY (--execute uploads). Run by hand through republish_schedule.yml; docs/GAME_RECONCILIATION.md
 python -m nba_data_build.warm_possession_cache 2000:2024   # warm the possession cache
 ```
 

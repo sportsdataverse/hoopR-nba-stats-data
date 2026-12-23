@@ -1,0 +1,76 @@
+name: Republish NBA schedule
+
+# Publishes ONE finished season's corrected schedule to the `nba_stats_schedules`
+# release: the parquet committed here, plus the rds and csv.gz made from it. By
+# hand only. The nightly publishes the season in progress and nothing else does.
+#
+# It refuses unless the games that differ from the release are exactly the ones
+# named in `games` (python/nba_data_build/schedule_republish.py). Replacing a
+# published file needs the owner's yes each time. docs/GAME_RECONCILIATION.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: 'END-year season (2013 = 2012-13)'
+        required: true
+        type: string
+      games:
+        description: 'The game ids the correction changes, space separated'
+        required: true
+        type: string
+      dry_run:
+        description: 'Check and print the plan without publishing'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: nba-schedule-republish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  republish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # A real run publishes reviewed files only.
+      - name: Only main can publish
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::dry_run=false runs from main only"
+          exit 1
+
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            nba_stats/schedules/parquet
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --frozen
+
+      - name: Check, and publish unless this is a dry run
+        working-directory: python
+        env:
+          # The publish token is only here on a real run; a plan reads public files.
+          GH_TOKEN: ${{ inputs.dry_run && github.token || secrets.SDV_GH_TOKEN }}
+          # Through env, never inline: an input in `run:` is a shell injection.
+          SEASON: ${{ inputs.season }}
+          GAMES: ${{ inputs.games }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          read -ra IDS <<< "$GAMES"
+          ARGS=(--season "$SEASON" --games "${IDS[@]}")
+          if [ "$DRY_RUN" = "false" ]; then ARGS+=(--execute); fi
+          uv run --no-sync python -m nba_data_build.schedule_republish "${ARGS[@]}"
