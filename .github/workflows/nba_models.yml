@@ -1,14 +1,23 @@
 name: NBA Model Datasets
 
-# Manual-only publisher for the `nba_player_impact` release on
-# sportsdataverse-data: the per-season player-impact suite (RAPM / adj-RAPM /
-# SPM / BPM / DARKO / WAR) built by python/nba_model_publish over the committed
-# hoopR-nba-stats-raw store.
+# Publisher for the `nba_player_impact` release on sportsdataverse-data: the
+# per-season player-impact suite (RAPM / adj-RAPM / SPM / BPM / DARKO / WAR)
+# built by python/nba_model_publish over the published possessions and the
+# committed hoopR-nba-stats-raw store.
 #
-# NO cron on purpose -- it rewrites published seasons and must never auto-fire;
-# `dry_run` defaults to true so even a stray dispatch publishes nothing. It exists because the 2026-08-02 pipeline audit found this model had
-# no trigger of any kind (its WNBA sibling already had one): a model whose only
-# retrain path is a person remembering a shell command is a decaying asset.
+# Two ways in:
+#   * By hand, for any seasons. `dry_run` defaults to true, so a stray dispatch
+#     publishes nothing.
+#   * By itself, after finished seasons' possessions are republished (owner,
+#     2026-12-23: "Now, and after every possessions repost"). The check step
+#     compares the possession hashes on the published model card with the ones on
+#     the nba_stats_possessions release and stops there when they match, which is
+#     every ordinary day: the season in progress never triggers it (the droplet's
+#     nightly refits that one). When they differ it refits and publishes every
+#     finished season the coverage guard accepts, one run per unbroken range. A
+#     season it refuses keeps its published ratings and is listed in
+#     nba_stats/player_impact/blocked_seasons.json until its possessions or its
+#     schedule change. Every publish gate still applies.
 #
 # Scope: any season range, the full history included ('1997:2027'). Possessions come
 # from the published nba_stats_possessions files (seconds a season), not from ~120k
@@ -20,6 +29,14 @@ name: NBA Model Datasets
 # job-wide; it is set only on the build+publish step.
 
 on:
+  # hoopR-nba-stats-raw sends this each in-season morning, about 08:20 ET.
+  repository_dispatch:
+    types: [nba_raw_refreshed]
+  # All year, and because a repost can land at any hour. GitHub starts these
+  # hours late here; the check is seconds, so several tries a day cost nothing.
+  # Clear of 09:00 UTC, when the nightly publishes the season in progress.
+  schedule:
+    - cron: '17 1,5,13,17,21 * * *'
   workflow_dispatch:
     inputs:
       seasons:
@@ -37,11 +54,13 @@ concurrency:
   group: nba-player-impact-publish
   cancel-in-progress: false
 
+# write: a real publish commits the rebuilt parquet and card to this repo.
 permissions:
-  contents: read
+  contents: write
 
 env:
   PUBLISH_REPO: sportsdataverse/sportsdataverse-data
+  DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'repository_dispatch' && github.event.client_payload.dry_run == true) }}
   NBA_RAW_STORE: https://raw.githubusercontent.com/sportsdataverse/hoopR-nba-stats-raw/main/nba_stats/json
 
 jobs:
@@ -54,24 +73,56 @@ jobs:
     steps:
       - name: Checkout nba-stats-data
         uses: actions/checkout@v6
+        with:
+          # The branch's tip, not the event's commit: a run can wait behind another
+          # one, and the commit below must land on what is there by then.
+          ref: ${{ github.ref }}
+          sparse-checkout: |
+            python
+            models
+            scripts
+            nba_stats/player_impact
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      # Standard library only, so nothing is installed on the days there is
+      # nothing to do. It runs inside the concurrency group: a second event that
+      # waited behind a refit sees the refitted card and stops.
+      - name: Were finished seasons' possessions republished?
+        id: check
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 nba_model_publish/refit_check.py --repo "$PUBLISH_REPO"
 
       - name: Set up uv
+        if: steps.check.outputs.refit != 'false'
         uses: astral-sh/setup-uv@v8.1.0
         with:
           python-version: '3.12'
           cache-dependency-glob: uv.lock
 
       - name: Sync deps
+        if: steps.check.outputs.refit != 'false'
         run: uv sync --frozen
+
+      - name: Which seasons can publish?
+        id: plan
+        if: steps.check.outputs.refit == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync python -m nba_model_publish.refit_check --plan --repo "$PUBLISH_REPO"
 
       # NBA seasons are END-years and roll over in October: October 2025 starts
       # the 2025-26 season, which the store keys as 2026. (The WNBA sibling
       # plays inside one calendar year and has no rollover.)
       - name: Resolve seasons
+        if: github.event_name == 'workflow_dispatch' || steps.plan.outputs.seasons != ''
         env:
           # Via env, not `${{ }}` inline in the script: a dispatch input
           # interpolated straight into `run:` is a shell-injection sink.
-          SEASONS_INPUT: ${{ inputs.seasons }}
+          SEASONS_INPUT: ${{ steps.plan.outputs.seasons || inputs.seasons }}
         run: |
           if [ -n "$SEASONS_INPUT" ]; then
             SEASONS="$SEASONS_INPUT"
@@ -84,6 +135,7 @@ jobs:
           echo "building nba_player_impact for seasons: $SEASONS"
 
       - name: Build + publish nba_player_impact ${{ env.SEASONS }}
+        if: github.event_name == 'workflow_dispatch' || steps.plan.outputs.seasons != ''
         env:
           GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
         run: |
@@ -91,13 +143,40 @@ jobs:
           # must follow `impact`. They used to precede it, which argparse
           # rejects with "unrecognized arguments" before any work happens.
           #
-          # dry_run=true (the default) -> --dry-run, plan only. dry_run=false ->
-          # --publish, which `impact` now requires to write the release at all.
-          uv run --no-sync python -m nba_model_08_impact \
-            --seasons "$SEASONS" \
-            --out out/nba_player_impact \
-            --raw-store-dir "$NBA_RAW_STORE" \
-            --possessions-from-release \
-            --repo "$PUBLISH_REPO" \
-            --tag nba_player_impact \
-            ${{ inputs.dry_run && '--dry-run' || '--publish' }}
+          # `impact` needs --publish to write the release at all; --dry-run plans.
+          #
+          # Ranges run oldest first: each one takes its prior from the published
+          # seasons before it. The first failure stops the rest.
+          for RANGE in $SEASONS; do
+            OUT="out/nba_player_impact/${RANGE/:/-}"
+            uv run --no-sync python -m nba_model_08_impact \
+              --seasons "$RANGE" \
+              --out "$OUT" \
+              --raw-store-dir "$NBA_RAW_STORE" \
+              --possessions-from-release \
+              --repo "$PUBLISH_REPO" \
+              --tag nba_player_impact \
+              "$(if [ "$DRY_RUN" = "false" ]; then echo --publish; else echo --dry-run; fi)"
+            if [ "$DRY_RUN" = "false" ]; then
+              # Published, so it belongs in the tree even if a later range fails.
+              mkdir -p ../nba_stats/player_impact/parquet
+              cp "$OUT"/*.parquet ../nba_stats/player_impact/parquet/
+              cp "$OUT"/*_card.json ../nba_stats/player_impact/
+            fi
+          done
+
+      # Every published parquet is committed (owner rule, 2026-09-30), with the card
+      # that says how it was made: the same files nightly_nba_impact.sh commits.
+      - name: Commit the published files
+        if: ${{ !cancelled() && steps.check.outputs.refit != 'false' && env.DRY_RUN == 'false' && github.ref == 'refs/heads/main' }}
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          source scripts/_commit.sh
+          if [ -n "${SEASONS:-}" ]; then
+            MSG="NBA Player Impact Update (Start: ${SEASONS%%:*} End: ${SEASONS##*:})"
+          else
+            MSG="chore(player-impact): record the seasons the coverage guard refuses"
+          fi
+          sdv_commit_push "$MSG" nba_stats/player_impact

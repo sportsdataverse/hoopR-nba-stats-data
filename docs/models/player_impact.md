@@ -631,9 +631,9 @@ height="40" /> | Devin Booker | PHX | 64 | 2,148 | 4.96 | 10.32 | 3.38 | 16.26 |
   `nba_model_07_darko` (parquet handoffs under
   `build_out/impact_engines/`; hermetic stub tests cover the chain
   including cross-season prior threading), consolidated build+publish as
-  `nba_model_08_impact`. Retrain is dispatch-only BY DESIGN
-  (rate-budgeted; `dry_run` defaults true); full-history backfills run
-  from the droplet. Single home: `models/manifest.yaml`.
+  `nba_model_08_impact`. `nba_models.yml` refits every season by hand
+  (`dry_run` defaults true), and by itself after finished seasons’
+  possessions are republished. Single home: `models/manifest.yaml`.
 - **This document** evaluates the published `nba_player_impact` release
   assets downloaded at render time — the exact frames consumers read.
 - **Rebuild:** `scripts/render_model_docs.sh` (Quarto → GFM;

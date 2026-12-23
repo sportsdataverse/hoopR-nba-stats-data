@@ -20,6 +20,11 @@ def test_impact_row_present_with_card_and_tag():
     assert "nba_player_impact_card.json" in row, "row must name the card sidecar"
 
 
-def test_deliberate_no_cron_is_stated_honestly():
-    text = REGISTRY.read_text(encoding="utf-8")
-    assert "dispatch-only BY DESIGN" in text, "the deliberate no-cron decision must stay stated (rate-budgeted build)"
+def test_both_ways_to_refit_are_stated():
+    """The workflow was dispatch-only until 2026-12-23; the registry must say when it now runs by itself."""
+    row = next(r for r in _rows() if "`nba_player_impact`" in r)
+    assert "`dry_run` defaults true" in row
+    assert (
+        "by itself after finished seasons' possessions are republished (owner, 2026-12-23)" in row
+    )
+    assert "blocked_seasons.json" in row

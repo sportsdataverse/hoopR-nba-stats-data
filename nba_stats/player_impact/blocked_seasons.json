@@ -1,0 +1,17 @@
+{
+  "1997": {
+    "possessions": "66e7fd4c4b31ba39eed69e0615352976ffb3906ae3a0e1db6571e39baf12c03e",
+    "schedule": "35bf861191e926a158357088f75972148b1ba2af9aa1aa04b4464bf9082ed6e9",
+    "why": "partial regular-season coverage: {'incomplete_games': ['0029600070', '0029600332', '0029600370']}"
+  },
+  "2004": {
+    "possessions": "594f1feb7d0f32458086c34e87dfa20bf8e6af9600f515670349a12bf52af0e0",
+    "schedule": "ec53b3996075f12d69c3b34cc80af027b6fdb6fe8ddc74ddf993c8b92cf567bf",
+    "why": "partial regular-season coverage: {'incomplete_games': ['0020300778']}"
+  },
+  "2013": {
+    "possessions": "8420b89f9b385f7ff94299064c6e62594d58d71739c70090d8e83faba7f26e08",
+    "schedule": "d96bf6a8a41f5fde6f91d0f24bc8170afaf82cb5f41e1e481e4221253f567256",
+    "why": "partial regular-season coverage: {'missing_games': ['0021201214']}"
+  }
+}
