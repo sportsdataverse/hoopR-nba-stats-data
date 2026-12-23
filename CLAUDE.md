@@ -55,7 +55,7 @@ bash scripts/run_impact_backfill.sh 2025 --publish   # ...and upload to the rele
 python -m nba_model_publish impact --seasons 1997:2027 --out out/impact --raw-store-dir <raw>/nba_stats/json --possessions-from-release   # the same rebuild in minutes, from the published possession files; what nba_models.yml runs, by hand or by itself after finished seasons' possessions are republished. BUILD-ONLY (--publish uploads)
 python3 python/nba_model_publish/refit_check.py   # are the published ratings still fit on the published possessions? (read-only; nba_models.yml's first step)
 #   --plan (needs the venv) lists the ranges that can publish and rewrites blocked_seasons.json. One refused season stops its whole
-#   `impact` run, so publish around it, oldest range first: 1998:2003, then 2005:2012, then 2014:2027.
+#   `impact` run, so publish around it, oldest range first: 1998:2003, then 2005:2027.
 #   A range that starts after 1997 (the nightly's one season) takes the earlier seasons from the published nba_player_impact files:
 #   they are the BOBAN panel and the adj-RAPM prior. Without them (--no-history) BOBAN is null and the CLI refuses to publish.
 bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only, no commit
