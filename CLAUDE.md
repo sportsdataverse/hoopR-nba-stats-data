@@ -498,7 +498,10 @@ is a valid cadence but must be stated explicitly.
   fires; the nightly still copies the published files into the tree on 3). A variant
   stats.nba.com retires mid-season alerts nightly until its
   `build_out/leaguedash/nba_stats_leaguedash/<table>_<season>.parquet` is deleted on
-  the droplet or the variant is dropped from `variants()`. The
+  the droplet or the variant is dropped from `variants()`. A table that lost one
+  `(season_type, group_quantity)` slice keeps that slice's rows from the previous
+  `build_out/` file, publishes, and also exits 3, every night until the slice answers
+  again or that file is deleted (NM-0377). The
   v3 half is a logged no-op until the raw store holds a `playbyplayv3/{season}/`
   capture, so it is inert while the
   `hoopR-nba-stats-raw` scrape cron stays disabled; leaguedash scrapes live
