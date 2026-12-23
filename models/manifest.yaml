@@ -20,7 +20,7 @@ suites:
         wraps_token: '"impact"'
         release_tag: nba_player_impact
         wired_via: .github/workflows/nba_models.yml
-        notes: "Dispatch-only BY DESIGN (rate-budgeted long build; dry_run defaults true; full-history backfills run from the droplet scripts)."
+        notes: "By hand (dry_run defaults true), and by itself after finished seasons' possessions are republished (nba_model_publish/refit_check.py; owner, 2026-12-23). About 15 minutes for the full history."
     # Per-engine pipelines (individualization directive 2026-09-01): parquet
     # handoffs under build_out/impact_engines/{end_year}/; stage 08 is the
     # consolidated build+publish (production CI path + schema authority).

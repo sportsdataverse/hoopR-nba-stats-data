@@ -1,0 +1,420 @@
+{
+ "possessions": {
+  "nba_possessions_1997.parquet": [
+   926338623,
+   "66e7fd4c4b31ba39eed69e0615352976ffb3906ae3a0e1db6571e39baf12c03e",
+   "2026-12-23T06:50:53+00:00"
+  ],
+  "nba_possessions_1998.parquet": [
+   926429559,
+   "d111b6b648368ea1bb9a42e6f775ecd66c56021d8b25c8530617344208f1c4b7",
+   "2026-12-23T07:11:31+00:00"
+  ],
+  "nba_possessions_1999.parquet": [
+   926433896,
+   "45287a64f04f5bd4da389f6f68b52e73497f63ff96912fa13bc82d605fa07c50",
+   "2026-12-23T07:12:30+00:00"
+  ],
+  "nba_possessions_2000.parquet": [
+   926474088,
+   "ca20f82fbb4d58093c70eaea08326466cdb795cce28121a3c61f2deeab9f0dd6",
+   "2026-12-23T07:22:03+00:00"
+  ],
+  "nba_possessions_2001.parquet": [
+   926479203,
+   "c1bd45fe19973d11acbe9e52f1139e38ac7b2bd290ab21521c7d2b852d26c4f7",
+   "2026-12-23T07:23:16+00:00"
+  ],
+  "nba_possessions_2002.parquet": [
+   926485813,
+   "32a634f73e7df70c4a4ccb01544e4db5fb468cde938602a906e8b411c4e64522",
+   "2026-12-23T07:24:43+00:00"
+  ],
+  "nba_possessions_2003.parquet": [
+   926492913,
+   "d834cce0e89f1649731dbfda8ff0d346cf073ca21cc18b8eee50cb168bdd5e65",
+   "2026-12-23T07:26:16+00:00"
+  ],
+  "nba_possessions_2004.parquet": [
+   926501861,
+   "594f1feb7d0f32458086c34e87dfa20bf8e6af9600f515670349a12bf52af0e0",
+   "2026-12-23T07:28:20+00:00"
+  ],
+  "nba_possessions_2005.parquet": [
+   926507943,
+   "8729aa35aa7e5691997afed61d9f42ac2d5e89e77b1ea1f17ba22d7bb8080a6a",
+   "2026-12-23T07:29:40+00:00"
+  ],
+  "nba_possessions_2006.parquet": [
+   926513921,
+   "9ff18680e0f8d33dca3c7f1ce4208135933aaf4de4d0ac087eaedc3af6d5e29c",
+   "2026-12-23T07:30:55+00:00"
+  ],
+  "nba_possessions_2007.parquet": [
+   926520480,
+   "721c05a303ff2573a797ba7f67e34530e6429e26784f5341a94684411ad949a2",
+   "2026-12-23T07:32:18+00:00"
+  ],
+  "nba_possessions_2008.parquet": [
+   926832941,
+   "ac0a105af997b46d64b523bafb4717a81caff3b8a8403b413d948a5706e504ca",
+   "2026-12-23T08:43:14+00:00"
+  ],
+  "nba_possessions_2009.parquet": [
+   926839770,
+   "c5cdf121c63296704a8d06f9ef9a4e221b8c5ce6478700c602e9e0be2cd00c47",
+   "2026-12-23T08:44:40+00:00"
+  ],
+  "nba_possessions_2010.parquet": [
+   926846409,
+   "610709fa147fd95a1c5f8ca249b12af399f67a35ffc26f49fd224a80262af756",
+   "2026-12-23T08:46:09+00:00"
+  ],
+  "nba_possessions_2011.parquet": [
+   926855855,
+   "9f3e613546ab758615c7a186ce37ea1e173ab08bb32869dfe59058bf12287f75",
+   "2026-12-23T08:48:15+00:00"
+  ],
+  "nba_possessions_2012.parquet": [
+   926865344,
+   "b7c487f4d9c3f8e00d544e68ce20ba0220b76efde3d3982366873d9c95736d9d",
+   "2026-12-23T08:50:13+00:00"
+  ],
+  "nba_possessions_2013.parquet": [
+   926576170,
+   "8420b89f9b385f7ff94299064c6e62594d58d71739c70090d8e83faba7f26e08",
+   "2026-12-23T07:44:54+00:00"
+  ],
+  "nba_possessions_2014.parquet": [
+   926586072,
+   "7994fc3b1eea870bd82e5725a9d039e19b42c11872f7e04b971ca14411f92f97",
+   "2026-12-23T07:47:11+00:00"
+  ],
+  "nba_possessions_2015.parquet": [
+   926596070,
+   "4448926d7d05d756ef896efcb37e7aec7592ad3dcfc8430968d40a14d2aa67c7",
+   "2026-12-23T07:49:25+00:00"
+  ],
+  "nba_possessions_2016.parquet": [
+   926605832,
+   "b17d9de12e627f1d10ac75c75f9ca37fcecfcca4081cabe2806b5caf7461dbb9",
+   "2026-12-23T07:51:50+00:00"
+  ],
+  "nba_possessions_2017.parquet": [
+   926613295,
+   "86b9a8e9063f2047a27124f1e1f91fe79ee167efbe97afeaa63cd77f049d02f8",
+   "2026-12-23T07:53:46+00:00"
+  ],
+  "nba_possessions_2018.parquet": [
+   926664759,
+   "bc0fdfb20bdc913df6abdc06194185822f5d93a19b07d43f4dd89950a3c25a62",
+   "2026-12-23T08:06:07+00:00"
+  ],
+  "nba_possessions_2019.parquet": [
+   926672001,
+   "e934b26b99083ff80fc130474c42ccaae368d27a5967d89e91dec7d08d60e9eb",
+   "2026-12-23T08:07:43+00:00"
+  ],
+  "nba_possessions_2020.parquet": [
+   926677789,
+   "2d69d68e1ba3a93afe34275491ea028f2515627ffe68f0b85abf83bc3862a384",
+   "2026-12-23T08:09:00+00:00"
+  ],
+  "nba_possessions_2021.parquet": [
+   926683670,
+   "ebd4ad29a9fb6bbdc5c93ad03d003a444812fc37a59dd49492d8240cf451543c",
+   "2026-12-23T08:10:25+00:00"
+  ],
+  "nba_possessions_2022.parquet": [
+   926691404,
+   "f4dc33d0e5fae826c74bbfe85bfbc9c2bd7dacda8d0e8bde5dddd8a6ca532f49",
+   "2026-12-23T08:12:06+00:00"
+  ],
+  "nba_possessions_2023.parquet": [
+   926746073,
+   "2ef88d15011011ba417ef9030efd91311a79b806508662870147b63bb6449f94",
+   "2026-12-23T08:23:59+00:00"
+  ],
+  "nba_possessions_2024.parquet": [
+   926754621,
+   "2ee739d19a8c6d933020a206a58c53b66cb49ab3de57312ad45716303e473e33",
+   "2026-12-23T08:25:50+00:00"
+  ],
+  "nba_possessions_2025.parquet": [
+   926763714,
+   "cef5d65164d898e64958951bb8309f90cada61eada3e6eec2c4a2baaeea6a572",
+   "2026-12-23T08:27:50+00:00"
+  ],
+  "nba_possessions_2026.parquet": [
+   926773405,
+   "8e147fa9b57d1016df807eda83a082292d8d0fa47808785df105e9baf3884d05",
+   "2026-12-23T08:29:56+00:00"
+  ],
+  "nba_possessions_2027.parquet": [
+   928759814,
+   "497a670fe1fe069ba4d4858ac24825b1754adc1053f58a0a613aaee1fc9c935d",
+   "2026-12-23T15:19:34+00:00"
+  ]
+ },
+ "schedules": {
+  "nba_schedule_1997.parquet": [
+   512397628,
+   "35bf861191e926a158357088f75972148b1ba2af9aa1aa04b4464bf9082ed6e9",
+   "2026-08-13T02:55:32+00:00"
+  ],
+  "nba_schedule_1998.parquet": [
+   512398071,
+   "725942bf2ccaf9bd26ae783b4ed603fd207ab897961f751db195d1fd93288047",
+   "2026-08-13T02:56:01+00:00"
+  ],
+  "nba_schedule_1999.parquet": [
+   512399415,
+   "78d72df1a8a6899fdd4c58baddc6756cae2cc6be4a5fdf81d7dc89d8a3e42bc6",
+   "2026-08-13T02:57:28+00:00"
+  ],
+  "nba_schedule_2000.parquet": [
+   512399771,
+   "204f35f70a161e76fc3c0d07ca0ad21eb556d18820db488b00cbbed7a45726ea",
+   "2026-08-13T02:57:50+00:00"
+  ],
+  "nba_schedule_2001.parquet": [
+   512400231,
+   "606ce43d62e6b4e82c2cfd592c5dea892f5d0c9dad2d5f36b4a0cfde1dae58f0",
+   "2026-08-13T02:58:20+00:00"
+  ],
+  "nba_schedule_2002.parquet": [
+   512401327,
+   "628c44c26a2a2dff6de56d230529bf77b2a82e7ac664de0ca76ef8e171fd83f4",
+   "2026-08-13T02:59:35+00:00"
+  ],
+  "nba_schedule_2003.parquet": [
+   512401724,
+   "dc9fc005085a350e12ee8eef14319566b68ffd31a5d8b133f30b8aa4a924be28",
+   "2026-08-13T03:00:01+00:00"
+  ],
+  "nba_schedule_2004.parquet": [
+   512402184,
+   "ec53b3996075f12d69c3b34cc80af027b6fdb6fe8ddc74ddf993c8b92cf567bf",
+   "2026-08-13T03:00:34+00:00"
+  ],
+  "nba_schedule_2005.parquet": [
+   512403402,
+   "0413fe9c54430d381da6a530319c86391309b612470dfac27baa49e643cadd72",
+   "2026-08-13T03:01:57+00:00"
+  ],
+  "nba_schedule_2006.parquet": [
+   512404887,
+   "212e91cf7ce79aa7421fc5cf4f6e051f08ecc9d8af9b099afb5a240dbe24f975",
+   "2026-08-13T03:03:18+00:00"
+  ],
+  "nba_schedule_2007.parquet": [
+   512406538,
+   "95349ee465b58823476267233942cc2e7c2341bb921a04af9d622291e85ccde9",
+   "2026-08-13T03:04:39+00:00"
+  ],
+  "nba_schedule_2008.parquet": [
+   512408021,
+   "04c0dd321390d0af37b3e631281d2618fa0e22b048ded16504eabb6b827b8ab0",
+   "2026-08-13T03:06:00+00:00"
+  ],
+  "nba_schedule_2009.parquet": [
+   512410219,
+   "7cc31e10d86f79389d9083f2d2a01ff23adf5a7910e89a98ecc8fda353d9db53",
+   "2026-08-13T03:07:26+00:00"
+  ],
+  "nba_schedule_2010.parquet": [
+   512411995,
+   "ba868bec7535d082cc93f43ae9a4678c5d4d6dd5e7e5599a79885dc42c7a89c6",
+   "2026-08-13T03:09:05+00:00"
+  ],
+  "nba_schedule_2011.parquet": [
+   512413900,
+   "2d54101b85be037324df35801c5ab16f81a4e5dc61fa21104dc8689b5f30eb66",
+   "2026-08-13T03:10:43+00:00"
+  ],
+  "nba_schedule_2012.parquet": [
+   512415586,
+   "cbd0f6fd411fc2aa9e0c760822ad76e445f9f247dc189c0897edca0ba959e7cd",
+   "2026-08-13T03:12:21+00:00"
+  ],
+  "nba_schedule_2013.parquet": [
+   512417232,
+   "d96bf6a8a41f5fde6f91d0f24bc8170afaf82cb5f41e1e481e4221253f567256",
+   "2026-08-13T03:13:42+00:00"
+  ],
+  "nba_schedule_2014.parquet": [
+   512418511,
+   "0753b1362fee052df1aaa7e29b76783994a91c1baa0430561cda1edc2b8d676c",
+   "2026-08-13T03:15:07+00:00"
+  ],
+  "nba_schedule_2015.parquet": [
+   512420201,
+   "e98792a763bc8d41f3b2ff1e111bc7e35a2cfe8e9b45134296cd053fe5581cb5",
+   "2026-08-13T03:16:30+00:00"
+  ],
+  "nba_schedule_2016.parquet": [
+   752656634,
+   "6e366d4ea896e9a0536599274f6fc87ac05fe3be8115f3654f85a4e10bdf6631",
+   "2026-11-15T23:08:15+00:00"
+  ],
+  "nba_schedule_2017.parquet": [
+   752657885,
+   "62c8e10486569a41578d4eb79c32a213ca09813a51fea4088ddb7f2f9f3203f2",
+   "2026-11-15T23:08:37+00:00"
+  ],
+  "nba_schedule_2018.parquet": [
+   752658832,
+   "70742bfbe2c545aacc153a5f1d844c9b5a0531901e9aa9d7ab0d1f82598e742b",
+   "2026-11-15T23:08:59+00:00"
+  ],
+  "nba_schedule_2019.parquet": [
+   752659963,
+   "4a52937033b35eb9e3f9797199c32ba51918a01d58ccd430bde9b0401e87ea70",
+   "2026-11-15T23:09:21+00:00"
+  ],
+  "nba_schedule_2020.parquet": [
+   752660963,
+   "50990c8de9eb1074fa1b9538ce229350af56802899be7d4bfa5a4b94153da0a0",
+   "2026-11-15T23:09:43+00:00"
+  ],
+  "nba_schedule_2021.parquet": [
+   752662060,
+   "8c4b838eada98de81355099f6b6d31fb98636499be9018b102f878629f560604",
+   "2026-11-15T23:10:07+00:00"
+  ],
+  "nba_schedule_2022.parquet": [
+   752663037,
+   "c80ef027f702345db8c0ec786252974f0e2fcbcf49bc65bcda4d3c58eed83b7a",
+   "2026-11-15T23:10:28+00:00"
+  ],
+  "nba_schedule_2023.parquet": [
+   752663936,
+   "51c97f7c4010969e1e5b96c47f073c9750b58beaf054da5220add60bf5465b67",
+   "2026-11-15T23:10:50+00:00"
+  ],
+  "nba_schedule_2024.parquet": [
+   752664938,
+   "a12b6b1ae6195c44e13d04c74a321bf9905e7f0bec6bba111be6bdc8e93c7f69",
+   "2026-11-15T23:11:12+00:00"
+  ],
+  "nba_schedule_2025.parquet": [
+   752665861,
+   "1e3962fe76d78e13d8a693836b5b126d3f33ce720001624a11b6034855a34cab",
+   "2026-11-15T23:11:34+00:00"
+  ],
+  "nba_schedule_2026.parquet": [
+   752666869,
+   "a2bde9086d80d57bd00eef166264963f231a321ad381814d831833741828e3c3",
+   "2026-11-15T23:11:58+00:00"
+  ],
+  "nba_schedule_2027.parquet": [
+   928758273,
+   "e697dea9fe104fd81d6d824803fb75e90d56125f153c3a298b2a6f283f96bdf4",
+   "2026-12-23T15:19:13+00:00"
+  ]
+ },
+ "card_before": {
+  "seasons": [
+   {
+    "season": 1997
+   },
+   {
+    "season": 1998
+   },
+   {
+    "season": 1999
+   },
+   {
+    "season": 2000
+   },
+   {
+    "season": 2001
+   },
+   {
+    "season": 2002
+   },
+   {
+    "season": 2003
+   },
+   {
+    "season": 2004
+   },
+   {
+    "season": 2005
+   },
+   {
+    "season": 2006
+   },
+   {
+    "season": 2007
+   },
+   {
+    "season": 2008
+   },
+   {
+    "season": 2009
+   },
+   {
+    "season": 2010
+   },
+   {
+    "season": 2011
+   },
+   {
+    "season": 2012
+   },
+   {
+    "season": 2013
+   },
+   {
+    "season": 2014
+   },
+   {
+    "season": 2015
+   },
+   {
+    "season": 2016
+   },
+   {
+    "season": 2017
+   },
+   {
+    "season": 2018
+   },
+   {
+    "season": 2019
+   },
+   {
+    "season": 2020
+   },
+   {
+    "season": 2021
+   },
+   {
+    "season": 2022
+   },
+   {
+    "season": 2023
+   },
+   {
+    "season": 2024
+   },
+   {
+    "season": 2025
+   },
+   {
+    "season": 2026
+   },
+   {
+    "season": 2027,
+    "alignment": {
+     "sha256": {
+      "nba_possessions_2027.parquet": "c4a402da92dbcbdec41873b0f6245f4290c02e43f9f01bf1fc537715d3b1724d",
+      "nba_schedule_2027.parquet": "5a540fb534f7042a9b5b9b20dfe3b38ef54d1a064605b8a870ee235076d6621e",
+      "nba_player_impact_2027.parquet": "bd8a16a15f3ebf1f07cdc8e3a5c3182b16ee754263addc26d46a027940c6f65c"
+     }
+    }
+   }
+  ]
+ }
+}

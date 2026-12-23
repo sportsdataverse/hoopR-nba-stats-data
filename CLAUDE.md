@@ -52,7 +52,10 @@ python -m nba_data_build.hustle_cli --seasons 2024 2025           # hustle, BUIL
 bash scripts/run_impact_backfill.sh        # nba_player_impact full-history backfill, BUILD-ONLY
 #   (reads the committed raw store + a FULL possession cache: set SDV_PY_NBA_CACHE_DIR; the script warns if either is missing)
 bash scripts/run_impact_backfill.sh 2025 --publish   # ...and upload to the release (deliberate)
-python -m nba_model_publish impact --seasons 1997:2027 --out out/impact --raw-store-dir <raw>/nba_stats/json --possessions-from-release   # the same rebuild in minutes, from the published possession files; what nba_models.yml runs. BUILD-ONLY (--publish uploads)
+python -m nba_model_publish impact --seasons 1997:2027 --out out/impact --raw-store-dir <raw>/nba_stats/json --possessions-from-release   # the same rebuild in minutes, from the published possession files; what nba_models.yml runs, by hand or by itself after finished seasons' possessions are republished. BUILD-ONLY (--publish uploads)
+python3 python/nba_model_publish/refit_check.py   # are the published ratings still fit on the published possessions? (read-only; nba_models.yml's first step)
+#   --plan (needs the venv) lists the ranges that can publish and rewrites blocked_seasons.json. One refused season stops its whole
+#   `impact` run, so publish around it, oldest range first: 1998:2003, then 2005:2012, then 2014:2027.
 #   A range that starts after 1997 (the nightly's one season) takes the earlier seasons from the published nba_player_impact files:
 #   they are the BOBAN panel and the adj-RAPM prior. Without them (--no-history) BOBAN is null and the CLI refuses to publish.
 bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only, no commit
@@ -234,10 +237,10 @@ the updated possessions and schedules. It skips this step if the directory has n
 2026-12-23, but it is a copy and can fall behind a release-only rebuild.
 Tag `nba_stats_team_strength`.
 
-**Three hand-run `archive` tests fail on that tree** (CI skips them): `test_retained_release_matches` for 2025 and
-2026, because the published player-impact ratings (2026-12-22) are slightly out of step with the possessions
-(2026-12-23), and `test_history_diagnostic_distinguishes_count_and_rating_gaps`, which compares 2022 possessions
-with an older saved ratings file.
+**One hand-run `archive` test fails on that tree** (CI skips it):
+`test_history_diagnostic_distinguishes_count_and_rating_gaps`, which compares 2022 possessions with an older saved
+ratings file. `test_retained_release_matches` passes for 2025 and 2026 since the ratings were refit on 2026-12-23; it
+fails again whenever the possessions are republished, until `nba_models.yml` has refit the ratings.
 
 **The www.nba.com game reports are stages 27-29** (2026-12-12): `game_report_shots`,
 `game_report_spotlights`, `game_report_moments`, from nba.com's Inside the Game "blueprint"
@@ -407,7 +410,7 @@ is a valid cadence but must be stated explicitly.
 
 | model | artifact(s) | release tag | training data (seasons/source) | fitting script | gates at publish | last retrain | cadence |
 |---|---|---|---|---|---|---|---|
-| `nba_player_impact` (RAPM / adj-RAPM / SPM / BPM / DARKO / WAR; one row per player-season-season_type, Regular Season + Playoffs, PlayIn excluded) | `nba_player_impact_{season}.parquet` + `.csv` + `.rds` per season, plus `nba_player_impact_card.json` model card | `nba_player_impact` on `sportsdataverse/sportsdataverse-data` | 1997–2026 END-years (30 seasons): stats.nba.com possessions + player game logs, built offline from the committed `hoopR-nba-stats-raw` store (`--raw-store-dir`, PRs #19/#21); lineup source `auto` (rotation-first, quarter_box fallback) since 2026-10-12, was `quarter_box` -- the nightly pins the same | `python/nba_model_publish/builders.py` (`build_nba_player_impact`) via `python -m nba_model_publish impact` (**publishing is opt-in — `--publish`, else it builds only**); launcher `scripts/run_impact_backfill.sh` (forwards `--publish`; the droplet cron passes it) | TODO — no formal in-repo gate; the model card attests seasons/rows actually built (upstream validation lives in sdv-py's model zoo) | 2026-10-12 (full 1997–2026 re-run + republish in `auto` lineup mode; previous 2026-07-28 quarter_box) | nightly for the current season (`scripts/nightly_nba_impact.sh`); any range, the full history included, by `nba_models.yml` (workflow_dispatch only, `dry_run` defaults true), which reads the published possession files. `scripts/run_impact_backfill.sh` recompiles the possessions game by game instead (hours) |
+| `nba_player_impact` (RAPM / adj-RAPM / SPM / BPM / DARKO / WAR; one row per player-season-season_type, Regular Season + Playoffs, PlayIn excluded) | `nba_player_impact_{season}.parquet` + `.csv` + `.rds` per season, plus `nba_player_impact_card.json` model card | `nba_player_impact` on `sportsdataverse/sportsdataverse-data` | 1997–2026 END-years (30 seasons): stats.nba.com possessions + player game logs, built offline from the committed `hoopR-nba-stats-raw` store (`--raw-store-dir`, PRs #19/#21); lineup source `auto` (rotation-first, quarter_box fallback) since 2026-10-12, was `quarter_box` -- the nightly pins the same | `python/nba_model_publish/builders.py` (`build_nba_player_impact`) via `python -m nba_model_publish impact` (**publishing is opt-in — `--publish`, else it builds only**); launcher `scripts/run_impact_backfill.sh` (forwards `--publish`; the droplet cron passes it) | TODO — no formal in-repo gate; the model card attests seasons/rows actually built (upstream validation lives in sdv-py's model zoo) | 2026-12-23 (28 of the 31 seasons, after the possessions repost of that morning; 1997, 2004 and 2013 keep their 2026-12-22 fit, because the coverage guard refuses their reposted files: `nba_stats/player_impact/blocked_seasons.json`) | nightly for the current season (`scripts/nightly_nba_impact.sh`); any range, the full history included, by `nba_models.yml`, which reads the published possession files and commits what it publishes: by hand (`dry_run` defaults true), and by itself when a finished season's possessions no longer match the hash on the model card (owner, 2026-12-23: after every possessions repost; checked each morning on `nba_raw_refreshed` and several times a day, `refit_check.py`). A season the coverage guard refuses keeps its published ratings, is listed in `nba_stats/player_impact/blocked_seasons.json` with the games at fault, and is tried again once its possessions or its schedule change. `scripts/run_impact_backfill.sh` recompiles the possessions game by game instead (hours) |
 
 ## Runbook scripts (not dead code)
 

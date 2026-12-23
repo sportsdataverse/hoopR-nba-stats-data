@@ -24,7 +24,8 @@ jobs:
           # `.github` is here because tests assert on workflow invocations --
           # e.g. that nba_models.yml passes `--publish`, and passes it AFTER
           # the subcommand. Omitted, those assertions raise FileNotFoundError
-          # instead of checking anything.
+          # instead of checking anything. `blocked_seasons.json` is the one
+          # committed record under nba_stats/ that a test reads.
           sparse-checkout: |
             python
             tests
@@ -34,6 +35,7 @@ jobs:
             .github
             README.md
             CLAUDE.md
+            nba_stats/player_impact/blocked_seasons.json
             pyproject.toml
             uv.lock
           sparse-checkout-cone-mode: false

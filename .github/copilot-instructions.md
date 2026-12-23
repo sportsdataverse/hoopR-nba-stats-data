@@ -198,9 +198,10 @@ plus full July for postseason/draft), calling
 `scripts/daily_nba_stats_python_processor.sh`. `workflow_dispatch` inputs:
 `start_year`, `end_year`.
 
-`.github/workflows/nba_models.yml` is the separate, dispatch-only model publish
-(`dry_run` defaults true); full-history backfills stay on the droplet runbook
-(`scripts/P0_DROPLET_RUNBOOK.md`). See the model registry in the README.
+`.github/workflows/nba_models.yml` is the separate model publish: by hand
+(`dry_run` defaults true), and by itself after finished seasons' possessions are
+republished (`python/nba_model_publish/refit_check.py`). A rebuild from the
+per-game captures stays on the droplet runbook (`scripts/P0_DROPLET_RUNBOOK.md`). See the model registry in the README.
 
 ## Cross-Repo References
 
