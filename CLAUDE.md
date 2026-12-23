@@ -230,9 +230,14 @@ the updated possessions and schedules. It skips this step if the directory has n
 
 **Backfill from the release files, not this tree:** pass `--base <dir>` holding
 `possessions/parquet/` and `schedules/parquet/` downloaded from the release, and an empty `--out`
-(a publish uploads whatever it finds there). The tree's past
-seasons predate the 2026-12-11 release rebuild.
+(a publish uploads whatever it finds there). The tree matched the release for every season on
+2026-12-23, but it is a copy and can fall behind a release-only rebuild.
 Tag `nba_stats_team_strength`.
+
+**Three hand-run `archive` tests fail on that tree** (CI skips them): `test_retained_release_matches` for 2025 and
+2026, because the published player-impact ratings (2026-12-22) are slightly out of step with the possessions
+(2026-12-23), and `test_history_diagnostic_distinguishes_count_and_rating_gaps`, which compares 2022 possessions
+with an older saved ratings file.
 
 **The www.nba.com game reports are stages 27-29** (2026-12-12): `game_report_shots`,
 `game_report_spotlights`, `game_report_moments`, from nba.com's Inside the Game "blueprint"
