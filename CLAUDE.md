@@ -237,10 +237,10 @@ the updated possessions and schedules. It skips this step if the directory has n
 2026-12-23, but it is a copy and can fall behind a release-only rebuild.
 Tag `nba_stats_team_strength`.
 
-**Three hand-run `archive` tests fail on that tree** (CI skips them): `test_retained_release_matches` for 2025 and
-2026, because the published player-impact ratings (2026-12-22) are slightly out of step with the possessions
-(2026-12-23), and `test_history_diagnostic_distinguishes_count_and_rating_gaps`, which compares 2022 possessions
-with an older saved ratings file.
+**One hand-run `archive` test fails on that tree** (CI skips it):
+`test_history_diagnostic_distinguishes_count_and_rating_gaps`, which compares 2022 possessions with an older saved
+ratings file. `test_retained_release_matches` passes for 2025 and 2026 since the ratings were refit on 2026-12-23; it
+fails again whenever the possessions are republished, until `nba_models.yml` has refit the ratings.
 
 **The www.nba.com game reports are stages 27-29** (2026-12-12): `game_report_shots`,
 `game_report_spotlights`, `game_report_moments`, from nba.com's Inside the Game "blueprint"
