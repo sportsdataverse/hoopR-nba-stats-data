@@ -104,15 +104,30 @@ def test_refuses_anything_but_changed_cells(edit, message):
         sr.changed_games(old, edit(old))
 
 
-def test_a_file_that_was_never_published_is_refused(setup):
+def test_a_season_that_was_never_published_is_refused(setup):
     release, committed = setup
-    (release.folder / TRIO[1]).unlink()
-    with pytest.raises(ValueError, match="nba_schedule_2013.rds"):
-        sr.republish(2013, [CANCELED], committed=committed, runner=release, execute=True)
     (release.folder / NAME).unlink()
     with pytest.raises(ValueError, match="only replaces a published file"):
         sr.republish(2013, [CANCELED], committed=committed, runner=release, execute=True)
     assert release.uploads == []
+
+
+@pytest.mark.parametrize("dropped", [0, 1, 2])
+def test_a_run_that_lost_a_file_midway_can_be_finished(setup, dropped):
+    """``--clobber`` deletes the old asset first, so a dropped upload leaves none."""
+    release, committed = setup
+    kw = dict(committed=committed, execute=True)
+
+    def drops(args):
+        if args[:2] == ["release", "upload"] and Path(args[3]).name == TRIO[dropped]:
+            (release.folder / TRIO[dropped]).unlink()
+            return ""
+        return release(args)
+
+    with pytest.raises(RuntimeError, match="after the upload"):
+        sr.republish(2013, [CANCELED], runner=drops, **kw)
+    assert sr.republish(2013, [CANCELED], runner=release, **kw) == TRIO
+    assert (release.folder / NAME).read_bytes() == (committed / NAME).read_bytes()
 
 
 def test_an_upload_that_does_not_read_back_stops_before_the_parquet(setup):

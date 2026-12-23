@@ -70,6 +70,19 @@ def changed_games(published: pl.DataFrame, corrected: pl.DataFrame) -> dict[str,
     return out
 
 
+def _check_changes(source: Path, digest: str, games: list[str], repo: str, tmp: Path) -> None:
+    """Raise unless *source* changes exactly *games* against the release copy with *digest*."""
+    published = tmp / source.name
+    published.write_bytes(_download(repo, source.name))
+    if _sha256(published) != digest:
+        raise RuntimeError(f"{source.name}: the download does not match the release digest")
+    changes = changed_games(pl.read_parquet(published), pl.read_parquet(source))
+    for game_id, cols in changes.items():
+        print(f"{game_id}: {', '.join(cols)}")
+    if set(changes) != set(games):
+        raise ValueError(f"changed games {sorted(changes)} are not the ones named {sorted(games)}")
+
+
 def republish(
     season: int,
     games: list[str],
@@ -93,35 +106,26 @@ def republish(
         The asset names uploaded, parquet last; empty for a plan or when the release already matches.
 
     Raises:
-        ValueError: The games that differ are not exactly *games*, or a file has no release copy.
+        ValueError: The games that differ are not exactly *games*, or the season was never published.
         RuntimeError: An uploaded file does not read back with the bytes sent.
     """
     run = runner or _gh_runner
     source = committed / TARGET.asset.format(season=season)
     live = _release_digests(TARGET.tag, repo, run) or {}
-    if source.name not in live:
-        raise ValueError(f"{source.name} is not on {TARGET.tag}: this only replaces a published file")
     # The parquet is uploaded last, so a match means the earlier upload finished.
-    if live[source.name] == _sha256(source):
+    if live.get(source.name) == _sha256(source):
         print(f"{source.name}: the release already has these bytes; nothing to do")
         return []
 
     with tempfile.TemporaryDirectory() as td:
-        published = Path(td) / source.name
-        published.write_bytes(_download(repo, source.name))
-        if _sha256(published) != live[source.name]:
-            raise RuntimeError(f"{source.name}: the download does not match the release digest")
-        changes = changed_games(pl.read_parquet(published), pl.read_parquet(source))
-        for game_id, cols in changes.items():
-            print(f"{game_id}: {', '.join(cols)}")
-        if set(changes) != set(games):
-            raise ValueError(f"changed games {sorted(changes)} are not the ones named {sorted(games)}")
-
         files = derive_formats(source, Path(td) / "derived")
         order = [files["csv.gz"], files["rds"], files["parquet"]]
-        missing = [f.name for f in order if f.name not in live]
-        if missing:
-            raise ValueError(f"not on {TARGET.tag}: {missing}")
+        if source.name in live:
+            _check_changes(source, live[source.name], games, repo, Path(td))
+        # An upload deletes the old asset first, so a dropped one can leave no parquet at all. The
+        # csv.gz of the same (already checked) correction is then on the release: finish that run.
+        elif live.get(order[0].name) != _sha256(order[0]):
+            raise ValueError(f"{source.name} is not on {TARGET.tag}: this only replaces a published file")
         if not execute:
             print(f"plan only; would replace on {TARGET.tag}: {[f.name for f in order]}")
             return []
