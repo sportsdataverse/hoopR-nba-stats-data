@@ -167,8 +167,9 @@ fi
 # Persistent out dir, not scratch: the megas assemble from on-disk tables, so a
 # variant that fails today keeps yesterday's file instead of narrowing the mega.
 # --strict: no proxy pool = exit 1 before any stats.nba.com call (a droplet never
-# goes direct); a skipped table = exit 3 AFTER the publish of what landed, so the
-# tree still takes those and the run fails loudly (it used to exit 0, NM-0288).
+# goes direct); a skipped table, or one short a slice (the prior rows stay,
+# NM-0377) = exit 3 AFTER the publish of what landed, so the tree still takes
+# those and the run fails loudly (it used to exit 0, NM-0288).
 "$PY" -m nba_data_build.leaguedash_cli --seasons "$SEASON" \
   --out build_out/leaguedash "${LD_MODE}" --strict
 ld_rc=$?

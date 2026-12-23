@@ -261,3 +261,69 @@ def test_strict_refuses_to_scrape_without_a_proxy_pool(tmp_path, monkeypatch) ->
     monkeypatch.setattr(leaguedash_cli, "load_proxies", lambda: [])
     monkeypatch.setattr(leaguedash_cli, "build", no_build)
     assert leaguedash_cli.main(["--seasons", "2024", "--out", str(tmp_path), "--strict"]) == 1
+
+
+def test_a_vanished_slice_keeps_its_prior_rows_and_fails_strict(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    # NM-0377: one empty (season_type, group_quantity) answer overwrote the prior
+    # file with a narrower table, and the run exited 0
+    from nba_data_build import leaguedash_cli
+
+    night = {"empty": set(), "pts": 10}
+
+    def transport(module: str, fn: str, kwargs: dict):
+        key = (kwargs["season_type_all_star"], str(kwargs["group_quantity"]))
+        if key in night["empty"]:
+            return pl.DataFrame()
+        return pl.DataFrame({"group_id": ["-1-2-"], "team_id": [1], "pts": [night["pts"]]})
+
+    _strict_env(monkeypatch, transport)
+    v = next(x for x in variants() if x.table == "lineups_base")
+    monkeypatch.setattr(leaguedash_cli, "variants", lambda: (v,))
+    argv = ["--seasons", "2024", "--out", str(tmp_path), "--publish", "--strict"]
+    path = tmp_path / "nba_stats_leaguedash" / "lineups_base_2024.parquet"
+
+    def points() -> dict:
+        rows = pl.read_parquet(path).select("season_type", "group_quantity", "pts").rows()
+        assert len(rows) == len({r[:2] for r in rows})  # a kept slice is never doubled
+        return {r[:2]: r[2] for r in rows}
+
+    # first night, playoffs not started: a slice nobody had yet is not a loss
+    night["empty"] = {("Playoffs", q) for q in "2345"}
+    assert leaguedash_cli.main(argv) == 0
+    assert len(points()) == 4
+    night["empty"] = set()
+    assert leaguedash_cli.main(argv) == 0
+    assert len(points()) == 8
+
+    night.update(empty={("Playoffs", "5"), ("Regular Season", "2")}, pts=20)
+    for _ in range(2):  # the kept rows are the next night's prior: it keeps failing
+        assert leaguedash_cli.main(argv) == 3
+        assert "lineups_base_2024[Playoffs/5, Regular Season/2]" in capsys.readouterr().out
+        got = points()
+        assert len(got) == 8
+        assert got[("Playoffs", 5)] == got[("Regular Season", 2)] == 10  # yesterday's
+        assert got[("Playoffs", 4)] == 20  # today's
+    assert pl.read_parquet(path)["group_quantity"].dtype == pl.Int32
+
+    night["empty"] = set()
+    assert leaguedash_cli.main(argv) == 0
+    assert set(points().values()) == {20}
+
+
+def test_a_vanished_season_type_is_kept_without_row_slices(tmp_path) -> None:
+    from nba_data_build.leaguedash_cli import _keep_vanished_slices
+
+    v = next(x for x in variants() if x.table == "player_stats_base")
+    rs = _tagged(pl.DataFrame({"player_id": [1], "pts": [30]}))
+    po = rs.with_columns(pl.lit("Playoffs").alias("season_type"))
+    prior = tmp_path / "player_stats_base_2024.parquet"
+    pl.concat([rs, po]).write_parquet(prior)
+    df, lost = _keep_vanished_slices(rs, prior, v)
+    assert lost == ["Playoffs"]
+    assert sorted(df["season_type"].to_list()) == ["Playoffs", "Regular Season"]
+    prior.write_bytes(b"PAR1 truncated")
+    df, lost = _keep_vanished_slices(rs, prior, v)
+    assert lost == ["prior file unreadable"]
+    assert df.equals(rs)
