@@ -39,8 +39,8 @@ difference between the event and possession totals on both sides.
 The committed 2013 schedule keeps the canceled fixture with null points, as
 the builder writes it. Those two cells are its only difference from the
 August 13, 2026 release file, and it passes coverage for all 1,229 played games.
-`republish_schedule.yml` publishes it (see below), and `nba_models.yml` then
-refits the 2013 ratings by itself.
+It was published on December 23, 2026 with `republish_schedule.yml` (see below),
+and the 2013 to 2026 ratings were refit the same evening.
 For the four conflicting games, the logs alone do not identify a trustworthy
 replacement play and lineup. Retain the rejection for both 1997 and 2004.
 They were downloaded again from stats.nba.com on December 23, 2026
