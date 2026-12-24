@@ -1171,6 +1171,38 @@ class GameMatchups(NbaStatsDataset):
     season_type_id: Optional[str] = None
 
 
+class GameHustle(NbaStatsDataset):
+    """`game_hustle` -- `hustlestatsboxscore` PlayerStats, one row per (game, player)."""
+
+    game_id: Optional[str] = None
+    team_id: Optional[int] = None
+    team_abbreviation: Optional[str] = None
+    team_city: Optional[str] = None
+    player_id: Optional[int] = None
+    player_name: Optional[str] = None
+    start_position: Optional[str] = None
+    comment: Optional[str] = None
+    minutes: Optional[str] = None
+    pts: Optional[int] = None
+    contested_shots: Optional[int] = None
+    contested_shots_2_pt: Optional[int] = None
+    contested_shots_3_pt: Optional[int] = None
+    deflections: Optional[int] = None
+    charges_drawn: Optional[int] = None
+    screen_assists: Optional[int] = None
+    screen_ast_pts: Optional[int] = None
+    off_loose_balls_recovered: Optional[int] = None
+    def_loose_balls_recovered: Optional[int] = None
+    loose_balls_recovered: Optional[int] = None
+    off_boxouts: Optional[int] = None
+    def_boxouts: Optional[int] = None
+    box_out_player_team_rebs: Optional[int] = None
+    box_out_player_rebs: Optional[int] = None
+    box_outs: Optional[int] = None
+    season: Optional[int] = None
+    season_type_id: Optional[str] = None
+
+
 class TeamStrength(NbaStatsDataset):
     """`team_strength` -- `sportsdataverse.nba.nba_team_strength` over the v3 possessions + schedule."""
 
@@ -1762,6 +1794,7 @@ MODELS: dict[str, type[NbaStatsDataset]] = {
     "rolling_windows": RollingWindows,
     "metric_curves": MetricCurves,
     "team_strength": TeamStrength,
+    "game_hustle": GameHustle,
     "injury_report": InjuryReport,
     "shot_quality": ShotQuality,
     "gravity": Gravity,

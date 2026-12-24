@@ -348,6 +348,20 @@ DATASETS: tuple[Dataset, ...] = (
         f"NBA Stats Team Strength {_R}",
         level="derived",
     ),
+    # -- hustle by game (stage 31, 2026-12-24) ------------------------------------------
+    #
+    # The per-game half of the hustle family; hustle_cli compiles the season half. Built by
+    # build.build_game_hustle, which drops upstream's blank placeholder games.
+    Dataset(
+        "game_hustle",
+        "hustlestatsboxscore",
+        "PlayerStats",
+        "game_hustle",
+        "nba_stats_game_hustle",
+        f"NBA Stats Game Hustle {_R}",
+        level="game",
+        season_floor=2016,  # 2015-16, playoffs only
+    ),
 )
 
 #: Left out of a run that names no dataset (the daily compile). Publishing follows every
@@ -545,6 +559,16 @@ RELEASE_NOTES["nba_stats_game_report_moments"] = _GAME_REPORT.format(
     grain="One row per defining moment (five per game): rank, title, summary, the "
     "play-by-play `event_num`, the player, and the clip in three sizes (`large_*`, "
     "`medium_*`, `small_*` URLs, HLS streams, thumbnails, durations)."
+)
+
+RELEASE_NOTES["nba_stats_game_hustle"] = (
+    "Hustle box score by game, from stats.nba.com `hustlestatsboxscore`: contested shots, "
+    "deflections, charges drawn, screen assists, loose balls recovered and box outs. One row per "
+    "(game, player), regular season, playoffs, play-in and NBA Cup final (`season_type_id`). "
+    "`game_id` is the zero-padded text id; player and team ids are stats.nba.com ids (Int64). "
+    "The season totals are in `nba_stats_hustle`. Span 2015-16-present (END-year seasons: 2016 = "
+    "2015-16); 2015-16 holds the playoffs only, because the league served hustle numbers for just "
+    "a few of that regular season's games."
 )
 
 BY_KEY: dict[str, Dataset] = {d.key: d for d in DATASETS}

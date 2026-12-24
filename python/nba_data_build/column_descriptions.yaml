@@ -1037,3 +1037,43 @@ opp_orb_pct_n: >-
   season.
 opp_ft_rate_n: >-
   Sample size of opp_ft_rate: the opponents' field-goal attempts in the season.
+
+# --- game_hustle (hustlestatsboxscore, stage 31) --------------------------------
+start_position: >-
+  Position the player started the game at (F, C or G); empty for reserves.
+comment: >-
+  Note the box score prints beside a player, such as a reason for not playing; empty
+  otherwise.
+contested_shots: >-
+  Opponent field-goal attempts the player contested.
+contested_shots_2_pt: >-
+  Opponent two-point attempts contested.
+contested_shots_3_pt: >-
+  Opponent three-point attempts contested.
+deflections: >-
+  Passes, dribbles or other live balls the player got a hand on.
+charges_drawn: >-
+  Offensive fouls drawn by taking a charge.
+screen_assists: >-
+  Screens that led directly to a teammate's made field goal.
+screen_ast_pts: >-
+  Points teammates scored directly off the player's screen assists.
+off_loose_balls_recovered: >-
+  Loose balls recovered while on offense.
+def_loose_balls_recovered: >-
+  Loose balls recovered while on defense.
+loose_balls_recovered: >-
+  Total loose balls recovered.
+off_boxouts: >-
+  Box-outs on the offensive glass.
+def_boxouts: >-
+  Box-outs on the defensive glass.
+box_outs: >-
+  Total box-outs.
+box_out_player_team_rebs: >-
+  Rebounds the player's team secured on the player's box-outs.
+box_out_player_rebs: >-
+  Rebounds the player secured off their own box-outs.
+minutes: >-
+  Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in
+  `gravity` and `leverage`, per game.

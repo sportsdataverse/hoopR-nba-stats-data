@@ -48,7 +48,7 @@ From stats.nba.com `gravityleaders`, the endpoint behind nba.com's Inside the Ga
 | `off_ball_interior_gravity_score` | Float64 |  |
 | `avg_off_ball_interior_gravity_score` | Float64 |  |
 | `games_played` | Int64 | Games the player appeared in, in this season type. |
-| `minutes` | Float64 |  |
+| `minutes` | Float64 | Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in `gravity` and `leverage`, per game. |
 | `pts` | Float64 | Points. |
 | `reb` | Float64 | Total rebounds. |
 | `ast` | Float64 | Assists. |

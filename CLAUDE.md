@@ -150,14 +150,17 @@ valid zero-row envelope), and:
   `tests/test_hustle_cli.py::test_player_rows_sum_to_the_team_rows` (marked
   `archive`; it needs the raw store).
 
-**`hustlestatsboxscore` is the PER-GAME half and is NOT captured.** It is parked
-in the raw repo's `ENDPOINT_MIN_SEASON`. Unlike `boxscorematchupsv3` it returns
-the plain `resultSets` envelope (`HustleStatsAvailable` / `PlayerStats` /
-`TeamStats`, verified live 2026-09-02), so when it lands it needs NO new builder
-code -- a `Dataset("game_hustle", "hustlestatsboxscore", "PlayerStats", ...,
-level="game")` row drives the reshaper's generic `build_game_dataset`. Prefer it
-over `boxscorehustlev2`, which is the nested envelope and is ruled OUT with the
-rest of the `boxscore*v2` family.
+**`hustlestatsboxscore`, the PER-GAME half, is stage 31, `game_hustle`, in the reshaper**
+(tag `nba_stats_game_hustle`, END years, floor 2016). It is the plain `resultSets` envelope,
+one row per (game, player); do not use `boxscorehustlev2`, the nested envelope ruled out with
+the rest of the `boxscore*v2` family. Three things to keep:
+
+- **A game with no hustle data answers with ONE placeholder row whose ids are blank.** The
+  per-game builder stamps `game_id` over every row, so `_game_result_set` drops any row whose
+  own `GAME_ID` is not the file's. `HUSTLE_STATUS` alone does not tell those games apart.
+- **The 2015-16 regular season is left out** (9 games have rows), as `hustle_cli` leaves its
+  totals out. The 2016 playoffs are complete.
+- Counts arrive as floats and are cast to Int64; a fractional one stops the build.
 
 **`rolling_windows` is stage 17, derived from the committed `shots` tree** (F3b-T2,
 2026-10-01). sdv-py's `shot_events` + `rolling_windows`: every shooter's last 50 /
@@ -609,6 +612,7 @@ is a valid cadence but must be stated explicitly.
 | [`python/nba_stats_28_game_report_spotlights_creation.py`](python/nba_stats_28_game_report_spotlights_creation.py) | [`game_report_spotlights`](docs/datasets/game_report_spotlights.md) | [`nba_stats_game_report_spotlights`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_report_spotlights) | 2026-12-16 |
 | [`python/nba_stats_29_game_report_moments_creation.py`](python/nba_stats_29_game_report_moments_creation.py) | [`game_report_moments`](docs/datasets/game_report_moments.md) | [`nba_stats_game_report_moments`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_report_moments) | 2026-12-16 |
 | [`python/nba_stats_30_team_strength_creation.py`](python/nba_stats_30_team_strength_creation.py) | [`team_strength`](docs/datasets/team_strength.md) | [`nba_stats_team_strength`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_strength) | — |
+| [`python/nba_stats_31_game_hustle_creation.py`](python/nba_stats_31_game_hustle_creation.py) | [`game_hustle`](docs/datasets/game_hustle.md) | [`nba_stats_game_hustle`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_hustle) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`schedule_master`](docs/datasets/schedule_master.md) | `nba_stats/nba_stats_schedule_master.parquet` (committed) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`games_in_data_repo`](docs/datasets/games_in_data_repo.md) | `nba_stats/nba_stats_games_in_data_repo.parquet` (committed) | — |
 <!-- END GENERATED: datasets -->

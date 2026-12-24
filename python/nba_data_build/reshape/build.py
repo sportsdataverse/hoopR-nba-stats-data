@@ -218,11 +218,66 @@ def _game_result_set(
     payload = raw.read_game(root, dataset.endpoint, gid)
     if payload is None:
         return [], []
-    return raw.result_set(payload, dataset.result_set)
+    headers, rows = raw.result_set(payload, dataset.result_set)
+    if dataset.endpoint == "hustlestatsboxscore" and "GAME_ID" in headers:
+        at = headers.index("GAME_ID")
+        rows = [r for r in rows if str(r[at]).zfill(10) == gid]
+        if not rows:
+            return [], []
+    return headers, rows
+
+
+#: The hustle counts: upstream serves them as floats (``7.0``).
+_HUSTLE_COUNTS = (
+    "contested_shots",
+    "contested_shots_2_pt",
+    "contested_shots_3_pt",
+    "deflections",
+    "charges_drawn",
+    "screen_assists",
+    "screen_ast_pts",
+    "off_loose_balls_recovered",
+    "def_loose_balls_recovered",
+    "loose_balls_recovered",
+    "off_boxouts",
+    "def_boxouts",
+    "box_out_player_team_rebs",
+    "box_out_player_rebs",
+    "box_outs",
+)
+
+
+def build_game_hustle(
+    root: str | Path, dataset: Dataset, season: int, game_ids: list[str] | None = None
+) -> pl.DataFrame:
+    """``hustlestatsboxscore`` player rows, one per (game, player).
+
+    A game the league never tracked answers with one placeholder row whose ids are blank.
+    :func:`build_game_dataset` stamps ``game_id`` over it, so :func:`_game_result_set` drops
+    those rows first. The 2015-16 regular season was a trial (9 of 1,230 games) and is left
+    out, as ``hustle_cli`` leaves it out of the season totals; its playoffs are complete.
+    """
+    if game_ids is None:
+        game_ids = raw.season_game_ids(root, season) or raw.available_games(
+            root, dataset.endpoint or "", season
+        )
+    if season == 2016:
+        game_ids = [g for g in game_ids if g[2:3] != "2"]
+    df = build_game_dataset(root, dataset, season, game_ids)
+    if df.is_empty():
+        return df
+    # Named as the season totals (nba_stats_hustle) spell them.
+    df = df.rename({f"contested_shots_{n}pt": f"contested_shots_{n}_pt" for n in "23"})
+    counts = [c for c in _HUSTLE_COUNTS if c in df.columns]
+    if df.select(pl.any_horizontal((pl.col(counts) % 1 != 0).any())).item():
+        raise ValueError(f"{dataset.key} {season}: a hustle count is not a whole number")
+    return df.with_columns(pl.col(counts).cast(pl.Int64))
 
 
 def build(root: str | Path, dataset: Dataset, season: int) -> pl.DataFrame:
     """Dispatch to the season- or game-level builder for ``dataset``."""
+    if dataset.key == "game_hustle":
+        return build_game_hustle(root, dataset, season)
     if dataset.level == "game":
         return build_game_dataset(root, dataset, season)
     return build_season_dataset(root, dataset, season)
