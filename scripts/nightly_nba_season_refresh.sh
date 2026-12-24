@@ -164,6 +164,8 @@ else
   rc=1
 fi
 
+# --lineups-max-age-days 6.5: a full lineup table takes about 1,000 requests, so lineups are
+# refetched weekly and keep their last file on the other nights.
 # Persistent out dir, not scratch: the megas assemble from on-disk tables, so a
 # variant that fails today keeps yesterday's file instead of narrowing the mega.
 # --strict: no proxy pool = exit 1 before any stats.nba.com call (a droplet never
@@ -171,7 +173,7 @@ fi
 # NM-0377) = exit 3 AFTER the publish of what landed, so the tree still takes
 # those and the run fails loudly (it used to exit 0, NM-0288).
 "$PY" -m nba_data_build.leaguedash_cli --seasons "$SEASON" \
-  --out build_out/leaguedash "${LD_MODE}" --strict
+  --out build_out/leaguedash "${LD_MODE}" --strict --lineups-max-age-days 6.5
 ld_rc=$?
 if [ "${ld_rc}" -eq 0 ] || [ "${ld_rc}" -eq 3 ]; then
   for src in build_out/leaguedash/nba_stats_leaguedash/*_"${SEASON}".parquet; do

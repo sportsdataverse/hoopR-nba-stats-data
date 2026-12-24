@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import time
 from dataclasses import replace
 
 import polars as pl
@@ -383,3 +385,25 @@ def test_a_vanished_season_type_is_kept_without_row_slices(tmp_path) -> None:
     df, lost = _keep_vanished_slices(rs, prior, v)
     assert lost == ["prior file unreadable"]
     assert df.equals(rs)
+
+
+def test_young_lineup_tables_are_kept_and_old_ones_refetched(tmp_path) -> None:
+    from nba_data_build.leaguedash_cli import build
+
+    fetched: list[str] = []
+
+    class Client:
+        def fetch_variant(self, v, season):
+            fetched.append(v.table)
+            return pl.DataFrame({"group_id": ["g"], "team_id": [1], "season_type": ["x"]})
+
+    root = tmp_path / "nba_stats_leaguedash"
+    root.mkdir()
+    for table, days in (("lineups_base", 1), ("lineups_misc", 7)):
+        path = root / f"{table}_2024.parquet"
+        pl.DataFrame({"group_id": ["old"]}).write_parquet(path)
+        os.utime(path, (time.time() - days * 86400,) * 2)
+    build([2024], tmp_path, client=Client(), lineups_max_age_days=6.5)
+    assert "lineups_base" not in fetched  # a day old
+    # old, absent, and not a lineup
+    assert {"lineups_misc", "lineups_advanced", "player_stats_base"} <= set(fetched)

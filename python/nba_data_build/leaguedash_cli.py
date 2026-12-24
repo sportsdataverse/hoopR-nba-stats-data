@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -80,6 +82,7 @@ def build(
     *,
     client: Optional[LeagueDashClient] = None,
     skipped: Optional[list[str]] = None,
+    lineups_max_age_days: Optional[float] = None,
 ) -> dict[str, int]:
     """Scrape the full cube into the release dir (+ megas).
 
@@ -93,6 +96,10 @@ def build(
     2xx is an outage that would otherwise read as success). A table that lost only
     some slices keeps the prior rows of those (:func:`_keep_vanished_slices`), is
     written, and is appended as ``<table>_<season>[<slice>, ...]``.
+
+    ``lineups_max_age_days``: keep a lineup table whose file is younger than this instead of
+    fetching it. A full lineup table takes one request per team and slice (about 1,000 a season),
+    too many for every night. A missing or older file is always fetched.
     """
     if client is None:
         client = LeagueDashClient(RoundRobin(load_proxies()), TokenBucket(n_hits=1))
@@ -100,6 +107,12 @@ def build(
     for season in seasons:
         frames: dict[str, pl.DataFrame] = {}
         for v in variants():
+            if lineups_max_age_days is not None and v.entity_key == "group_id":
+                prior = out / _TAG / f"{v.table}_{season}.parquet"
+                age = time.time() - prior.stat().st_mtime if prior.exists() else None
+                if age is not None and age < lineups_max_age_days * 86400:
+                    logger.info("leaguedash_keep table=%s season=%s", v.table, season)
+                    continue
             try:
                 df = client.fetch_variant(v, season)
             except Exception as exc:  # noqa: BLE001 - best-effort: skip one bad corner
@@ -126,6 +139,8 @@ def build(
                     skipped.append(label)
             frames[v.table] = df
             _write(out, v.table, season, df)
+            if lost:  # looks old, so the weekly lineup skip does not keep a short table
+                os.utime(out / _TAG / f"{v.table}_{season}.parquet", (0, 0))
             written[f"{_TAG}/{v.table}"] = (
                 written.get(f"{_TAG}/{v.table}", 0) + df.height
             )
@@ -184,6 +199,11 @@ def _parser() -> argparse.ArgumentParser:
         help="exit 1 without scraping when no proxy pool loads, and exit 3 after "
         "publishing when any table was skipped or lost a slice (the droplet nightly)",
     )
+    ap.add_argument(
+        "--lineups-max-age-days",
+        type=float,
+        help="keep lineup tables younger than this instead of refetching them (the nightly)",
+    )
     return ap
 
 
@@ -207,7 +227,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 1
         client = LeagueDashClient(RoundRobin(pool), TokenBucket(n_hits=1))
     skipped: list[str] = []
-    written = build(args.seasons, out, client=client, skipped=skipped)
+    written = build(
+        args.seasons,
+        out,
+        client=client,
+        skipped=skipped,
+        lineups_max_age_days=args.lineups_max_age_days,
+    )
     for key, rows in sorted(written.items()):
         print(f"{key}: {rows} rows")
     if (args.publish or args.dry_run) and (out / _TAG).exists():
