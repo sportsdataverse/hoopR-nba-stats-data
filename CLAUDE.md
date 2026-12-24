@@ -306,7 +306,7 @@ change both together.
 - This repo makes no stats.nba.com requests. Capture bugs belong to
   `sportsdataverse.scrape.stats` (the shared engine behind both stats-raw
   twins); parsing/schema drift belongs to `sportsdataverse-py`.
-- polars 1.x modern API only; snake_case.
+- polars 2.x modern API only; snake_case.
 - Daily commit subject `NBA Stats Update (Start: YYYY End: YYYY)` is **load-bearing** —
   downstream daily-update tooling parses the years out of it (`scraper_commit_format_loadbearing`).
 - Pipe style: magrittr `%>%`, 2-space indent, snake_case. Never add AI co-author trailers to commits.
