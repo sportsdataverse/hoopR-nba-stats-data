@@ -27,10 +27,10 @@ Base variant is the spine and every other member is left-joined on the entity
 keys with a column prefix (``adv_`` / ``bio_`` / ``drives_`` ...), so nothing
 collides and one row carries every stat family for the entity-season.
 
-Known upstream caveat (2026-07-11 probe): ``leaguedashlineups`` serves at most
-**2000 rows per slice** (top lineups by playing time; NBA 2/3/4/5-man all hit
-exactly 2000). Per-team fetches (``team_id_nullable``, 30 calls/slice) are the
-workaround if full lineup coverage is ever needed.
+The site answers ``leaguedashlineups`` with at most **2000 rows per request** (top lineups by
+playing time). A slice at that cap is refetched team by team
+(:meth:`LeagueDashClient._fetch_slice`): every NBA season's 2 to 5-man slices hit it, 19,514
+five-man lineups in 2026 where the capped answer holds 2,000.
 
 All calls reuse the shared proxy pool (:class:`~nba_data_build.scrape.proxy.RoundRobin`)
 and rate limiter (:class:`~nba_data_build.scrape.rate_limit.TokenBucket`) so this
@@ -247,6 +247,39 @@ def _to_frame(raw: Any) -> pl.DataFrame:
     return raw if isinstance(raw, pl.DataFrame) else pl.from_pandas(raw)
 
 
+#: ``leaguedashlineups`` answers with at most this many rows, and does not say when it cut some off.
+LINEUP_ROW_CAP = 2000
+
+
+def _league_ranks(full: pl.DataFrame, league: pl.DataFrame, keys: list[str]) -> pl.DataFrame:
+    """Rank ``full`` (stacked team answers) over the league instead of within each team.
+
+    A ``*_rank`` column in a one-team answer ranks inside that team. ``league`` is the capped
+    league-wide answer: its rows were ranked among every lineup, so they keep the site's rank and
+    show which way each stat ranks. The other rows are ranked here on the published stat. The site
+    ranks before it rounds, so theirs is exact up to ties at the published precision.
+    """
+    ranks = [
+        c
+        for c in full.columns
+        if c.endswith("_rank") and c.removesuffix("_rank") in full.columns
+    ]
+    rebuilt = []
+    for c in ranks:
+        stat = c.removesuffix("_rank")
+        rho = league.select(pl.corr(stat, c, method="spearman")).item()
+        ascending = rho is not None and rho > 0
+        rank = pl.col(stat).rank("min", descending=not ascending)
+        rebuilt.append(rank.cast(league[c].dtype).alias(c))
+    site = league.select(keys + ranks)
+    return (
+        full.with_columns(rebuilt)
+        .join(site, on=keys, how="left", suffix="_site", maintain_order="left")
+        .with_columns(pl.coalesce(f"{c}_site", c).alias(c) for c in ranks)
+        .drop(f"{c}_site" for c in ranks)
+    )
+
+
 class LeagueDashClient:
     """Proxy-rotated, rate-limited fetch of one :class:`Variant` per season.
 
@@ -267,17 +300,41 @@ class LeagueDashClient:
         self._bucket = bucket
         self._transport = transport or _default_transport
 
-    def _call(self, module: str, fn_name: str, kwargs: dict) -> Any:
+    def _call(self, module: str, fn_name: str, kwargs: dict, *, tries: int = 2) -> Any:
         last: Optional[Exception] = None
-        for _attempt in range(2):
+        for _attempt in range(tries):
             self._bucket.acquire()
             kwargs["proxy_url"] = self._proxies.next()
             try:
                 return self._transport(module, fn_name, kwargs)
             except Exception as exc:  # noqa: BLE001 - retry once, then surface
                 last = exc
-        assert last is not None  # loop always ran twice
+        assert last is not None  # every try failed
         raise last
+
+    def _fetch_slice(self, v: Variant, kwargs: dict[str, Any]) -> pl.DataFrame:
+        """One slice; a lineup slice that comes back at the row cap is refetched team by team."""
+        fn = f"{_SLUG_PREFIX}_{v.slug}"
+        league = _to_frame(self._call(_MODULE, fn, kwargs))
+        if v.entity_key != "group_id" or league.height < LINEUP_ROW_CAP:
+            return league
+        keys = ["group_id", "team_id"]
+        parts = []
+        for team in league["team_id"].unique().sort().to_list():
+            # four tries, not two: one lost team would cost the whole table
+            part = _to_frame(
+                self._call(_MODULE, fn, {**kwargs, "team_id_nullable": str(team)}, tries=4)
+            )
+            if part.height >= LINEUP_ROW_CAP:
+                raise RuntimeError(
+                    f"{v.table}: team {team} alone is at the {LINEUP_ROW_CAP}-row cap"
+                )
+            parts.append(part)
+        full = pl.concat(parts, how="diagonal_relaxed")
+        lost = league.join(full, on=keys, how="anti").height
+        if lost:
+            raise RuntimeError(f"{v.table}: {lost} lineups are missing from the team answers")
+        return _league_ranks(full, league, keys)
 
     def fetch_variant(self, v: Variant, season: int) -> pl.DataFrame:
         """All row-slices of ``v`` for one season, stacked + tagged.
@@ -302,7 +359,7 @@ class LeagueDashClient:
                 }
                 if v.season_type_param:
                     kwargs[v.season_type_param] = st
-                df = _to_frame(self._call(_MODULE, f"{_SLUG_PREFIX}_{v.slug}", kwargs))
+                df = self._fetch_slice(v, kwargs)
                 if df.is_empty():
                     continue
                 tags = [

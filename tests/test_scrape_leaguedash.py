@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import polars as pl
 import pytest
+from nba_data_build.scrape import leaguedash
 from nba_data_build.scrape.leaguedash import (
     LeagueDashClient,
     Variant,
@@ -62,6 +65,59 @@ def test_fetch_variant_stacks_and_tags_slices() -> None:
     assert out["season"].unique().to_list() == [2024]
     assert out["league_id"].unique().to_list() == ["00"]
     assert calls[0]["season"] == "2023-24"
+
+
+def _capped_site(monkeypatch, *, drop: int = 0):
+    """A fake site with three teams of 3 lineups and a cap of 4 rows, ranking inside each answer."""
+    monkeypatch.setattr(leaguedash, "LINEUP_ROW_CAP", 4)
+    every = pl.DataFrame(
+        {
+            "group_id": [f"g{i}" for i in range(9)],
+            "team_id": [1, 2, 3] * 3,
+            "pts": [90, 80, 70, 60, 50, 40, 30, 20, 10],
+            "tov": [9, 8, 7, 6, 5, 4, 3, 2, 1],
+        }
+    )
+    calls: list[dict] = []
+
+    def transport(module: str, fn: str, kwargs: dict):
+        calls.append(dict(kwargs))
+        team = kwargs.get("team_id_nullable")
+        rows = every if team is None else every.filter(pl.col("team_id") == int(team))
+        ranked = rows.with_columns(
+            pts_rank=pl.col("pts").rank("min", descending=True).cast(pl.Int64),
+            tov_rank=pl.col("tov").rank("min").cast(pl.Int64),
+        )
+        return ranked.head(4) if team is None else ranked.head(3 - drop)
+
+    return transport, calls
+
+
+def _one_slice(table: str) -> Variant:
+    v = next(x for x in variants() if x.table == table)
+    return replace(v, season_types=("Regular Season",), row_slices=v.row_slices[:1])
+
+
+def test_a_capped_lineup_slice_is_refetched_by_team_with_league_ranks(monkeypatch) -> None:
+    transport, calls = _capped_site(monkeypatch)
+    out = _client(transport).fetch_variant(_one_slice("lineups_base"), 2024).sort("group_id")
+    assert [c.get("team_id_nullable") for c in calls] == [None, "1", "2", "3"]
+    assert out["group_id"].to_list() == [f"g{i}" for i in range(9)]
+    assert out["pts_rank"].to_list() == list(range(1, 10))  # over the league, not within a team
+    assert out["tov_rank"].to_list() == list(range(9, 0, -1))  # ranks the other way
+    assert not [c for c in out.columns if c.endswith("_site")]
+
+
+def test_a_capped_non_lineup_table_is_not_refetched(monkeypatch) -> None:
+    transport, calls = _capped_site(monkeypatch)
+    _client(transport).fetch_variant(_one_slice("player_stats_base"), 2024)
+    assert len(calls) == 1
+
+
+def test_a_lineup_lost_in_the_team_answers_raises(monkeypatch) -> None:
+    transport, _ = _capped_site(monkeypatch, drop=2)  # g3 is in the league answer only
+    with pytest.raises(RuntimeError, match="missing from the team answers"):
+        _client(transport).fetch_variant(_one_slice("lineups_base"), 2024)
 
 
 def test_fetch_variant_retries_once_then_raises() -> None:
