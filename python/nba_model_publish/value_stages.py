@@ -110,7 +110,9 @@ NOTES = {
 #: Observed min 344 (1999, lockout) over the complete seasons 1997-2026; 2025: 469.
 MIN_SHOT_VALUE_PLAYERS = 300
 #: nba_shot_xfg rows (all season types) per regular-season game in the game log.
-#: Observed min 156.4 regular-season scored shots per game (1999); 2025: 178.5.
+#: Observed min 156.0 regular-season scored shots per game (1999); 2025: 178.5. Through 2010 the feed files
+#: most rim attempts at (0, 0), "location not recorded": sdv-py scores the dunks, layups and tip-ins among
+#: them from 2 ft (their x_legacy / y_legacy stay 0 here) and leaves the other 1% to 2% out.
 MIN_SHOT_XFG_PER_GAME = 140
 #: Share of the game log's expected games (:func:`expected_games`) present in the shots tree,
 #: every season. Observed 1.0 for 1997-2026 and 2027 to 2026-12-13 (8 games missing, all on the
@@ -121,7 +123,7 @@ NEWEST_NIGHT_LAG_DAYS = 2
 #: |mean booster xfg - make rate| over regular-season scored shots, before recentering, by era.
 #: Observed 2019-2027: -0.0010 (2024) .. 0.0205 (2019); 2020 0.0170, 2021 0.0075, 2022 0.0097,
 #: 2023 -0.0003, 2025 0.0012, 2026 0.0002, 2027 0.0115 (to 2026-12-12). Observed 1997-2018:
-#: up to 0.0883 (1997); 2011 0.0268, 2018 0.0182. Waived before an in-progress season's due
+#: up to 0.0414 (2012); 2011 0.0268, 2018 0.0182. Waived before an in-progress season's due
 #: date (a few hundred shots are noisy); applies to a partial season past it.
 MAX_XFG_GAP_FROM_2019 = 0.03
 MAX_XFG_GAP_BEFORE_2019 = 0.10
@@ -810,6 +812,8 @@ STAGES: dict[str, dict[str, Any]] = {
             "and xpoints read the recentered xfg.",
             "sub_type (the shot's play-by-play label, e.g. 'Driving Finger Roll Layup') is written after the "
             "play and the booster reads it, so xfg credits part of the shooter's skill to the shot.",
+            "Through 2009-10 the feed files most rim attempts at (0, 0), location not recorded: dunks, layups and tip-ins "
+            "there are scored from 2 ft (x_legacy and y_legacy stay 0), and the other 1% to 2% are left out.",
             "zone_value_map is not published: the shots table carries no shot_zone columns.",
             "talent / selection read regular-season attempts only (season_type_id '2'), min 50 attempts; "
             "nba_shot_xfg keeps every season type. team_id is the team with the player's most attempts.",
