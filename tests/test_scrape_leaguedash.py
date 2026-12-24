@@ -110,6 +110,54 @@ def test_a_capped_lineup_slice_is_refetched_by_team_with_league_ranks(monkeypatc
     assert not [c for c in out.columns if c.endswith("_site")]
 
 
+@pytest.mark.parametrize("both_sides", [0, 1])
+def test_a_team_over_the_cap_gets_its_cut_lineups_from_date_halves(monkeypatch, both_sides) -> None:
+    """Team 1 has 6 lineups and the cap is 5: the least used, g5, is cut off and comes from the halves."""
+    monkeypatch.setattr(leaguedash, "LINEUP_ROW_CAP", 5)
+    # one line per lineup and day; when both_sides, g5 plays before and after the first split date
+    games = pl.DataFrame(
+        [
+            ("g0", 1, "2023-12-01", 9.0),
+            ("g1", 1, "2024-01-20", 8.0),
+            ("g2", 1, "2023-12-01", 7.0),
+            ("g3", 1, "2024-01-20", 6.0),
+            ("g4", 1, "2024-01-02", 2.0),
+            ("g5", 1, "2024-01-20", 1.0),
+            *[("g5", 1, "2024-01-02", 0.5)] * both_sides,
+            ("h0", 2, "2024-01-02", 8.5),
+        ],
+        schema=["group_id", "team_id", "day", "min"],
+        orient="row",
+    )
+    asked: list[tuple] = []
+
+    def iso(d: str) -> str:
+        return f"{d[6:]}-{d[:2]}-{d[3:5]}"
+
+    def transport(module: str, fn: str, kwargs: dict):
+        rows, team = games, kwargs.get("team_id_nullable")
+        first, last = kwargs.get("date_from_nullable"), kwargs.get("date_to_nullable")
+        asked.append((team, first, last))
+        if team:
+            rows = rows.filter(pl.col("team_id") == int(team))
+        if first:
+            rows = rows.filter(pl.col("day") >= iso(first))
+        if last:
+            rows = rows.filter(pl.col("day") <= iso(last))
+        out = rows.group_by("group_id", "team_id").agg(pl.col("min").sum())
+        out = out.sort("min", descending=True)
+        return out.with_columns(
+            min_rank=pl.col("min").rank("min", descending=True).cast(pl.Int64)
+        ).head(5)
+
+    out = _client(transport).fetch_variant(_one_slice("lineups_base"), 2024).sort("group_id")
+    assert out["group_id"].to_list() == ["g0", "g1", "g2", "g3", "g4", "g5", "h0"]
+    assert out["min"].to_list() == [9.0, 8.0, 7.0, 6.0, 2.0, 1.0 + 0.5 * both_sides, 8.5]
+    assert out["min_rank"].to_list() == [1, 3, 4, 5, 6, 7, 2]
+    splits = [a for a in asked if a[1] or a[2]]
+    assert len(splits) == 2 + 2 * both_sides  # a lineup on both sides of a date waits for the next one
+
+
 def test_a_capped_non_lineup_table_is_not_refetched(monkeypatch) -> None:
     transport, calls = _capped_site(monkeypatch)
     _client(transport).fetch_variant(_one_slice("player_stats_base"), 2024)

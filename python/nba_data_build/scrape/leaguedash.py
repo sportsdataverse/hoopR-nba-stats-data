@@ -29,7 +29,8 @@ collides and one row carries every stat family for the entity-season.
 
 The site answers ``leaguedashlineups`` with at most **2000 rows per request** (top lineups by
 playing time). A slice at that cap is refetched team by team
-(:meth:`LeagueDashClient._fetch_slice`): every NBA season's 2 to 5-man slices hit it, 19,514
+(:meth:`LeagueDashClient._fetch_slice`), and a team over the cap by date halves
+(:meth:`LeagueDashClient._fetch_team`): every NBA season's 2 to 5-man slices hit it, 19,514
 five-man lineups in 2026 where the capped answer holds 2,000.
 
 All calls reuse the shared proxy pool (:class:`~nba_data_build.scrape.proxy.RoundRobin`)
@@ -321,20 +322,49 @@ class LeagueDashClient:
         keys = ["group_id", "team_id"]
         parts = []
         for team in league["team_id"].unique().sort().to_list():
-            # four tries, not two: one lost team would cost the whole table
-            part = _to_frame(
-                self._call(_MODULE, fn, {**kwargs, "team_id_nullable": str(team)}, tries=4)
-            )
-            if part.height >= LINEUP_ROW_CAP:
-                raise RuntimeError(
-                    f"{v.table}: team {team} alone is at the {LINEUP_ROW_CAP}-row cap"
-                )
-            parts.append(part)
+            parts.append(self._fetch_team(v, fn, {**kwargs, "team_id_nullable": str(team)}))
         full = pl.concat(parts, how="diagonal_relaxed")
         lost = league.join(full, on=keys, how="anti").height
         if lost:
             raise RuntimeError(f"{v.table}: {lost} lineups are missing from the team answers")
         return _league_ranks(full, league, keys)
+
+    def _fetch_team(self, v: Variant, fn: str, kwargs: dict[str, Any]) -> pl.DataFrame:
+        """One team's lineups. A team over the row cap gets its cut-off lineups from date halves.
+
+        The cap keeps the lineups with the most minutes, so only the least used are cut off. One that
+        played on one side of a split date only has its season line in that half's answer, rates
+        included; a lineup on both sides waits for the next split date (Charlotte 2025, four-man: 30
+        cut off, 29 settled by the first date).
+        """
+
+        def ask(**dates: str) -> pl.DataFrame:
+            # four tries, not two: one lost team would cost the whole table
+            return _to_frame(self._call(_MODULE, fn, {**kwargs, **dates}, tries=4))
+
+        parts = [ask()]
+        if parts[0].height < LINEUP_ROW_CAP:
+            return parts[0]
+        year = int(kwargs["season"][:4]) + 1  # the ending year
+        for last, first in (
+            (f"01/15/{year}", f"01/16/{year}"),
+            (f"12/15/{year - 1}", f"12/16/{year - 1}"),
+            (f"02/15/{year}", f"02/16/{year}"),
+            (f"03/15/{year}", f"03/16/{year}"),
+        ):
+            halves = [ask(date_to_nullable=last), ask(date_from_nullable=first)]
+            if max(h.height for h in halves) >= LINEUP_ROW_CAP:
+                continue
+            have = pl.concat([p.select("group_id") for p in parts])
+            cut = [h.join(have, on="group_id", how="anti") for h in halves]
+            parts += [
+                c.join(other, on="group_id", how="anti") for c, other in (cut, cut[::-1])
+            ]
+            if cut[0].join(cut[1], on="group_id", how="semi").is_empty():
+                return pl.concat([p for p in parts if p.height], how="diagonal_relaxed")
+        raise RuntimeError(
+            f"{v.table}: team {kwargs['team_id_nullable']} alone is at the {LINEUP_ROW_CAP}-row cap"
+        )
 
     def fetch_variant(self, v: Variant, season: int) -> pl.DataFrame:
         """All row-slices of ``v`` for one season, stacked + tagged.
