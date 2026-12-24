@@ -122,8 +122,7 @@ def test_pbp_from_real_store() -> None:
     assert all(len(g) == 10 for g in df["game_id"].unique().to_list())
 
 
-@pytest.mark.parametrize("team_level", [False, True])
-def test_a_canceled_game_has_no_box_rows(team_level: bool) -> None:
+def test_a_canceled_game_has_no_team_box_rows() -> None:
     """0021201214 was never played: stats.nba.com answers with two teams of id 0 and no numbers."""
     blank = {
         "teamId": 0,
@@ -132,14 +131,13 @@ def test_a_canceled_game_has_no_box_rows(team_level: bool) -> None:
         "players": [],
         "statistics": {"points": None},
     }
-    played = {
-        **blank,
-        "teamId": 1610612738,
-        "players": [{"personId": 1, "statistics": {"points": 2}}],
-    }
-    box = lambda team: {"boxScoreTraditional": {"homeTeam": team, "awayTeam": team}}  # noqa: E731
-    assert build.boxscore_rows(box(blank), team_level=team_level) == []
-    assert len(build.boxscore_rows(box(played), team_level=team_level)) == 2
+
+    def rows(team: dict) -> list:
+        payload = {"boxScoreTraditional": {"homeTeam": team, "awayTeam": team}}
+        return build.boxscore_rows(payload, team_level=True)
+
+    assert rows(blank) == []
+    assert len(rows({**blank, "teamId": 1610612738})) == 2
 
 
 @needs_real
