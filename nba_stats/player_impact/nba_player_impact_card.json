@@ -34620,10 +34620,9 @@
       "lineup_source": "auto",
       "possession_pipeline_version": 8,
       "season_types": [
-        "Regular Season",
-        "Playoffs"
+        "Regular Season"
       ],
-      "generated_at": "2026-12-23T20:01:29+00:00",
+      "generated_at": "2026-12-24T09:00:40+00:00",
       "rows": 501,
       "alignment": {
         "version": 1,
@@ -34631,7 +34630,7 @@
         "sha256": {
           "nba_possessions_2027.parquet": "497a670fe1fe069ba4d4858ac24825b1754adc1053f58a0a613aaee1fc9c935d",
           "nba_schedule_2027.parquet": "e697dea9fe104fd81d6d824803fb75e90d56125f153c3a298b2a6f283f96bdf4",
-          "nba_player_impact_2027.parquet": "660e92a22371ecd33c49d6db5298649beef58a147311ec1a8ed8aad29880e55d"
+          "nba_player_impact_2027.parquet": "f8bc15b86808f90c436a231bf43f33ead60d8af33c222cb6dfb15830f0d67706"
         },
         "cutoff": "2026-12-22",
         "game_ids": [
@@ -35078,7 +35077,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "396decb7e328117db966814f9979e77928d54eda",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -35103,7 +35102,7 @@
       }
     }
   ],
-  "generated_at": "2026-12-23T22:02:21+00:00",
+  "generated_at": "2026-12-24T09:00:40+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -35471,8 +35470,8 @@
       },
       "2027": {
         "rs_rows": 501,
-        "r_rapm_adj": 0.7518536194332648,
-        "r_spm_rapm": 0.4444537132727417,
+        "r_rapm_adj": 0.7518536194332652,
+        "r_spm_rapm": 0.44445371327274175,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -36683,7 +36682,7 @@
       {
         "season": 2027,
         "gate": "mean_rapm",
-        "observed": 0.10537111217014782,
+        "observed": 0.10537111217014773,
         "band": [
           -1.0,
           1.0
@@ -36693,7 +36692,7 @@
       {
         "season": 2027,
         "gate": "sd_rapm",
-        "observed": 1.5241567494660888,
+        "observed": 1.5241567494660886,
         "band": [
           0.5,
           3.5
@@ -36703,7 +36702,7 @@
       {
         "season": 2027,
         "gate": "mean_adj_rapm",
-        "observed": 0.508554445069841,
+        "observed": 0.5085544450698408,
         "band": [
           -3.0,
           3.0
@@ -36713,7 +36712,7 @@
       {
         "season": 2027,
         "gate": "sd_adj_rapm",
-        "observed": 1.7819320115516053,
+        "observed": 1.7819320115516049,
         "band": [
           1.0,
           3.0
