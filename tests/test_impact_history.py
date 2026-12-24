@@ -3,25 +3,37 @@
 from pathlib import Path
 from shutil import copyfile
 
+import polars as pl
 import pytest
 from nba_model_publish.history_audit import audit_year
+from sportsdataverse.nba.nba_player_factor_rapm import nba_factor_rapm_rows
+from sportsdataverse.nba.nba_rapm import nba_rapm
 
 ROOT = Path(__file__).parents[1] / "nba_stats"
 
 
 @pytest.mark.archive
 def test_history_diagnostic_distinguishes_count_and_rating_gaps(tmp_path):
-    # Both paths intentionally use the same captured files. The original 2022
-    # impact at 6ff22eab differs on two players despite matching totals.
-    # Keep this negative control independent of later impact-only refreshes.
+    # The ratings are fitted here from the same 2022 files, then two players'
+    # counts and one rating are changed so the totals still match. A saved ratings
+    # file fails this test whenever the possessions are republished.
     for group, stem in (
         ("schedules", "schedule"),
         ("possessions", "possessions"),
     ):
         source = ROOT / group / "parquet" / f"nba_{stem}_2022.parquet"
         copyfile(source, tmp_path / source.name)
-    impact = Path(__file__).parent / "fixtures/impact_replay/nba_player_impact_2022.parquet"
-    copyfile(impact, tmp_path / impact.name)
+    possessions = pl.read_parquet(tmp_path / "nba_possessions_2022.parquet")
+    schedule = pl.read_parquet(tmp_path / "nba_schedule_2022.parquet")
+    row = pl.int_range(pl.len())
+    impact = nba_rapm(nba_factor_rapm_rows(possessions, schedule, "regular-season")).with_columns(
+        pl.lit(2022).cast(schedule.schema["season"]).alias("season"),
+        pl.lit("Regular Season").alias("season_type"),
+        off_poss=pl.col("off_poss")
+        + pl.when(row == 0).then(1).when(row == 1).then(-1).otherwise(0),
+        d_rapm=pl.col("d_rapm") + pl.when(row == 0).then(0.2).otherwise(0.0),
+    )
+    impact.write_parquet(tmp_path / "nba_player_impact_2022.parquet")
     report = audit_year(tmp_path, ROOT / "possessions" / "parquet", 2022)
     assert report["changed_complete_counts"] == []
     assert report["release"] == report["retained"]

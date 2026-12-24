@@ -189,10 +189,7 @@ Both completed years must retain 1,230 games and the expected player counts.
 Every season must match the captured release bytes, full regular-season
 coverage, per-player counts and the fixed-penalty fit before staging succeeds.
 
-For the negative historical comparison, the 2022 fixture in the same folder
-selects `season`, `season_type`, `player_id`, `off_poss`, `def_poss`, `o_rapm`
-and `d_rapm` from the original 2022 impact at `6ff22eab`. Original SHA-256
-`fc817bb1f50f4254814322f027ae36ccd448c930751aa1b31df8ab485b22c72d`.
-The 2022 test still requires equal aggregate possession counts, two individual
-count differences and a failed fit. Later impact-only refreshes changed the
-nature of the disagreement.
+The negative historical comparison (`tests/test_impact_history.py`) fits 2022 from
+the tree's own files, then changes two players' possession counts by one each way
+and one `d_rapm` by 0.2. It requires equal totals, two count differences and a
+failed fit, and does not depend on when the possessions or ratings were published.

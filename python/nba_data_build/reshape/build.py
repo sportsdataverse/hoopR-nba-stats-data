@@ -442,7 +442,9 @@ def boxscore_rows(payload: Any, *, team_level: bool) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for side in ("homeTeam", "awayTeam"):
         team = box.get(side) or {}
-        if not isinstance(team, dict):
+        # teamId is 0 with every field blank for a game that was never played
+        # (0021201214, canceled 2013-04-16): no team, so no row.
+        if not isinstance(team, dict) or not team.get("teamId"):
             continue
         common = {
             "team_id": team.get("teamId"),
