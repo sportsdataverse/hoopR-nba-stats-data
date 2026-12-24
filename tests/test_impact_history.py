@@ -14,8 +14,7 @@ ROOT = Path(__file__).parents[1] / "nba_stats"
 
 @pytest.mark.archive
 def test_history_diagnostic_distinguishes_count_and_rating_gaps(tmp_path):
-    # The ratings are fitted here from the same 2022 files, then two players'
-    # counts and one rating are changed so the totals still match. A saved ratings
+    # The ratings are fitted here from the same 2022 files, then changed. A saved ratings
     # file fails this test whenever the possessions are republished.
     for group, stem in (
         ("schedules", "schedule"),
@@ -25,23 +24,30 @@ def test_history_diagnostic_distinguishes_count_and_rating_gaps(tmp_path):
         copyfile(source, tmp_path / source.name)
     possessions = pl.read_parquet(tmp_path / "nba_possessions_2022.parquet")
     schedule = pl.read_parquet(tmp_path / "nba_schedule_2022.parquet")
-    row = pl.int_range(pl.len())
-    impact = nba_rapm(nba_factor_rapm_rows(possessions, schedule, "regular-season")).with_columns(
+    fitted = nba_rapm(nba_factor_rapm_rows(possessions, schedule, "regular-season")).with_columns(
         pl.lit(2022).cast(schedule.schema["season"]).alias("season"),
         pl.lit("Regular Season").alias("season_type"),
-        off_poss=pl.col("off_poss")
-        + pl.when(row == 0).then(1).when(row == 1).then(-1).otherwise(0),
-        d_rapm=pl.col("d_rapm") + pl.when(row == 0).then(0.2).otherwise(0.0),
     )
-    impact.write_parquet(tmp_path / "nba_player_impact_2022.parquet")
-    report = audit_year(tmp_path, ROOT / "possessions" / "parquet", 2022)
-    assert report["changed_complete_counts"] == []
-    assert report["release"] == report["retained"]
-    fit = report["retained"]
-    assert fit["delta"] == [0, 0]
-    assert fit["differing_counts"] == 2
-    assert fit["max_gap"][1] > 0.1
-    assert not fit["passes"]
+
+    def audit(**changes: pl.Expr) -> dict:
+        fitted.with_columns(**changes).write_parquet(tmp_path / "nba_player_impact_2022.parquet")
+        report = audit_year(tmp_path, ROOT / "possessions" / "parquet", 2022)
+        assert report["changed_complete_counts"] == []
+        assert report["release"] == report["retained"]
+        assert report["retained"]["delta"] == [0, 0]
+        return report["retained"]
+
+    row = pl.int_range(pl.len())
+    untouched = audit()
+    assert untouched["passes"] and untouched["differing_counts"] == 0
+    # one possession moved between two players: the totals still match
+    moved = pl.when(row == 0).then(1).when(row == 1).then(-1).otherwise(0)
+    counts = audit(off_poss=pl.col("off_poss") + moved)
+    assert counts["differing_counts"] == 2 and counts["max_gap"] == untouched["max_gap"]
+    rating = audit(d_rapm=pl.col("d_rapm") + pl.when(row == 0).then(0.2).otherwise(0.0))
+    assert rating["differing_counts"] == 0 and rating["max_gap"][1] > 0.1
+    # the pass rule reads the totals and the ratings, not each player's count
+    assert counts["passes"] and not rating["passes"]
 
 
 def test_existing_report_fails_before_reading_inputs(tmp_path, monkeypatch):

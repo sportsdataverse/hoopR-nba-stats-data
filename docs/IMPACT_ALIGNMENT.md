@@ -190,6 +190,7 @@ Every season must match the captured release bytes, full regular-season
 coverage, per-player counts and the fixed-penalty fit before staging succeeds.
 
 The negative historical comparison (`tests/test_impact_history.py`) fits 2022 from
-the tree's own files, then changes two players' possession counts by one each way
-and one `d_rapm` by 0.2. It requires equal totals, two count differences and a
-failed fit, and does not depend on when the possessions or ratings were published.
+the tree's own files and checks three cases with equal totals: untouched (passes),
+one possession moved between two players (two count differences, still passes) and
+one `d_rapm` raised by 0.2 (no count difference, fails). It does not depend on when
+the possessions or ratings were published.
