@@ -122,6 +122,24 @@ def test_pbp_from_real_store() -> None:
     assert all(len(g) == 10 for g in df["game_id"].unique().to_list())
 
 
+def test_a_canceled_game_has_no_team_box_rows() -> None:
+    """0021201214 was never played: stats.nba.com answers with two teams of id 0 and no numbers."""
+    blank = {
+        "teamId": 0,
+        "teamCity": None,
+        "teamName": None,
+        "players": [],
+        "statistics": {"points": None},
+    }
+
+    def rows(team: dict) -> list:
+        payload = {"boxScoreTraditional": {"homeTeam": team, "awayTeam": team}}
+        return build.boxscore_rows(payload, team_level=True)
+
+    assert rows(blank) == []
+    assert len(rows({**blank, "teamId": 1610612738})) == 2
+
+
 @needs_real
 @pytest.mark.parametrize("team_level", [False, True])
 def test_boxscores_from_real_store(team_level: bool) -> None:
