@@ -14,10 +14,8 @@ matchup endpoints, so this is ``matchups_cli`` with the endpoint names and the
 floor swapped -- ``raw_compile`` already owns the parse, the empty-payload skip
 and the stamp.
 
-**Not included: ``hustlestatsboxscore``.** It is the PER-GAME half of the family
-(~14,500 payloads, ~290 MB) and is not captured yet. It returns the plain
-``resultSets`` envelope, so it needs no new builder code when it lands -- it
-belongs with the repo's per-game reshape, not this season compile.
+**Not included: ``hustlestatsboxscore``.** It is the PER-GAME half of the family and is
+built by the per-game reshape as ``game_hustle`` (stage 31, tag ``nba_stats_game_hustle``).
 
 Makes no network calls -- every payload is already in the raw store. Seasons are
 END years (2016 = 2015-16): the raw-store dir and the asset year are the same.

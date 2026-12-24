@@ -26,7 +26,7 @@ NBA Stats Team Boxscores from hoopR data repository — `boxscoretraditionalv3` 
 | `team_tricode` | String | Three-letter team code as the v3 endpoints name it ("ATL"). |
 | `team_slug` | String |  |
 | `side` | String | Which side of the game the row's team was on: "home" or "away". In `game_matchups`, where a row carries two teams, it is the OFFENSIVE player's team (`off_team_id`) -- the defender is always the other side. In `game_report_spotlights`: the side ("home" / "away") of the spotlighted player's team. |
-| `minutes` | String |  |
+| `minutes` | String | Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in `gravity` and `leverage`, per game. |
 | `field_goals_made` | Int64 |  |
 | `field_goals_attempted` | Int64 |  |
 | `field_goals_percentage` | Float64 |  |

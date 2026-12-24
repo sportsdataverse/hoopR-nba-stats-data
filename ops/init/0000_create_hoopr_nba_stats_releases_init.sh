@@ -68,6 +68,8 @@ create_release "nba_stats_rolling_windows"     "NBA Rolling Shooting Windows Dat
 create_release "nba_stats_metric_curves"       "NBA Metric Curves Data (FG% by shot distance, derived from nba_stats_shots)"
 # Stage 30: derived from the committed v3 possessions + schedules by sdv-py's nba_team_strength.
 create_release "nba_stats_team_strength"       "NBA Team Strength Data (derived from nba_stats_possessions + nba_stats_schedules)"
+# Stage 31: the per-game half of nba_stats_hustle.
+create_release "nba_stats_game_hustle"         "NBA Game Hustle Data (from stats.nba.com)"
 
 # Program V (D26d) cutover targets -- the two `v3_cutover.TARGETS` tags that the
 # reshaper inventory above does not already provision. `nba_stats_game_lineups`

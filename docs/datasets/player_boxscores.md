@@ -32,9 +32,9 @@ NBA Stats Player Boxscores from hoopR data repository — `boxscoretraditionalv3
 | `name_i` | String |  |
 | `player_slug` | String |  |
 | `position` | String |  |
-| `comment` | String |  |
+| `comment` | String | Note the box score prints beside a player, such as a reason for not playing; empty otherwise. |
 | `jersey_num` | String |  |
-| `minutes` | String |  |
+| `minutes` | String | Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in `gravity` and `leverage`, per game. |
 | `field_goals_made` | Int64 |  |
 | `field_goals_attempted` | Int64 |  |
 | `field_goals_percentage` | Float64 |  |

@@ -127,7 +127,10 @@ Measured 2026-09-02 against the committed raw store, offline:
   nulls in any of the four id columns (`off_person_id`, `def_person_id`,
   `off_team_id`, `def_team_id`).
 
-### Still uncaptured: hustle
+### Hustle (uncaptured when this was written)
+
+_Since then: the season totals publish to `nba_stats_hustle` (`hustle_cli`) and the games to
+`nba_stats_game_hustle` (reshape stage 31)._
 
 `leaguehustlestatsplayer` / `leaguehustlestatsteam` / `hustlestatsboxscore` have
 **no raw directory at all** — they are a scrape, not a compile, and are the one
