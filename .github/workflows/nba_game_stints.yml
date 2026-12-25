@@ -1,0 +1,88 @@
+name: NBA stints, lineup units and on/off (by hand)
+
+# Builds nba_game_stints, nba_game_units and nba_game_on_off (one file per season END year on each of
+# the three release tags) with `nba_model_publish game-stints`. Started by hand only, and a dry run
+# unless `dry_run` is unticked: the tags do not exist yet, so the first publish is the owner's call.
+#
+# No stats.nba.com calls: the inputs are the published play-by-play, lineups, possessions and schedule.
+# Every season is built and checked before anything is uploaded, and one failed check stops the run
+# with nothing uploaded (the checks are listed in python/nba_model_publish/game_stints.py).
+# About 4 minutes and 4 GB a season; run the 1997-2027 history in ranges of about ten.
+# Release only, no commit. An unchanged file is not uploaded again.
+# WNBA twin: wehoop-wnba-stats-data/.github/workflows/wnba_game_stints.yml.
+
+concurrency:
+  group: ${{ github.repository }}-game-stints
+  cancel-in-progress: false   # a cancelled run can leave a release tag half-uploaded
+
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'END year (2027 = 2026-27) or an inclusive range such as 2016:2026. Default: the current season.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build, check and plan the uploads without publishing'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH_REPO: sportsdataverse/sportsdataverse-data
+  DRY_RUN: ${{ inputs.dry_run }}
+
+jobs:
+  game_stints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            models
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - name: Sync deps
+        run: uv sync --frozen
+
+      # NBA seasons are END years and roll over in October.
+      - name: Resolve seasons
+        env:
+          # Via env, not `${{ }}` inline in the script: a dispatch input
+          # interpolated straight into `run:` is a shell-injection sink.
+          SEASONS_INPUT: ${{ inputs.seasons }}
+        run: |
+          if [ -n "$SEASONS_INPUT" ]; then
+            SEASONS="$SEASONS_INPUT"
+          else
+            YEAR=$(date -u +%Y)
+            if [ "$(date -u +%-m)" -ge 10 ]; then SEASONS=$((YEAR + 1)); else SEASONS=$YEAR; fi
+          fi
+          echo "SEASONS=$SEASONS" >> "$GITHUB_ENV"
+          echo "building seasons: $SEASONS (dry run: $DRY_RUN)"
+
+      - name: Build, check and publish
+        working-directory: python
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
+        run: |
+          # publish only on an explicit "false"
+          if [ "$DRY_RUN" = "false" ]; then MODE=--publish; else MODE=--dry-run; fi
+          uv run --no-sync python -m nba_model_publish game-stints \
+            --seasons "$SEASONS" \
+            --out "$RUNNER_TEMP/game_stints" \
+            --repo "$PUBLISH_REPO" \
+            "$MODE"
