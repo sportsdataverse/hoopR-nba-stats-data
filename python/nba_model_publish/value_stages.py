@@ -865,8 +865,8 @@ STAGES: dict[str, dict[str, Any]] = {
         "caveats": [
             "Regular season only. Possession-level rows are not published (size).",
             "Transition window 6.0 s, fitted on 3 games.",
-            "Garbage time is margin-only (starters_on_court not supplied); before 2017-18 the feed blanks "
-            "scores on non-scoring rows.",
+            "Garbage time is margin-only (starters_on_court not supplied). Before 2017-18 the feed blanks the "
+            "score on plays that don't score; the last score is carried forward over them.",
             f"Lineup table lists lineups with >= {LINEUP_MIN_POSS} possessions (CTG's display cut); player and "
             "lineup tables use possessions whose five offensive players are known (team table uses every "
             "possession). All three share one league non-transition baseline.",

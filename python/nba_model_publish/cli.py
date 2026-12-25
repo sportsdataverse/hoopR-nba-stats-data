@@ -343,6 +343,12 @@ def build_parser() -> argparse.ArgumentParser:
         "the raw store's per-game captures (an http(s) --raw-store-dir is enough: it serves the season-level "
         "captures and the last game days the release does not hold yet). --cache-dir is not used.",
     )
+    ci.add_argument(
+        "--stat-memory",
+        action="store_true",
+        help="Build the per-stat version (prior_informed.py) instead of the published one. For local builds and "
+        "--dry-run: --publish is refused until it has passed its 2026-27 test.",
+    )
     ci.add_argument("--tag", default="nba_current_impact", help="GitHub release tag.")
     ci.add_argument("--publish", action="store_true", help="Upload the built seasons to --tag.")
     _add_repo_dry(ci)
@@ -718,6 +724,11 @@ def main(argv=None) -> int:
         raw = args.raw_store_dir
         if not raw:  # an empty value would make every fetch live and unproxied
             raise SystemExit("current-impact: --raw-store-dir is empty")
+        if args.stat_memory and args.publish:
+            raise SystemExit(
+                "current-impact: --stat-memory cannot be published: it has not passed its 2026-27 test "
+                "(models/REGISTRY.md)"
+            )
 
         def store(endpoint, fn):
             return _store_backed(endpoint, fn, None, raw, False)
@@ -755,6 +766,7 @@ def main(argv=None) -> int:
             leaguegamelog=leaguegamelog,
             playerindex=store("playerindex", nba_stats_playerindex),
             biostats=store("leaguedashplayerbiostats", nba_stats_leaguedashplayerbiostats),
+            stat_memory=args.stat_memory,
         )
         if stale:
             # Past the due date an empty log is a data fault: fail before any upload, so the cron alert fires.

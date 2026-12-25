@@ -14,6 +14,12 @@ The box prior models are fitted by sportsdataverse-py ``tools/fit_box_prior_v2.p
 model for season ``s`` learned from earlier seasons only, leave-one-season-out through 2005) and committed
 here as :data:`MODELS_PATH` by ``scripts/export_box_prior_models.py``. A season with no model gets null
 BB-D38 columns.
+
+**Per-stat memory** (:func:`build_nba_current_impact` ``stat_memory=True``, CLI ``--stat-memory``; off by
+default and refused with ``--publish``): the same filter with a prior that remembers each box stat at its own
+rate (sportsdataverse ``nba_stat_memory``), frozen in :data:`STAT_MODELS_PATH` and ``NBA_STAT_MEMORY_PARAMS``.
+It must beat the published version on 2026-27 dates from 2026-12-22 on, scored once after the season, before
+it may replace it.
 """
 
 from __future__ import annotations
@@ -22,6 +28,7 @@ import datetime as dt
 import io
 import json
 import time
+from functools import partial
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -34,8 +41,23 @@ from sportsdataverse.nba.nba_box_prior import BoxPriorModel, apply_box_prior, bo
 from sportsdataverse.nba.nba_current_impact import current_impact_prior, nba_current_impact
 from sportsdataverse.nba.nba_player_positions import _position_to_num
 from sportsdataverse.nba.nba_reml_rapm import nba_reml_rapm
+from sportsdataverse.nba.nba_stat_memory import (
+    NBA_STAT_MEMORY,
+    NBA_STAT_MEMORY_PARAMS,
+    STAT_EXPOSURE,
+    GameSequence,
+    player_stat_games,
+    stat_line,
+    stat_state,
+)
 
 MODELS_PATH = Path(__file__).resolve().parents[2] / "models" / "box_prior_v2.json"
+#: The per-stat version's box priors (2006-2027, walk-forward): sportsdataverse-py
+#: ``tools/gate_stat_memory.py models``, copied byte for byte from its
+#: ``tests/fixtures/nba_stat_memory/box_prior_models.json``. Frozen: a refit is a new version to test.
+STAT_MODELS_PATH = MODELS_PATH.with_name("box_prior_stat_memory.json")
+#: The first season of games the per-stat lines remember (the first with player box logs).
+STAT_GAMES_START = 1997
 
 #: BB-D38 columns added to ``nba_player_impact`` (Regular Season rows; null on Playoffs rows).
 D38_COLUMNS = ["o_box_prior", "d_box_prior", "box_prior", "o_reml_rapm", "d_reml_rapm", "reml_rapm"]
@@ -371,6 +393,24 @@ def eval_dates(game_dates: pl.Series, *, latest: bool = False) -> list[dt.date]:
     return [*out, d1 + dt.timedelta(days=1)] if latest else out
 
 
+class StatLines:
+    """The per-stat box line of any date (``stat_line`` at the frozen NBA settings), each stat's filter run once.
+
+    Args:
+        games: ``player_stat_games`` rows of every season so far, sorted by player, date and game.
+    """
+
+    def __init__(self, games: pl.DataFrame) -> None:
+        self.games, self.seq = games, GameSequence(games)
+        self.states = {
+            s: stat_state(self.seq, games[f"{s}_x"].to_numpy(), games[f"{s}_n"].to_numpy(), NBA_STAT_MEMORY[s])
+            for s in STAT_EXPOSURE
+        }
+
+    def __call__(self, as_of: dt.date, season: int) -> pl.DataFrame:
+        return stat_line(self.games, NBA_STAT_MEMORY, as_of, season, seq=self.seq, states=self.states)
+
+
 def build_nba_current_impact(
     seasons: list[int],
     out_dir,
@@ -381,6 +421,8 @@ def build_nba_current_impact(
     biostats: Fetch,
     models: Optional[dict[int, BoxPriorModel]] = None,
     start: int = CURRENT_IMPACT_START,
+    stat_memory: bool = False,
+    stat_start: int = STAT_GAMES_START,
 ) -> list[dict]:
     """Write ``nba_current_impact_{season}.parquet`` for each season END year in ``seasons``.
 
@@ -402,14 +444,20 @@ def build_nba_current_impact(
             ``None`` when the season has no games yet (its game log captured with 0 rows). Only the newest
             season may: it is then not written. ``None`` for an earlier season raises ``ValueError``.
         leaguegamelog / playerindex / biostats: The season-level fetches (store-backed in the CLI).
-        models: ``{season: BoxPriorModel}``; default :func:`load_box_prior_models`.
+        models: ``{season: BoxPriorModel}``; default :func:`load_box_prior_models` (of
+            :data:`STAT_MODELS_PATH` with ``stat_memory``: a model only fits the lines it learned from).
         start: The filter's first season (its possessions and box lines are read, plus the box lines
             of the season before it for the window prior).
+        stat_memory: Build the per-stat version instead (module docstring): the same files and columns, the
+            prior scored on each player's per-stat line and the filter's SDs fitted with it.
+        stat_start: The first season the per-stat lines remember; every season from it on is compiled.
+            Read only with ``stat_memory``.
 
     Returns:
         ``[{"season", "rows", "path"}]`` per season written.
     """
-    models = load_box_prior_models() if models is None else models
+    if models is None:
+        models = load_box_prior_models(STAT_MODELS_PATH if stat_memory else MODELS_PATH)
     want = sorted(seasons)
     if want[0] < start:
         raise ValueError(f"seasons start at {want[0]}, before the filter's first season {start}")
@@ -448,6 +496,18 @@ def build_nba_current_impact(
             )
         return regular_possessions(raw)
 
+    # Per-stat version: the player-games of every season read so far. A line reads only the games before its date.
+    memory: list[pl.DataFrame] = []
+
+    def remember(end_year: int, season: tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]) -> None:
+        if stat_memory and season[0].height:
+            p = season[0].with_columns(pl.lit(end_year, pl.Int64).alias("season"))
+            memory.append(player_stat_games(season[1], p))
+
+    if stat_memory:
+        for s in range(stat_start, start - 1):
+            remember(s, (season_poss(s), *logs(s)))
+
     poss_all, priors, dates, night = [], [], {}, None
     prev = None
     for s in run:
@@ -456,6 +516,7 @@ def build_nba_current_impact(
         lp, lt = logs(s)
         if prev is None:
             prev = (season_poss(s - 1), *logs(s - 1))
+            remember(s - 1, prev)
         bio = season_bio(
             nba_player_ages(s_str, fetch=biostats), playerindex(season=s_str, league_id="00")
         )
@@ -465,19 +526,28 @@ def build_nba_current_impact(
         # Only the newest season: an extra date in an earlier one would move every later weekly rating a little
         # (the filter re-reads the prior at each date), away from what is published.
         dates[s] = eval_dates(poss["game_date"], latest=s == run[-1])
-        for d in dates[s]:
-            priors.append(current_impact_prior(cat[1], cat[2], cat[0], bio, models[s], d))
+        lines = None
+        if stat_memory:
+            remember(s, (poss, lp, lt))
+            lines = StatLines(pl.concat(memory).sort("player_id", "game_date", "game_id"))
+
+        def prior(d: dt.date) -> pl.DataFrame:
+            line = lines(d, s) if lines else None
+            return current_impact_prior(cat[1], cat[2], cat[0], bio, models[s], d, line=line)
+
+        priors += [prior(d) for d in dates[s]]
         last = poss["game_date"].max()
         if s == run[-1] and last not in dates[s]:
             # Kept out of `priors`: the filter would re-read it for that night's games and move the newest date.
-            night = (last, current_impact_prior(cat[1], cat[2], cat[0], bio, models[s], last))
+            night = (last, prior(last))
             dates[s] = sorted([*dates[s], last])
         poss_all.append(poss)
         prev = (poss, lp, lt)
         print(f"current-impact: season={s} poss={poss.height:,} dates={len(dates[s])}", flush=True)
 
     every = [d for s in want for d in dates[s]]
-    cur = nba_current_impact(pl.concat(poss_all, how="diagonal_relaxed"), pl.concat(priors), every)
+    rate = partial(nba_current_impact, params=NBA_STAT_MEMORY_PARAMS) if stat_memory else nba_current_impact
+    cur = rate(pl.concat(poss_all, how="diagonal_relaxed"), pl.concat(priors), every)
     if night:
         on = pl.col("as_of") == night[0]
         cur = pl.concat([cur.filter(~on), with_prior(cur.filter(on), night[1])]).sort("as_of", "player_id")

@@ -808,6 +808,16 @@ def test_cli_current_impact_skips_a_season_with_no_games_yet(monkeypatch, tmp_pa
     assert "nothing to publish" in capsys.readouterr().out
 
 
+def test_cli_current_impact_refuses_to_publish_the_per_stat_version(monkeypatch, tmp_path):
+    from nba_model_publish import cli as CLI
+
+    monkeypatch.setattr(CLI, "upload_artifacts", lambda *a, **k: pytest.fail("uploaded"))
+    argv = ["current-impact", "--seasons", "2027", "--out", str(tmp_path / "out"), "--stat-memory"]
+    for extra in (["--publish"], ["--publish", "--dry-run"]):
+        with pytest.raises(SystemExit, match="--stat-memory cannot be published"):
+            CLI.main([*argv, "--raw-store-dir", str(tmp_path), *extra])
+
+
 @pytest.mark.parametrize(("today", "code"), [("2026-10-20", 0), ("2026-12-01", 1)])
 def test_cli_current_impact_from_the_release_reads_an_empty_log_the_same_way(
     monkeypatch, tmp_path, today, code
