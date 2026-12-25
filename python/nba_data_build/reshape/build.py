@@ -246,6 +246,26 @@ _HUSTLE_COUNTS = (
     "box_outs",
 )
 
+_HUSTLE_BOX_OUTS = (
+    "off_boxouts",
+    "def_boxouts",
+    "box_out_player_team_rebs",
+    "box_out_player_rebs",
+    "box_outs",
+)
+#: Served as 0 for every player before 2017-18: not tracked yet.
+_HUSTLE_FROM_2018 = ("off_loose_balls_recovered", "def_loose_balls_recovered", *_HUSTLE_BOX_OUTS)
+#: Served as 0 for every player in the few games (nine in 2018-19) where the league recorded only
+#: deflections, charges and loose balls. Somebody contests a shot in every tracked game.
+_HUSTLE_PARTIAL_GAME = (
+    "contested_shots",
+    "contested_shots_2_pt",
+    "contested_shots_3_pt",
+    "screen_assists",
+    "screen_ast_pts",
+    *_HUSTLE_BOX_OUTS,
+)
+
 
 def build_game_hustle(
     root: str | Path, dataset: Dataset, season: int, game_ids: list[str] | None = None
@@ -256,6 +276,9 @@ def build_game_hustle(
     :func:`build_game_dataset` stamps ``game_id`` over it, so :func:`_game_result_set` drops
     those rows first. The 2015-16 regular season was a trial (9 of 1,230 games) and is left
     out, as ``hustle_cli`` leaves it out of the season totals; its playoffs are complete.
+
+    Counts the league did not track are null, though upstream serves them as 0
+    (:data:`_HUSTLE_FROM_2018`, :data:`_HUSTLE_PARTIAL_GAME`).
     """
     if game_ids is None:
         game_ids = raw.season_game_ids(root, season) or raw.available_games(
@@ -271,7 +294,11 @@ def build_game_hustle(
     counts = [c for c in _HUSTLE_COUNTS if c in df.columns]
     if df.select(pl.any_horizontal((pl.col(counts) % 1 != 0).any())).item():
         raise ValueError(f"{dataset.key} {season}: a hustle count is not a whole number")
-    return df.with_columns(pl.col(counts).cast(pl.Int64))
+    df = df.with_columns(pl.col(counts).cast(pl.Int64))
+    if season < 2018:
+        df = df.with_columns(pl.lit(None, pl.Int64).alias(c) for c in _HUSTLE_FROM_2018)
+    tracked = pl.col("contested_shots").sum().over("game_id") > 0
+    return df.with_columns(pl.when(tracked).then(pl.col(c)).alias(c) for c in _HUSTLE_PARTIAL_GAME)
 
 
 def build(root: str | Path, dataset: Dataset, season: int) -> pl.DataFrame:

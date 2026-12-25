@@ -568,7 +568,12 @@ RELEASE_NOTES["nba_stats_game_hustle"] = (
     "`game_id` is the zero-padded text id; player and team ids are stats.nba.com ids (Int64). "
     "The season totals are in `nba_stats_hustle`. Span 2015-16-present (END-year seasons: 2016 = "
     "2015-16); 2015-16 holds the playoffs only, because the league served hustle numbers for just "
-    "a few of that regular season's games."
+    "a few of that regular season's games. A count the league did not track is null, not 0: box "
+    "outs and the offensive and defensive loose-ball split before 2017-18, and contested shots, "
+    "screen assists and box outs in nine 2018-19 games. Game 0021800928 looks only partly recorded "
+    "and is left as served. Sums over a season can differ from the `nba_stats_hustle` totals: "
+    "contested shots run up to 0.1% lower in most seasons, and the 2016 playoffs 3.6% lower, nearly "
+    "all in four games (0041500213, 0041500222, 0041500225, 0041500235)."
 )
 
 BY_KEY: dict[str, Dataset] = {d.key: d for d in DATASETS}

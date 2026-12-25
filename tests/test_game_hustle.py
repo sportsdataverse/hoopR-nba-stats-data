@@ -66,3 +66,38 @@ def test_a_fractional_count_stops_the_build(tmp_path: Path) -> None:
     (d / f"{GID}.json").write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="not a whole number"):
         build(tmp_path, SPEC, 2024)
+
+
+def _zero(d: Path, gid: str, *headers: str) -> None:
+    """Serve ``headers`` as 0 for every player, as upstream does when it did not track them."""
+    path = d / f"{gid}.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    players = next(rs for rs in payload["resultSets"] if rs["name"] == "PlayerStats")
+    for row in players["rowSet"]:
+        for h in headers:
+            row[players["headers"].index(h)] = 0.0
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_a_partly_recorded_game_has_nulls_not_zeros(tmp_path: Path) -> None:
+    other = "0021800331"
+    d = _store(tmp_path, 2019, "0021800001", other)
+    _zero(d, other, "CONTESTED_SHOTS", "CONTESTED_SHOTS_2PT", "CONTESTED_SHOTS_3PT", "BOX_OUTS")
+    df = build(tmp_path, SPEC, 2019)
+    partial, full = (df.filter(df["game_id"] == g) for g in (other, "0021800001"))
+    for col in ("contested_shots", "contested_shots_3_pt", "screen_assists", "box_outs"):
+        assert partial[col].null_count() == partial.height > 0, col
+        assert full[col].null_count() == 0, col
+    assert partial["deflections"].to_list() == full["deflections"].to_list()
+    assert partial["loose_balls_recovered"].null_count() == 0
+
+
+@pytest.mark.parametrize(("season", "gid"), [(2017, "0021600001"), (2018, "0021700001")])
+def test_box_outs_start_in_2017_18(tmp_path: Path, season: int, gid: str) -> None:
+    _store(tmp_path, season, gid)
+    df = build(tmp_path, SPEC, season)
+    untracked = df.height if season < 2018 else 0
+    for col in ("box_outs", "def_boxouts", "off_loose_balls_recovered"):
+        assert df[col].null_count() == untracked, col
+    assert df["contested_shots"].null_count() == df["loose_balls_recovered"].null_count() == 0
+    assert check_frame("game_hustle", df) == []

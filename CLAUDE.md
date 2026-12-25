@@ -153,7 +153,7 @@ valid zero-row envelope), and:
 **`hustlestatsboxscore`, the PER-GAME half, is stage 31, `game_hustle`, in the reshaper**
 (tag `nba_stats_game_hustle`, END years, floor 2016). It is the plain `resultSets` envelope,
 one row per (game, player); do not use `boxscorehustlev2`, the nested envelope ruled out with
-the rest of the `boxscore*v2` family. Three things to keep:
+the rest of the `boxscore*v2` family. Four things to keep:
 
 - **A game with no hustle data answers with ONE placeholder row whose ids are blank.** The
   per-game builder stamps `game_id` over every row, so `_game_result_set` drops any row whose
@@ -161,6 +161,10 @@ the rest of the `boxscore*v2` family. Three things to keep:
 - **The 2015-16 regular season is left out** (9 games have rows), as `hustle_cli` leaves its
   totals out. The 2016 playoffs are complete.
 - Counts arrive as floats and are cast to Int64; a fractional one stops the build.
+- **Upstream serves an untracked count as 0; the build makes it null**: box outs and the off/def loose-ball
+  split before 2018 (END), and contested shots, screen assists and box outs in a game where nobody has a
+  contested shot (nine 2018-19 games). Per-game sums do not match the season totals exactly, on the
+  league's side: files downloaded again equal the saved ones (NM-0625). Don't chase the gap.
 
 **`rolling_windows` is stage 17, derived from the committed `shots` tree** (F3b-T2,
 2026-10-01). sdv-py's `shot_events` + `rolling_windows`: every shooter's last 50 /
