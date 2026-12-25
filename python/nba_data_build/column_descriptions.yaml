@@ -30,7 +30,8 @@ season_id: >-
 season_type: >-
   Season type the capture was made under, as the raw store's slug
   (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint
-  captures them).
+  captures them). Empty on `rosters` and `coaches`, which are captured per
+  team and have no season type; their older files repeat `team_id` here.
 season_type_id: >-
   Season-type digit: the 3rd character of game_id (and the leading digit of
   season_id). 1 = preseason, 2 = regular season, 3 = All-Star, 4 = playoffs,

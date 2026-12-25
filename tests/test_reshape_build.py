@@ -10,8 +10,10 @@ their tests port over; the real-store seasons are NBA ones (2014 = 2013-14, well
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
+import polars as pl
 import pytest
 from nba_data_build.reshape import build
 from nba_data_build.reshape.datasets import BY_KEY
@@ -288,3 +290,33 @@ def test_shots_three_without_a_location_reads_null_not_zero() -> None:
     located = shots.filter((pl.col("x_legacy") != 0) | (pl.col("y_legacy") != 0))
     assert located["shot_distance"].null_count() == 0
     assert located["shot_distance"].min() == 22
+
+
+# -- captures filed one per team -------------------------------------------------
+
+#: Real ``commonteamroster`` captures (ATL and BOS), copied unchanged from
+#: hoopR-nba-stats-raw on 2026-12-25. Folder 2024 is one the END-year move missed.
+TEAM_FILES = Path(__file__).parent / "fixtures" / "commonteamroster"
+
+
+def _team_file_root(tmp_path: Path, season: int) -> Path:
+    shutil.copytree(TEAM_FILES / str(season), tmp_path / "commonteamroster" / str(season))
+    return tmp_path
+
+
+@pytest.mark.parametrize("key,rows", [("rosters", 35), ("coaches", 19)])
+def test_team_files_leave_season_type_empty(tmp_path: Path, key: str, rows: int) -> None:
+    """The team id in the file name used to be published as ``season_type``."""
+    df = build.build_season_dataset(_team_file_root(tmp_path, 2027), BY_KEY[key], 2027)
+    assert df.height == rows
+    assert df["team_id"].n_unique() == 2
+    assert df["season"].unique().to_list() == [2027]
+    assert df.schema["season_type"] == pl.Utf8
+    assert df["season_type"].null_count() == rows
+
+
+def test_team_files_of_another_season_are_refused(tmp_path: Path) -> None:
+    """Folder 2024 holds 2024-25; season 2024 is 2023-24."""
+    root = _team_file_root(tmp_path, 2024)
+    with pytest.raises(ValueError, match="season starting in 2024, not 2023"):
+        build.build_season_dataset(root, BY_KEY["rosters"], 2024)
