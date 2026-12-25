@@ -1,0 +1,75 @@
+name: NBA WAR repair (one time, by hand)
+
+# Halves `war` in the published nba_player_impact files, which counted every possession twice until
+# 2026-12-25, and changes nothing else. Each season is checked against the team game logs first, and one
+# that is already right is skipped (python/nba_model_publish/war_halving.py). Merge the builder's fix
+# first, or the next build writes the doubled number again. Delete this file once it has run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'Season or inclusive range, END years'
+        required: false
+        type: string
+        default: '1997:2027'
+      dry_run:
+        description: 'Build and check only; list the uploads'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: nba-player-impact-publish
+  cancel-in-progress: false
+
+# write: a real run commits the files it publishes.
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SEASONS: ${{ inputs.seasons }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref }}
+          sparse-checkout: |
+            python
+            models
+            scripts
+            nba_stats/player_impact
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --frozen
+
+      - name: Repair and publish
+        working-directory: python
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
+        run: |
+          uv run --no-sync python -m nba_model_publish.war_halving --seasons "$SEASONS" --out ../out/war \
+            "$(if [ "$DRY_RUN" = "false" ]; then echo --publish; else echo --dry-run; fi)"
+
+      - name: Commit the published files
+        if: ${{ env.DRY_RUN == 'false' && github.ref == 'refs/heads/main' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Nothing to copy when every season was already right.
+          shopt -s nullglob
+          for F in out/war/files/*.parquet; do cp "$F" nba_stats/player_impact/parquet/; done
+          for F in out/war/files/*_card.json; do cp "$F" nba_stats/player_impact/; done
+          source scripts/_commit.sh
+          sdv_commit_push "NBA Player Impact Update (Start: ${SEASONS%%:*} End: ${SEASONS##*:})" nba_stats/player_impact

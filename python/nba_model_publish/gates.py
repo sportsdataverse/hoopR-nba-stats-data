@@ -275,6 +275,22 @@ SCALE_BANDS: dict[str, tuple[float, float]] = {
     "sd_adj_rapm": (1.0, 3.0),  # observed 1.64 - 2.06 (2026-11-09, #1150; see above)
 }
 
+#: Regular-season wins above replacement for each game played, and the minutes one game holds (two teams,
+#: five players). Unlike the bands above, the ceiling is arithmetic and not drawn from our own values: a
+#: game has one win, so at 1.0 a team of replacement players would win nothing. The files published until
+#: 2026-12-25 counted every possession twice and read 1.22 - 1.63. Observed
+#: once corrected: 0.61 (2025) - 0.81 (2005).
+WAR_PER_GAME_BAND = (0.4, 1.0)
+MINUTES_PER_GAME = 2 * 5 * 48
+
+
+def war_per_game(frame: pl.DataFrame) -> Optional[float]:
+    """``None`` when the frame lacks ``war`` or ``min``, or holds no regular season."""
+    if not {"war", "min", "season_type"} <= set(frame.columns):
+        return None
+    war, minutes = _rs(frame).select(pl.col("war").sum(), pl.col("min").sum()).row(0)
+    return war * MINUTES_PER_GAME / minutes if minutes else None
+
 
 def scale_checks(frames: dict[int, pl.DataFrame]) -> list[dict]:
     """Evaluate every season's qualified level against SCALE_BANDS.
@@ -315,7 +331,11 @@ def scale_checks(frames: dict[int, pl.DataFrame]) -> list[dict]:
             "mean_adj_rapm": qualified["adj_rapm"].mean(),
             "sd_adj_rapm": qualified["adj_rapm"].std(),
         }
-        for name, (lo, hi) in SCALE_BANDS.items():
+        bands = dict(SCALE_BANDS)
+        if (per_game := war_per_game(frame)) is not None:
+            stats["war_per_game"] = per_game
+            bands["war_per_game"] = WAR_PER_GAME_BAND
+        for name, (lo, hi) in bands.items():
             observed = stats[name]
             if observed is None:
                 out.append(
