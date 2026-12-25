@@ -70,6 +70,8 @@ create_release "nba_stats_metric_curves"       "NBA Metric Curves Data (FG% by s
 create_release "nba_stats_team_strength"       "NBA Team Strength Data (derived from nba_stats_possessions + nba_stats_schedules)"
 # Stage 31: the per-game half of nba_stats_hustle.
 create_release "nba_stats_game_hustle"         "NBA Game Hustle Data (from stats.nba.com)"
+# shooting_cli: shot locations, tracked shots and shot defense, slices stacked per season.
+create_release "nba_stats_shooting"            "NBA Shooting and Shot Defense Data (from stats.nba.com)"
 
 # Program V (D26d) cutover targets -- the two `v3_cutover.TARGETS` tags that the
 # reshaper inventory above does not already provision. `nba_stats_game_lineups`

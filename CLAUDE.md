@@ -49,6 +49,7 @@ python -m nba_data_build.matchups_cli --seasons 2024 2025         # matchups, BU
 python -m nba_data_build.combine_cli                              # draft combine, BUILD-ONLY
 python -m nba_data_build.hustle_cli --seasons 2024 2025           # hustle, BUILD-ONLY
 # ^ the current season of these four is published nightly by scripts/nightly_nba_season_refresh.sh (cron)
+python -m nba_data_build.shooting_cli --seasons 2024 2025         # shooting + shot defense, BUILD-ONLY; not in the nightly
 bash scripts/run_impact_backfill.sh        # nba_player_impact full-history backfill, BUILD-ONLY
 #   (reads the committed raw store + a FULL possession cache: set SDV_PY_NBA_CACHE_DIR; the script warns if either is missing)
 bash scripts/run_impact_backfill.sh 2025 --publish   # ...and upload to the release (deliberate)
@@ -150,6 +151,23 @@ valid zero-row envelope), and:
   capture, the parse and the id handling at once -- and is kept runnable as
   `tests/test_hustle_cli.py::test_player_rows_sum_to_the_team_rows` (marked
   `archive`; it needs the raw store).
+
+**`shooting_cli` is the fifth, and the one that STACKS its slices.** `nba_stats_shooting`
+carries nine tables from seven endpoints: shot locations by zone for players and teams, own
+and opponent (END years 1997 on), tracked shots for players, teams and opponents, and shots
+defended by players and teams (2014 on). Four things to keep:
+
+- **One asset per table and season**, `{table}_{season}.parquet`, with `season_type`,
+  `per_mode` and `defense_category` as columns. One asset per raw file would be about 1,260,
+  and a GitHub release holds 1,000. The build takes about 10 seconds for all 31 seasons.
+- **A season type is all or nothing.** Stacked, a slice that failed to download would just be
+  missing rows, so some slices with rows and some without raises `IncompleteSeasonError`; so
+  does a payload whose `parameters` contradict its file name. The rest publishes, exit code 1.
+- **Shot defense names its five stat columns differently in each category**; `_DEFENSE` maps
+  them onto `d_fgm`, `d_fga`, `d_fg_pct`, `normal_fg_pct`, `pct_plusminus`.
+- **Don't add player shot defense up to teams.** It matches the team rows exactly in 2014 to
+  2017, runs 9 to 11% over them in 2018 to 2025, and 1% under in 2026. Shot-location player
+  rows do add up to the team rows, in every zone.
 
 **`hustlestatsboxscore`, the PER-GAME half, is stage 31, `game_hustle`, in the reshaper**
 (tag `nba_stats_game_hustle`, END years, floor 2016). It is the plain `resultSets` envelope,
