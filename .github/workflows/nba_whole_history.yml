@@ -1,0 +1,72 @@
+name: NBA whole-history tables (by hand)
+
+# Builds one table over every season at once and publishes it to its own release tag:
+#   best-stretches  nba_best_stretches   every NBA player rated over one to five straight seasons
+#   college-to-pro  nba_college_to_pro   men's college seasons linked to the NBA draft and careers
+# Started by hand only, and a dry run unless `dry_run` is unticked. Run it once a year, after the season's
+# last nightly refit (July): by default it covers seasons through the last finished one.
+#
+# No stats.nba.com calls: the inputs are published releases. Every check runs before anything is uploaded
+# (python/nba_model_publish/best_stretches.py and college_to_pro.py). About 2 minutes each.
+# Release only, no commit.
+
+concurrency:
+  group: ${{ github.repository }}-whole-history
+  cancel-in-progress: false   # a cancelled run can leave a release tag half-uploaded
+
+on:
+  workflow_dispatch:
+    inputs:
+      table:
+        description: 'Which table to build'
+        required: true
+        type: choice
+        options: [best-stretches, college-to-pro]
+      dry_run:
+        description: 'Build, check and plan the uploads without publishing'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH_REPO: sportsdataverse/sportsdataverse-data
+  DRY_RUN: ${{ inputs.dry_run }}
+  TABLE: ${{ inputs.table }}
+
+jobs:
+  whole_history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - name: Sync deps
+        run: uv sync --frozen
+
+      - name: Build, check and publish
+        working-directory: python
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
+        run: |
+          # publish only on an explicit "false"
+          if [ "$DRY_RUN" = "false" ]; then MODE=--publish; else MODE=--dry-run; fi
+          uv run --no-sync python -m nba_model_publish "$TABLE" \
+            --inputs "$RUNNER_TEMP/inputs" \
+            --out "$RUNNER_TEMP/out" \
+            --repo "$PUBLISH_REPO" \
+            "$MODE"
