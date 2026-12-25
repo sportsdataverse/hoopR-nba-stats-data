@@ -291,6 +291,109 @@ def test_current_impact_needs_a_model_for_every_filter_season(data, models, tmp_
         _build(data, {k: v for k, v in models.items() if k != 2015}, tmp_path)
 
 
+def _stat_build(data, out, *, poss=None, logs=None, models=None, **kw):
+    """:func:`_build` with ``stat_memory`` on, its own models by default; ``logs`` replaces the game logs."""
+    data = {**data, "logs": logs or data["logs"]}
+    poss = data["poss"] if poss is None else poss
+    kw = {"compile_season": lambda s: poss.filter(pl.col("season") == s), "stat_start": 2014, **kw}
+    return P.build_nba_current_impact(
+        [2015], out, models=models, start=2014, stat_memory=True, **kw, **_fetches(data)
+    )
+
+
+def test_stat_memory_models_are_walk_forward_and_cover_every_filter_season():
+    models = P.load_box_prior_models(P.STAT_MODELS_PATH)
+    assert sorted(models) == list(range(P.CURRENT_IMPACT_START, 2028))
+    for s, m in models.items():
+        assert m.season == s and m.train_seasons == list(range(P.STAT_GAMES_START, s))
+
+
+def test_stat_memory_is_off_by_default(data, models, tmp_path, monkeypatch):
+    """The default build never touches the per-stat code and fits with the published settings."""
+    seen = []
+    real = P.nba_current_impact
+
+    def rate(poss, priors, every, params=None):
+        seen.append(params)
+        return real(poss, priors, every, params=params)
+
+    monkeypatch.setattr(P, "nba_current_impact", rate)
+    with monkeypatch.context() as m:
+        for name in ("StatLines", "player_stat_games"):
+            m.setattr(P, name, lambda *a: pytest.fail("per-stat code in the default build"))
+        base = pl.read_parquet(_build(data, models, tmp_path / "a")[0]["path"])
+    stat = pl.read_parquet(_stat_build(data, tmp_path / "b")[0]["path"])
+    assert seen == [None, P.NBA_STAT_MEMORY_PARAMS]
+    # same rows, columns and types; other numbers
+    assert stat.schema == base.schema
+    keys = ["as_of", "player_id"]
+    assert stat.sort(keys).select(keys).equals(base.sort(keys).select(keys))
+    diff = base.join(stat, on=keys, suffix="_s").select(
+        (pl.col(c) - pl.col(f"{c}_s")).abs().max() for c in ("o_prior", "current_impact")
+    )
+    assert min(diff.row(0)) > 0.1
+
+
+def test_stat_memory_build_equals_sdv_py_called_by_hand(data, tmp_path):
+    """Every date's prior is ``current_impact_prior`` on that date's ``stat_line``, each line computed from
+    scratch here (the build runs the stats' filters once a season); the latest game day's too."""
+    out = pl.read_parquet(_stat_build(data, tmp_path)[0]["path"])
+    log = _fetches(data)["leaguegamelog"]
+    logs = {s: list(nba_box_logs(s, fetch=log).values()) for s in ("2013-14", "2014-15")}
+    poss = data["poss"].with_columns(pl.col("season").cast(pl.Int64))
+    games = pl.concat(
+        P.player_stat_games(logs[s][0], poss.filter(pl.col("season") == y))
+        for s, y in (("2013-14", 2014), ("2014-15", 2015))
+    ).sort("player_id", "game_date", "game_id")
+    both = [pl.concat(f, how="diagonal_relaxed") for f in zip(*logs.values(), strict=True)]
+    bio = P.season_bio(P.nba_player_ages("2014-15", fetch=lambda **kw: data["bio"]), data["index"])
+    model = P.load_box_prior_models(P.STAT_MODELS_PATH)[2015]
+    days = [dt.date(2014, 10, 28), dt.date(2014, 11, 4), dt.date(2014, 11, 7)]
+    for day in days:
+        want = P.current_impact_prior(
+            *both, poss, bio, model, day, line=P.stat_line(games, P.NBA_STAT_MEMORY, day, 2015)
+        )
+        got = out.filter(pl.col("as_of") == day).join(want, on="player_id", suffix="_w")
+        assert got.height > 300
+        for c in ("o_prior", "d_prior"):
+            np.testing.assert_allclose(got[c], got[f"{c}_w"], rtol=0, atol=1e-12, err_msg=f"{day} {c}")
+
+
+def test_stat_memory_reads_only_games_before_the_date(data, tmp_path):
+    """Tripling every player's points and turnovers from 2014-11-04 on leaves that date's ratings unchanged;
+    tripling the week before it moves them (so the comparison can fail)."""
+    cut = dt.date(2014, 11, 4)
+
+    def tripled(cond):
+        logs = dict(data["logs"])
+        f = logs[("2014-15", "P")]
+        up = {c.lower(): c for c in f.columns}
+        day = pl.col(up["game_date"]).cast(pl.String).str.slice(0, 10).str.to_date()
+        logs[("2014-15", "P")] = f.with_columns(
+            pl.when(cond(day)).then(pl.col(up[c]) * 3).otherwise(pl.col(up[c])).alias(up[c])
+            for c in ("pts", "tov")
+        )
+        return logs
+
+    base = _at(_stat_build(data, tmp_path / "a")[0], cut)
+    after = _at(_stat_build(data, tmp_path / "b", logs=tripled(lambda d: d >= cut))[0], cut)
+    before = _at(_stat_build(data, tmp_path / "c", logs=tripled(lambda d: d < cut))[0], cut)
+    _same(after, base)
+    assert (before["o_prior"] - base["o_prior"]).abs().max() > 0.1
+
+
+def test_stat_memory_reads_every_season_from_its_first(data, tmp_path):
+    """The lines remember further back than the filter: the seasons before its lead-in are compiled too."""
+    calls = []
+
+    def compile_season(s):
+        calls.append(s)
+        return data["poss"].filter(pl.col("season") == s)
+
+    _stat_build(data, tmp_path, compile_season=compile_season, stat_start=2011)
+    assert calls == [2015, 2011, 2012, 2014, 2013]
+
+
 def _release(data, monkeypatch, poss=None, today=dt.date(2014, 11, 8), season=2015, build_game=None):
     """``release_possessions`` over the fixture: its possessions as the release file, its log as the store's."""
     monkeypatch.setattr(P, "_today", lambda: today)

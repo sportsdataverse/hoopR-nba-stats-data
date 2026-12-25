@@ -64,6 +64,7 @@ python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --ra
 #   captures, about 08:20 ET; backstop 16:30 UTC, Oct 20-Apr; release only, no commit):
 #   the same command with --possessions-from-release and an https raw store, so no checkout of the raw repo. Dispatch it by hand
 #   with `seasons` / `dry_run` (default true) to rebuild an earlier season.
+#   --stat-memory builds the unpublished per-stat version instead (models/REGISTRY.md); --publish is refused with it
 bash scripts/weekly_nba_current_impact.sh --dry-run   # the same build from a local raw store on the droplet, plan only; its Tuesday cron is superseded by the workflow
 python -m nba_model_publish d38-append --seasons 1997:2026 --built out/impact --out out/d38   # BB-D38 columns onto the published seasons (--publish)
 bash scripts/nightly_nba_impact.sh 2026 --publish    # ...publish AND commit the artifacts
