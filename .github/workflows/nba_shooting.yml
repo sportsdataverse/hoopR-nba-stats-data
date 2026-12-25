@@ -1,0 +1,133 @@
+name: NBA shooting tables (daily in season)
+
+# Publishes `nba_stats_shooting`: nine season tables of shot locations, tracked shots and shot defense,
+# one parquet per table and season END year (python/nba_data_build/shooting_cli.py). Owner decision
+# 2026-12-25 (NM-0788): publish every season, then refresh the current one every day.
+#
+# No stats.nba.com calls: the inputs are the season-level captures in the public hoopR-nba-stats-raw store,
+# read from a sparse clone of just the seven endpoints and the seasons asked for.
+#
+# hoopR-nba-stats-raw pushes last night's captures about 08:20 ET and its nba_current_impact_trigger.yml
+# dispatches `nba_raw_refreshed` with that commit; daily_nba_current_impact.yml starts on the same event. The
+# schedule is the backstop for a morning without that dispatch.
+#
+# A table whose season type has some slices empty is refused, the rest publishes, and the run ends red.
+# Release only, no commit. An unchanged file is not uploaded again.
+
+concurrency:
+  group: ${{ github.repository }}-shooting
+  cancel-in-progress: false   # a cancelled run can leave the release tag half-uploaded
+
+on:
+  repository_dispatch:
+    types: [nba_raw_refreshed]
+  schedule:
+    # 17:10 UTC = 12:10 PM EST. Shot locations and tracked shots cover the regular season and playoffs.
+    - cron: '10 17 22-31 10 *'
+    - cron: '10 17 * 11,12 *'
+    - cron: '10 17 * 1-6 *'
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'END year (2027 = 2026-27) or an inclusive range such as 1997:2027. Default: the current season.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build and plan the uploads without publishing'
+        required: false
+        type: boolean
+        default: true
+      raw_ref:
+        description: 'hoopR-nba-stats-raw commit to read the captures from. Default: main.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PUBLISH_REPO: sportsdataverse/sportsdataverse-data
+  # A schedule or a raw push publishes; a dispatch by hand defaults to a dry run.
+  DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'repository_dispatch' && github.event.client_payload.dry_run == true) }}
+
+jobs:
+  shooting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - name: Sync deps
+        run: uv sync --frozen
+
+      # NBA seasons are END years and roll over in October.
+      - name: Resolve seasons
+        env:
+          # Via env, not `${{ }}` inline in the script: a dispatch input
+          # interpolated straight into `run:` is a shell-injection sink.
+          SEASONS_INPUT: ${{ inputs.seasons }}
+        run: |
+          if [ -n "$SEASONS_INPUT" ]; then
+            if [[ ! "$SEASONS_INPUT" =~ ^[0-9]{4}(:[0-9]{4})?$ ]]; then
+              echo "::error::seasons must be an END year or a range such as 1997:2027"; exit 1
+            fi
+            SEASONS=$(seq -s ' ' "${SEASONS_INPUT%%:*}" "${SEASONS_INPUT##*:}")
+          else
+            YEAR=$(date -u +%Y)
+            if [ "$(date -u +%-m)" -ge 10 ]; then SEASONS=$((YEAR + 1)); else SEASONS=$YEAR; fi
+          fi
+          if [ -z "$SEASONS" ]; then echo "::error::empty season range"; exit 1; fi
+          echo "SEASONS=$SEASONS" >> "$GITHUB_ENV"
+          echo "building nba_stats_shooting for seasons: $SEASONS (dry run: $DRY_RUN)"
+
+      - name: Fetch the captures
+        env:
+          # A raw push names its commit; one that does not is refused, not read as `main`.
+          RAW_REF: ${{ inputs.raw_ref || github.event.client_payload.sha || (github.event_name == 'repository_dispatch' && 'missing' || 'main') }}
+        run: |
+          if [[ "$RAW_REF" != main && ! "$RAW_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::raw_ref must be main or a full commit sha"; exit 1
+          fi
+          raw="$RUNNER_TEMP/raw"
+          git init -q "$raw"
+          cd "$raw"
+          git remote add origin https://github.com/sportsdataverse/hoopR-nba-stats-raw.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          for endpoint in leaguedashplayershotlocations leaguedashteamshotlocations leaguedashplayerptshot \
+            leaguedashteamptshot leaguedashoppptshot leaguedashptdefend leaguedashptteamdefend; do
+            for season in $SEASONS; do echo "/nba_stats/json/$endpoint/$season/"; done
+          done | git sparse-checkout set --no-cone --stdin
+          git fetch -q --depth 1 --filter=blob:none origin "$RAW_REF"
+          git checkout -q --detach FETCH_HEAD
+          n=$(find nba_stats -name '*.json' | wc -l)
+          echo "read $n captures at $(git rev-parse HEAD)"
+          if [ "$n" -eq 0 ]; then echo "::error::no captures for $SEASONS"; exit 1; fi
+          echo "NBA_RAW_STORE=$raw/nba_stats/json" >> "$GITHUB_ENV"
+
+      - name: Build + publish nba_stats_shooting
+        working-directory: python
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
+        run: |
+          # publish only on an explicit "false"
+          if [ "$DRY_RUN" = "false" ]; then MODE=--publish; else MODE=--dry-run; fi
+          # shellcheck disable=SC2086  # one word per season
+          uv run --no-sync python -m nba_data_build.shooting_cli \
+            --seasons $SEASONS \
+            --raw-root "$NBA_RAW_STORE" \
+            --out "$RUNNER_TEMP/shooting" \
+            --repo "$PUBLISH_REPO" \
+            "$MODE"

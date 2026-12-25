@@ -49,7 +49,7 @@ python -m nba_data_build.matchups_cli --seasons 2024 2025         # matchups, BU
 python -m nba_data_build.combine_cli                              # draft combine, BUILD-ONLY
 python -m nba_data_build.hustle_cli --seasons 2024 2025           # hustle, BUILD-ONLY
 # ^ the current season of these four is published nightly by scripts/nightly_nba_season_refresh.sh (cron)
-python -m nba_data_build.shooting_cli --seasons 2024 2025         # shooting + shot defense, BUILD-ONLY; not in the nightly
+python -m nba_data_build.shooting_cli --seasons 2024 2025         # shooting + shot defense, BUILD-ONLY; published daily by nba_shooting.yml
 bash scripts/run_impact_backfill.sh        # nba_player_impact full-history backfill, BUILD-ONLY
 #   (reads the committed raw store + a FULL possession cache: set SDV_PY_NBA_CACHE_DIR; the script warns if either is missing)
 bash scripts/run_impact_backfill.sh 2025 --publish   # ...and upload to the release (deliberate)

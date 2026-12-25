@@ -64,6 +64,13 @@ from .synergy_cli import raw_root
 logger = logging.getLogger(__name__)
 
 _TAG = "nba_stats_shooting"
+_NOTES = (
+    "NBA shooting and shot defense by season, from stats.nba.com: shot locations by zone for players and "
+    "teams, own and opponent (1996-97 on), tracked shots (2013-14 on) and shots defended (2013-14 on). One "
+    "parquet file per table and season END year. Each file stacks season_type, per_mode and, for shot "
+    "defense, defense_category: filter on them before summing. Built by hoopR-nba-stats-data "
+    "nba_data_build.shooting_cli."
+)
 
 #: END years with rows, measured 2026-12-25 on the raw store.
 FIRST_SEASON = 1997
@@ -291,8 +298,17 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1 if refused else 0
     if args.publish or args.dry_run:
         result = upload_artifacts(
-            out / _TAG, _TAG, args.repo, seasons=args.seasons, dry_run=args.dry_run
+            out / _TAG,
+            _TAG,
+            args.repo,
+            seasons=args.seasons,
+            notes=_NOTES,
+            dry_run=args.dry_run,
         )
+        verb, n = (
+            ("would upload", len(result["files"])) if args.dry_run else ("sent", result["uploaded"])
+        )
+        print(f"publish: {verb} {n} files ({len(result.get('skipped', []))} unchanged) -> {_TAG}")
         if result["failed"]:
             print(f"WARNING: {len(result['failed'])} file(s) failed to publish: {result['failed']}")
             return 1
