@@ -330,7 +330,7 @@ def test_half_uploaded_asset_is_cleared_and_uploaded_again(tmp_path, deletable):
     "answer, seasons",
     [("gh: Not Found (HTTP 404)", set()), ("gh: API rate limit exceeded (HTTP 403)", None), ("", None)],
 )
-def test_release_not_found_is_believed_only_after_a_404(monkeypatch, answer, seasons):
+def test_release_not_found_is_believed_only_after_a_404(monkeypatch, capsys, answer, seasons):
     """At the request limit gh says "release not found" of a release that exists."""
     from nba_data_build import publish
 
@@ -347,6 +347,7 @@ def test_release_not_found_is_believed_only_after_a_404(monkeypatch, answer, sea
         with pytest.raises(subprocess.CalledProcessError) as e:
             publish.published_seasons("t", "o/r")
         assert e.value.stderr == (answer or "gh failed without a reason")
+        assert e.value.stderr in capsys.readouterr().err
     else:
         assert publish.published_seasons("t", "o/r") == seasons
     assert asked[1] == ["gh", "api", "repos/o/r/releases/tags/t", "--silent"]

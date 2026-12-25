@@ -54,6 +54,7 @@ def _gh_runner(args: list[str]) -> str:
     except subprocess.CalledProcessError as exc:
         if args[0] == "release" and "release not found" in (exc.stderr or "").lower():
             exc.stderr = _why_not_found(args)
+        print(f"gh {' '.join(args[:3])}: {exc.stderr}", file=sys.stderr)  # the traceback leaves it out
         raise
 
 
