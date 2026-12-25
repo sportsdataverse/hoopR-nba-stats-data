@@ -49,8 +49,12 @@ for season in $(seq "$lo" "$hi"); do
     echo "season $season: already hydrated, skipping"; ok=$((ok + 1)); continue
   fi
   asset="nba_stats_json_${season}.tar.gz"
-  if ! gh release download "$TAG" --repo "$REPO" --pattern "$asset" --dir "$TMP" --clobber 2>/dev/null; then
-    echo "season $season: no bundle published ($asset)"; missing=$((missing + 1)); continue
+  if ! err=$(gh release download "$TAG" --repo "$REPO" --pattern "$asset" --dir "$TMP" --clobber 2>&1); then
+    case "$err" in
+      *"no assets match"* | *"no assets to download"*) echo "season $season: no bundle published ($asset)"; missing=$((missing + 1)) ;;
+      *) echo "season $season: DOWNLOAD FAILED: $err" >&2; failed=$((failed + 1)) ;;
+    esac
+    continue
   fi
   # Archive paths are store-relative ({endpoint}/{season}/...), so every season
   # extracts into the SAME root and the result is a complete store.
@@ -68,7 +72,7 @@ done
 # treats a missing file as an ordinary miss -- so exiting 0 here would let a
 # build proceed against silently-incomplete data. Fail loudly instead.
 if [ "$failed" -gt 0 ]; then
-  echo "FATAL: $failed season(s) failed to extract -- store at $DEST is INCOMPLETE." >&2
+  echo "FATAL: $failed season(s) failed to download or extract -- store at $DEST is INCOMPLETE." >&2
   echo "       Delete the affected .hydrated_<season> marker(s) and re-run." >&2
   exit 5
 fi
