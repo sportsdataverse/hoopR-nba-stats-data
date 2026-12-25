@@ -77,3 +77,20 @@ suites:
         release_tag: nba_game_stints  # and nba_game_units, nba_game_on_off
         wired_via: .github/workflows/nba_game_stints.yml
         notes: "Seasons 1997+, preseason included; by hand only, dry_run defaults true. Nothing published yet: the first publish needs the owner's yes."
+  # One table over every season, built from the published releases. Opt-in publish (--publish).
+  whole_history:
+    models:
+      best_stretches:
+        stage: python/nba_model_15_best_stretches.py
+        wraps: nba_model_publish best-stretches
+        wraps_token: '"best-stretches"'
+        release_tag: nba_best_stretches
+        wired_via: .github/workflows/nba_whole_history.yml
+        notes: "1997 through the last finished season; by hand, once a year after the July refits."
+      college_to_pro:
+        stage: python/nba_model_16_college_to_pro.py
+        wraps: nba_model_publish college-to-pro
+        wraps_token: '"college-to-pro"'
+        release_tag: nba_college_to_pro
+        wired_via: .github/workflows/nba_whole_history.yml
+        notes: "Drafts from 2003, college seasons from 2003 (END years); by hand, once a year after the July refits."

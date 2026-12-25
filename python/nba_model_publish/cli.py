@@ -444,6 +444,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_repo_dry(gs)
 
+    # Stages 15 and 16 (best_stretches.py, college_to_pro.py): whole-history tables, opt-in publish.
+    for name, text in (
+        ("best-stretches", "Rate every NBA player over one to five straight seasons (stage 15)."),
+        ("college-to-pro", "Link men's college seasons to the NBA draft and careers (stage 16)."),
+    ):
+        wh = sub.add_parser(name, help=text)
+        wh.add_argument("--out", required=True, help="Output directory.")
+        wh.add_argument(
+            "--inputs", required=True, help="Download folder; files already there are not fetched again."
+        )
+        wh.add_argument(
+            "--last-season", type=int, default=None, help="Last END year (default: the last finished season)."
+        )
+        wh.add_argument("--publish", action="store_true", help="Upload the table and its card.")
+        _add_repo_dry(wh)
+
     up = sub.add_parser(
         "upload",
         help="Upload an already-built artifact directory to a release (no recompute; --dry-run is fully network-free).",
@@ -817,6 +833,14 @@ def main(argv=None) -> int:
         from . import game_stints
 
         return game_stints.run(args)
+    elif args.cmd == "best-stretches":
+        from . import best_stretches
+
+        return best_stretches.run(args)
+    elif args.cmd == "college-to-pro":
+        from . import college_to_pro
+
+        return college_to_pro.run(args)
     elif args.cmd == "upload":
         if args.tag == gates.TAG and not args.dry_run:
             raise SystemExit(
