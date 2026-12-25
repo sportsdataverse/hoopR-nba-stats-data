@@ -51,7 +51,7 @@ for season in $(seq "$lo" "$hi"); do
   asset="nba_stats_json_${season}.tar.gz"
   if ! err=$(gh release download "$TAG" --repo "$REPO" --pattern "$asset" --dir "$TMP" --clobber 2>&1); then
     case "$err" in
-      *"no assets match"*) echo "season $season: no bundle published ($asset)"; missing=$((missing + 1)) ;;
+      *"no assets match"* | *"no assets to download"*) echo "season $season: no bundle published ($asset)"; missing=$((missing + 1)) ;;
       *) echo "season $season: DOWNLOAD FAILED: $err" >&2; failed=$((failed + 1)) ;;
     esac
     continue

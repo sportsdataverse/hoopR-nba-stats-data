@@ -211,7 +211,7 @@ def test_team_strength_is_not_built_from_older_inputs(
 
 @pytest.mark.parametrize(
     "said, code",
-    [("no assets match the file pattern", 0), ("release not found", 5), ("HTTP 502", 5)],
+    [("no assets match the file pattern", 0), ("no assets to download", 0), ("release not found", 5), ("HTTP 502", 5)],
 )
 def test_hydrate_counts_only_a_missing_bundle_as_unpublished(tmp_path, said, code):
     """Any other gh failure left a store without that season and still said "store ready"."""
