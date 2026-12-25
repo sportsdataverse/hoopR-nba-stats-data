@@ -55,7 +55,8 @@ _NOTES = (
     "Every NBA player's regular-season rating over each run of one to five straight seasons: one regularized "
     "plus-minus fit over all of the window's possessions, in points per 100, with a standard error. Zero is the "
     "league average over the window. Compare ratings within one n_seasons only: longer windows are pulled "
-    "toward zero less. Standard errors run from about 1.4 to 2.1, so the top places are close to ties. Seasons are "
+    "toward zero less. The typical standard error is 2.3 for one season and 1.4 for five, so the top places are close "
+    "to ties. Seasons are "
     "END years. Built by hoopR-nba-stats-data/python/nba_model_publish best-stretches."
 )
 

@@ -248,11 +248,8 @@ def run_war(
             if rapm is None:
                 print(f"[war] {end_year} {slug}: no rapm artifact; skipped")
                 continue
-            war = B.nba_war(
-                rapm.select("player_id", pl.col("rapm").alias("rating")),
-                rapm.select("player_id", (pl.col("off_poss") + pl.col("def_poss")).alias("poss")),
-                replacement_level=replacement_level,
-                pts_per_win=pts_per_win,
+            war = B.player_war(
+                rapm, replacement_level=replacement_level, pts_per_win=pts_per_win
             )
             war.write_parquet(d / f"war_{slug}.parquet")
             print(f"[war] {end_year} {slug}: {war.height:,} players")

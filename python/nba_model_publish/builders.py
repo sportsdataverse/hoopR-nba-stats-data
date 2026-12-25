@@ -91,6 +91,14 @@ ProxyProvider = Callable[[], Optional[str]]
 #: relative to league average. ``nba_war`` requires an explicit value.
 DEFAULT_REPLACEMENT_LEVEL = -2.0
 
+#: What the model card says about ``war``.
+WAR_NOTE = (
+    "sportsdataverse.nba.nba_war on the RAPM rating over (off_poss + def_poss) / 2, each possession "
+    "counted once; pts_per_win calibrated ONCE per season from Regular Season team game logs (OLS "
+    "wins ~ total margin) and reused for the Playoffs pass; replacement_level = {replacement_level} "
+    "per 100 (basketball-reference VORP convention)"
+)
+
 _BOBAN_COLS = ["boban_filtered_skill", "boban_projected_rating", "boban_projected_sd"]
 
 #: Season END year of the first published season: the only one with no earlier season to learn from.
@@ -134,6 +142,21 @@ def _team_season(team_logs: pl.DataFrame) -> pl.DataFrame:
     return team_logs.group_by("team_id").agg(
         (pl.col("plus_minus") > 0).sum().alias("wins"),
         pl.col("plus_minus").sum().alias("total_margin"),
+    )
+
+
+def player_war(rapm: pl.DataFrame, *, replacement_level: float, pts_per_win: float) -> pl.DataFrame:
+    """Wins above replacement from a RAPM frame, each possession counted once.
+
+    ``rapm`` is offense plus defense per 100, and a player is on the floor for about 100 possessions of
+    each a game. Handing ``nba_war`` their sum counts every one twice and doubles the result, which is
+    what the published files held until 2026-12-25 (``war_halving``).
+    """
+    return nba_war(
+        rapm.select("player_id", pl.col("rapm").alias("rating")),
+        rapm.select("player_id", ((pl.col("off_poss") + pl.col("def_poss")) / 2).alias("poss")),
+        replacement_level=replacement_level,
+        pts_per_win=pts_per_win,
     )
 
 
@@ -301,13 +324,7 @@ def _write_model_card(
                 "but rest on far fewer possessions; treat them as directional."
             ),
             "bpm": "sportsdataverse.nba.nba_bpm (BPM 2.0, season granularity)",
-            "war": (
-                "sportsdataverse.nba.nba_war on the RAPM rating; pts_per_win "
-                "calibrated ONCE per season from Regular Season team game logs "
-                "(OLS wins ~ total margin) and reused for the Playoffs pass; "
-                f"replacement_level = {replacement_level} per 100 "
-                "(basketball-reference VORP convention)"
-            ),
+            "war": WAR_NOTE.format(replacement_level=replacement_level),
             "darko": (
                 "sportsdataverse.nba.nba_darko on a SEASON-GRANULAR panel: one "
                 "row per player-season whose rating is the possession-weighted "
@@ -1126,15 +1143,7 @@ def build_nba_player_impact(
             # WAR off the RAPM rating; pts_per_win calibrated once, from the
             # regular season's team logs (NBA has no ties, so plus_minus > 0 is
             # a win), and reused for the playoff pass.
-            war = nba_war(
-                rapm.select("player_id", pl.col("rapm").alias("rating")),
-                rapm.select(
-                    "player_id",
-                    (pl.col("off_poss") + pl.col("def_poss")).alias("poss"),
-                ),
-                replacement_level=replacement_level,
-                pts_per_win=pts_per_win,
-            )
+            war = player_war(rapm, replacement_level=replacement_level, pts_per_win=pts_per_win)
 
             if stype == "Regular Season":
                 spm_rs = spm
