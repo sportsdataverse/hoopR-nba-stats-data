@@ -1203,6 +1203,27 @@ class GameHustle(NbaStatsDataset):
     season_type_id: Optional[str] = None
 
 
+class GameRotations(NbaStatsDataset):
+    """`game_rotations` -- `gamerotation`, one row per (game, player, stint)."""
+
+    game_id: Optional[str] = None
+    team_id: Optional[int] = None
+    team_city: Optional[str] = None
+    team_name: Optional[str] = None
+    person_id: Optional[int] = None
+    player_first: Optional[str] = None
+    player_last: Optional[str] = None
+    in_time_real: Optional[int] = None
+    out_time_real: Optional[int] = None
+    player_pts: Optional[int] = None
+    pt_diff: Optional[int] = None
+    usg_pct: Optional[float] = None
+    season: Optional[int] = None
+    season_type_id: Optional[str] = None
+    side: Optional[str] = None
+    rotation_complete: Optional[bool] = None
+
+
 class TeamStrength(NbaStatsDataset):
     """`team_strength` -- `sportsdataverse.nba.nba_team_strength` over the v3 possessions + schedule."""
 
@@ -1795,6 +1816,7 @@ MODELS: dict[str, type[NbaStatsDataset]] = {
     "metric_curves": MetricCurves,
     "team_strength": TeamStrength,
     "game_hustle": GameHustle,
+    "game_rotations": GameRotations,
     "injury_report": InjuryReport,
     "shot_quality": ShotQuality,
     "gravity": Gravity,

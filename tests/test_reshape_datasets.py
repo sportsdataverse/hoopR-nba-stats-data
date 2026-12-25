@@ -6,7 +6,7 @@ from nba_data_build.reshape import datasets
 from nba_data_build.reshape.datasets import BY_KEY, DATASETS, RELEASE_TAGS
 
 
-def test_exactly_twenty_nine_datasets() -> None:
+def test_exactly_thirty_datasets() -> None:
     # 15 through the v3 reshape spec + game_matchups (2026-09-02), minus the
     # legacy pbp + schedules reshapes retired 2026-09-30, plus metric_curves
     # (stage 18, 2026-10-01) and rolling_windows (stage 17, F3b-T2), both derived
@@ -15,11 +15,12 @@ def test_exactly_twenty_nine_datasets() -> None:
     # from player_game_logs: the team leaguegamelog capture, plus the six nba.com
     # Inside the Game datasets (stages 21-26, 2026-12-07), plus the three www.nba.com
     # blueprint game reports (stages 27-29, 2026-12-12), plus team_strength (stage 30), derived
-    # from the committed v3 possessions + schedules, plus game_hustle (stage 31, 2026-12-24).
-    assert len(DATASETS) == 29
+    # from the committed v3 possessions + schedules, plus game_hustle (stage 31, 2026-12-24)
+    # and game_rotations (stage 32, 2026-12-25).
+    assert len(DATASETS) == 30
     assert "pbp" not in BY_KEY and "schedules" not in BY_KEY
-    assert DATASETS[-14].key == "metric_curves" and BY_KEY["metric_curves"].level == "derived"
-    assert DATASETS[-13].key == "injury_report" and BY_KEY["injury_report"].level == "derived"
+    assert DATASETS[-15].key == "metric_curves" and BY_KEY["metric_curves"].level == "derived"
+    assert DATASETS[-14].key == "injury_report" and BY_KEY["injury_report"].level == "derived"
 
 
 def test_release_tags_are_nba_stats_and_unique() -> None:
@@ -64,6 +65,7 @@ def test_the_floored_datasets_are_measured_absences() -> None:
         "game_report_spotlights": 2027,
         "game_report_moments": 2027,
         "game_hustle": 2016,
+        "game_rotations": 2016,
     }
 
 

@@ -249,12 +249,22 @@ def _game_result_set(
     if payload is None:
         return [], []
     headers, rows = raw.result_set(payload, dataset.result_set)
-    if dataset.endpoint == "hustlestatsboxscore" and "GAME_ID" in headers:
+    if dataset.endpoint == "hustlestatsboxscore":
+        return _own_game_rows(headers, rows, gid)
+    return headers, rows
+
+
+def _own_game_rows(
+    headers: list[str], rows: list[list[Any]], gid: str
+) -> tuple[list[str], list[list[Any]]]:
+    """Rows whose own ``GAME_ID`` is ``gid``; empty when there are none.
+
+    The builders stamp ``game_id``, so a blank placeholder row would pass for a real one.
+    """
+    if "GAME_ID" in headers:
         at = headers.index("GAME_ID")
         rows = [r for r in rows if str(r[at]).zfill(10) == gid]
-        if not rows:
-            return [], []
-    return headers, rows
+    return (headers, rows) if rows else ([], [])
 
 
 #: The hustle counts: upstream serves them as floats (``7.0``).
@@ -331,10 +341,61 @@ def build_game_hustle(
     return df.with_columns(pl.when(tracked).then(pl.col(c)).alias(c) for c in _HUSTLE_PARTIAL_GAME)
 
 
+#: Regulation and one overtime on the rotation clock, in tenths of a second.
+_REGULATION_TENTHS = 28_800
+_OVERTIME_TENTHS = 3_000
+_ROTATION_WHOLE = ("in_time_real", "out_time_real", "player_pts", "pt_diff")
+
+
+def build_game_rotations(
+    root: str | Path, dataset: Dataset, season: int, game_ids: list[str] | None = None
+) -> pl.DataFrame:
+    """``gamerotation`` stints, one row per (game, player, time on the floor).
+
+    Upstream answers with one result set per team; both are bound, and ``side`` keeps
+    which one a row came from. Nothing is dropped or repaired. ``rotation_complete`` is
+    True when the team's stints add up to five players from the tip to the final buzzer, the
+    last stint ending where a game can end (so a capture made mid-game is not). Upstream serves
+    about 1 team game in 220 broken (stints missing, inverted or belonging to other
+    players), and minutes, points and lineups counted from those are wrong.
+    """
+    if game_ids is None:
+        game_ids = raw.season_game_ids(root, season) or raw.available_games(
+            root, dataset.endpoint or "", season
+        )
+    frames: list[pl.DataFrame] = []
+    for gid, payload in raw.iter_game_payloads(root, dataset.endpoint or "", game_ids):
+        for side, name in (("away", "AwayTeam"), ("home", "HomeTeam")):
+            headers, rows = _own_game_rows(*raw.result_set(payload, name), gid)
+            if rows:
+                extra = {"season": season, "game_id": gid, "season_type_id": gid[2:3], "side": side}
+                frames.append(frame_from_result_set(headers, rows, extra))
+    if not frames:
+        return pl.DataFrame()
+    df = pl.concat(frames, how="diagonal_relaxed")
+    if df.select(pl.any_horizontal((pl.col(_ROTATION_WHOLE) % 1 != 0).any())).item():
+        raise ValueError(f"{dataset.key} {season}: a clock, points or margin is not a whole number")
+    df = df.with_columns(pl.col(_ROTATION_WHOLE).cast(pl.Int64), pl.col("usg_pct").cast(pl.Float64))
+
+    team = ["game_id", "team_id"]
+    stint = pl.col("out_time_real") - pl.col("in_time_real")
+    length = pl.col("out_time_real").max().over("game_id")
+    overtime = length - _REGULATION_TENTHS
+    return df.with_columns(
+        rotation_complete=(
+            (stint.sum().over(team) == 5 * length)
+            & (overtime >= 0)
+            & (overtime % _OVERTIME_TENTHS == 0)
+        ).fill_null(False)
+    )
+
+
 def build(root: str | Path, dataset: Dataset, season: int) -> pl.DataFrame:
     """Dispatch to the season- or game-level builder for ``dataset``."""
     if dataset.key == "game_hustle":
         return build_game_hustle(root, dataset, season)
+    if dataset.key == "game_rotations":
+        return build_game_rotations(root, dataset, season)
     if dataset.level == "game":
         return build_game_dataset(root, dataset, season)
     return build_season_dataset(root, dataset, season)

@@ -70,6 +70,8 @@ create_release "nba_stats_metric_curves"       "NBA Metric Curves Data (FG% by s
 create_release "nba_stats_team_strength"       "NBA Team Strength Data (derived from nba_stats_possessions + nba_stats_schedules)"
 # Stage 31: the per-game half of nba_stats_hustle.
 create_release "nba_stats_game_hustle"         "NBA Game Hustle Data (from stats.nba.com)"
+# Stage 32: when each player was on the floor.
+create_release "nba_stats_game_rotations"      "NBA Game Rotations Data (from stats.nba.com)"
 # shooting_cli: shot locations, tracked shots and shot defense, slices stacked per season.
 create_release "nba_stats_shooting"            "NBA Shooting and Shot Defense Data (from stats.nba.com)"
 

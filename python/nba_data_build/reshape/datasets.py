@@ -362,6 +362,20 @@ DATASETS: tuple[Dataset, ...] = (
         level="game",
         season_floor=2016,  # 2015-16, playoffs only
     ),
+    # -- player rotations by game (stage 32, 2026-12-25) ---------------------------------
+    #
+    # Two result sets, one per team; build.build_game_rotations binds both (the one named
+    # here is only the first) and marks the team games upstream serves broken.
+    Dataset(
+        "game_rotations",
+        "gamerotation",
+        "AwayTeam",
+        "game_rotations",
+        "nba_stats_game_rotations",
+        f"NBA Stats Game Rotations {_R}",
+        level="game",
+        season_floor=2016,  # 2015-16: earlier seasons answer empty for most games
+    ),
 )
 
 #: Left out of a run that names no dataset (the daily compile). Publishing follows every
@@ -574,6 +588,23 @@ RELEASE_NOTES["nba_stats_game_hustle"] = (
     "and is left as served. Sums over a season can differ from the `nba_stats_hustle` totals: "
     "contested shots run up to 0.1% lower in most seasons, and the 2016 playoffs 3.6% lower, nearly "
     "all in four games (0041500213, 0041500222, 0041500225, 0041500235)."
+)
+
+RELEASE_NOTES["nba_stats_game_rotations"] = (
+    "Player rotations from stats.nba.com `gamerotation`: one row per stint, the time from a player "
+    "entering a game to leaving it, for regular season, playoffs, play-in and NBA Cup final "
+    "(`season_type_id`). `in_time_real` and `out_time_real` are TENTHS OF A SECOND of game time since "
+    "the tip: a quarter is 7,200, regulation ends at 28,800 and each overtime adds 3,000. "
+    "`player_pts`, `pt_diff` and `usg_pct` are the player's points, his team's scoring margin and "
+    "his usage share during the stint. `side` is `home` or `away`. `game_id` is the zero-padded "
+    "text id; player and team ids are stats.nba.com ids (Int64). Filter on `rotation_complete` "
+    "before adding stints up: it is false for about 1 team game in 220, where upstream's stints "
+    "are missing, inverted or wrong and do not account for five players the whole game (rows kept "
+    "as served). Where it is true, a player's stints match his box score minutes within two "
+    "seconds in every game but 0022600009 and 0022600142. Points match the box score for over 99.9% "
+    "of players, plus-minus for 97% to 99% depending on the season. No file for game 0022000832, "
+    "and one team only for 0022600260. Span 2015-16-present (END-year seasons: 2016 = 2015-16); "
+    "upstream answers empty for most earlier games."
 )
 
 BY_KEY: dict[str, Dataset] = {d.key: d for d in DATASETS}
