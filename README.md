@@ -109,8 +109,8 @@ Stage numbers are intended build order, not run order.
 
 ## **What it produces**
 
-Each release holds its files as `parquet` plus, for most datasets, `rds` and `csv`. The `parquet` files are also
-committed here under `nba_stats/<dataset>/parquet/`. A season is the year it ends in: 2027 is 2026-27.
+Each release holds its files as `parquet` plus, for most datasets, `rds` and `csv`. The `parquet` files of the stats datasets are also
+committed here under `nba_stats/<dataset>/parquet/`; several model outputs are in the releases only. A season is the year it ends in: 2027 is 2026-27.
 
 | Release tag | What it holds | Seasons | R | Python |
 |---|---|---|---|---|
@@ -159,6 +159,8 @@ committed here under `nba_stats/<dataset>/parquet/`. A season is the year it end
 | [`nba_tracking_value`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_tracking_value) | Player value from tracking data | 2014 to current | `load_nba_tracking_value()` | `load_nba_tracking_value()` |
 | [`nba_playtype`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_playtype) | Player value by play type | 2016 to current | `load_nba_playtype()` | `load_nba_playtype()` |
 | [`nba_play_context`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_play_context) | Efficiency by how the possession started, for teams, lineups and players | 1997 to current | `load_nba_play_context_team()`, `load_nba_play_context_lineup()`, `load_nba_play_context_player()`, `load_nba_play_context_shots()` | `load_nba_play_context_team()`, `load_nba_play_context_lineup()`, `load_nba_play_context_player()`, `load_nba_play_context_shots()` |
+
+Some loaders are in the GitHub versions of the packages and reach CRAN and PyPI with the next releases.
 
 ### **Dataset inventory**
 
@@ -226,12 +228,13 @@ pbp = load_nba_stats_pbp(seasons=[2027])
 | Command | What it does |
 |---|---|
 | `bash scripts/daily_nba_stats_python_processor.sh -s 2027 -e 2027` | Builds the daily datasets for the season range, **publishes the releases** and commits the `parquet` files |
-| `python -m nba_data_build.reshape --root <raw store> --seasons 2027 --datasets shots` | Builds one dataset locally. It uploads only with `--publish` |
+| `uv run python -m nba_data_build.reshape --root <raw store> --seasons 2027 --datasets shots` | Builds one dataset locally. It uploads only with `--publish` |
 | `bash scripts/nightly_nba_season_refresh.sh 2027 -n` | Builds the current season's play-by-play, possessions and dashboards, checks them and prints the upload plan. Without `-n` it publishes |
 | `bash scripts/leaguedash_backfill.sh` | Rebuilds the dashboards for past seasons. It can't publish |
-| `bash scripts/run_impact_backfill.sh` | Rebuilds the player ratings for every season. It uploads only with `--publish` |
+| `bash scripts/run_impact_backfill.sh 1997:2027` | Rebuilds the player ratings for those seasons. It uploads only with `--publish` after the range |
 
-- **Reprocess or recreate:** everything above except the dashboards rebuilds from the stored JSON in `hoopR-nba-stats-raw`. To fetch a game again, run the scrapers there. The dashboards are fetched from stats.nba.com, which doesn't answer cloud servers.
+- **Reprocess or recreate:** everything above except the dashboards rebuilds from the stored JSON in `hoopR-nba-stats-raw`. To fetch a game again, run the scrapers there. The dashboards are fetched from stats.nba.com, which doesn't answer cloud servers, so the commands that build them need the proxy settings (`PROXY_ENDPOINT`, `PROXY_KEY`, `PROXY_PKG`).
+- **The ratings rebuild needs a full set of saved possessions** in `SDV_PY_NBA_CACHE_DIR`. It fetches any game missing from there live.
 - **`<raw store>`** is a local checkout's `nba_stats/json` folder or its `raw.githubusercontent.com` address.
 - **Read a script's header before you run it.** The daily processor publishes; the backfill scripts only build.
 
@@ -423,12 +426,12 @@ Model release tags published from here: `nba_player_impact`
   uv run pytest -q -m "not archive"
   uv run ruff check python tests
   uv run python -m nba_data_build.docs --check --no-live
-  for f in scripts/*.sh; do bash -n "$f"; done
+  (for f in scripts/*.sh; do bash -n "$f" || exit 1; done)
   ```
 
 - **Secrets (names only):** `SDV_GH_TOKEN` uploads to `sportsdataverse-data` and commits to this repository.
 - **The dataset inventory above is generated** by `python -m nba_data_build.docs`. Don't edit it by hand.
-- Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+- Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the commit and pull request rules; run the checks above instead of its R package steps.
 
 ## **The SportsDataverse**
 
