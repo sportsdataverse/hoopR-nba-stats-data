@@ -328,7 +328,13 @@ def test_half_uploaded_asset_is_cleared_and_uploaded_again(tmp_path, deletable):
 
 @pytest.mark.parametrize(
     "answer, seasons",
-    [("gh: Not Found (HTTP 404)", set()), ("gh: API rate limit exceeded (HTTP 403)", None), ("", None)],
+    [
+        ("gh: Not Found (HTTP 404)", set()),
+        ("gh: API rate limit exceeded (HTTP 403)", None),
+        ("", None),
+        ("gh missed the tag, but the release exists", None),
+        ("release lookup timed out", None),
+    ],
 )
 def test_release_not_found_is_believed_only_after_a_404(monkeypatch, capsys, answer, seasons):
     """At the request limit gh says "release not found" of a release that exists."""
@@ -339,7 +345,9 @@ def test_release_not_found_is_believed_only_after_a_404(monkeypatch, capsys, ans
     def run(cmd, **kwargs):
         asked.append(cmd)
         if cmd[1] == "api":
-            return subprocess.CompletedProcess(cmd, 1, "", answer)
+            if "timed out" in answer:
+                raise subprocess.TimeoutExpired(cmd, 60)
+            return subprocess.CompletedProcess(cmd, 0 if "exists" in answer else 1, "", answer)
         raise subprocess.CalledProcessError(1, cmd, "", "release not found")
 
     monkeypatch.setattr(publish.subprocess, "run", run)
