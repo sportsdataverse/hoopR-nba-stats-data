@@ -324,3 +324,47 @@ def test_half_uploaded_asset_is_cleared_and_uploaded_again(tmp_path, deletable):
     assert res["failed"] == ([] if deletable else ["m_2008.rds", "m_2008.parquet"])
     assert "923654956" in stuck  # another season's asset is not this upload's to delete
     assert sum(Path(c[3]).name == "m_2008.rds" for c in calls if c[0] == "release") == 1 + deletable
+
+
+@pytest.mark.parametrize(
+    "answer, seasons",
+    [("gh: Not Found (HTTP 404)", set()), ("gh: API rate limit exceeded (HTTP 403)", None), ("", None)],
+)
+def test_release_not_found_is_believed_only_after_a_404(monkeypatch, answer, seasons):
+    """At the request limit gh says "release not found" of a release that exists."""
+    from nba_data_build import publish
+
+    asked = []
+
+    def run(cmd, **kwargs):
+        asked.append(cmd)
+        if cmd[1] == "api":
+            return subprocess.CompletedProcess(cmd, 1, "", answer)
+        raise subprocess.CalledProcessError(1, cmd, "", "release not found")
+
+    monkeypatch.setattr(publish.subprocess, "run", run)
+    if seasons is None:  # unknown is not "nothing published": that would recompile every season
+        with pytest.raises(subprocess.CalledProcessError) as e:
+            publish.published_seasons("t", "o/r")
+        assert e.value.stderr == (answer or "gh failed without a reason")
+    else:
+        assert publish.published_seasons("t", "o/r") == seasons
+    assert asked[1] == ["gh", "api", "repos/o/r/releases/tags/t", "--silent"]
+
+
+def test_a_rate_limit_whose_ids_hold_404_is_not_a_missing_release(monkeypatch):
+    import subprocess
+
+    import pytest
+    from nba_data_build import publish as mod
+
+    err = "gh: API rate limit exceeded for user ID 14043. (HTTP 403)"
+
+    def run(args, **kwargs):
+        if kwargs.get("check"):
+            raise subprocess.CalledProcessError(1, args, "", err)
+        return subprocess.CompletedProcess(args, 1, "", err)
+
+    monkeypatch.setattr(mod.subprocess, "run", run)
+    with pytest.raises((RuntimeError, subprocess.CalledProcessError)):
+        mod._release_digests("t", "o/r", mod._gh_runner)

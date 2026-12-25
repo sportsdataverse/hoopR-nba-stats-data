@@ -207,3 +207,20 @@ def test_team_strength_is_not_built_from_older_inputs(
     )
     assert ("BUILT" in r.stdout) is (bad == "none"), r.stdout + r.stderr
     assert f"rc={int(bad != 'none' or earlier_rc)}" in r.stdout
+
+
+@pytest.mark.parametrize(
+    "said, code",
+    [("no assets match the file pattern", 0), ("release not found", 5), ("HTTP 502", 5)],
+)
+def test_hydrate_counts_only_a_missing_bundle_as_unpublished(tmp_path, said, code):
+    """Any other gh failure left a store without that season and still said "store ready"."""
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    gh.write_text(f"#!/bin/sh\necho '{said}' >&2\nexit 1\n", encoding="utf-8", newline="\n")
+    gh.chmod(0o755)
+    script = (Path(__file__).parents[1] / "scripts" / "hydrate_raw_store.sh").as_posix()
+    cmd = f'PATH="$(cd bin && pwd):$PATH" RAW_STORE_DIR="$PWD/store" bash "{script}" 2025:2025'
+    r = subprocess.run([BASH, "-c", cmd], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == code, r.stderr
+    assert ("store ready" in r.stdout) is (code == 0)

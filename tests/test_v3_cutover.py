@@ -55,7 +55,7 @@ class FakeGh:
         if args[:2] == ["release", "view"]:
             tag = args[2]
             if tag not in self.releases:
-                raise subprocess.CalledProcessError(1, "gh")
+                raise subprocess.CalledProcessError(1, "gh", stderr="release not found")
             return json.dumps({"assets": self.releases[tag]})
         if args[:2] == ["release", "upload"]:
             tag, path = args[2], args[3]
@@ -936,3 +936,17 @@ def test_tag_override_rejects_a_bad_pair():
         vc._parse_tag_overrides(["lineups"], vc.TARGETS)
     with pytest.raises(SystemExit):
         vc._parse_tag_overrides(["nope=t"], vc.TARGETS)
+
+
+@pytest.mark.parametrize("err", ["gh: API rate limit exceeded (HTTP 403)", "gh: HTTP 502", ""])
+def test_only_a_missing_release_reads_as_an_empty_tag(err):
+    def runner(args):
+        raise subprocess.CalledProcessError(1, "gh", stderr=err)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        vc.remote_assets("t", "o/r", runner=runner)
+
+    def missing(args):
+        raise subprocess.CalledProcessError(1, "gh", stderr="release not found")
+
+    assert vc.remote_assets("t", "o/r", runner=missing) == {}

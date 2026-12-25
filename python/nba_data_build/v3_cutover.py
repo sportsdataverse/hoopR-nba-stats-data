@@ -183,12 +183,14 @@ def remote_assets(tag: str, repo: str, *, runner: Optional[Runner] = None) -> di
 
     A missing release is the expected first-publish case. Any other `gh` failure
     (auth, rate limit) must surface rather than masquerade as an empty tag, so
-    only ``CalledProcessError`` is swallowed and it is re-checked below.
+    only gh's "release not found", which ``_gh_runner`` confirms, reads as empty.
     """
     run = runner or _gh_runner
     try:
         out = run(["release", "view", tag, "--repo", repo, "--json", "assets"])
-    except subprocess.CalledProcessError:
+    except subprocess.CalledProcessError as exc:
+        if "release not found" not in (exc.stderr or "").lower():
+            raise
         return {}
     payload = json.loads(out or "{}")
     return {
