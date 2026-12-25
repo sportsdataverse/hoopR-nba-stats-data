@@ -280,6 +280,8 @@ SCALE_BANDS: dict[str, tuple[float, float]] = {
 #: game has one win, so at 1.0 a team of replacement players would win nothing. The files published until
 #: 2026-12-25 counted every possession twice and read 1.22 - 1.63. Observed
 #: once corrected: 0.61 (2025) - 0.81 (2005).
+#: Both numbers hold for the published replacement level only (``builders.DEFAULT_REPLACEMENT_LEVEL``).
+WAR_BAND_REPLACEMENT_LEVEL = -2.0
 WAR_PER_GAME_BAND = (0.4, 1.0)
 MINUTES_PER_GAME = 2 * 5 * 48
 
@@ -292,11 +294,14 @@ def war_per_game(frame: pl.DataFrame) -> Optional[float]:
     return war * MINUTES_PER_GAME / minutes if minutes else None
 
 
-def scale_checks(frames: dict[int, pl.DataFrame]) -> list[dict]:
+def scale_checks(
+    frames: dict[int, pl.DataFrame], *, replacement_level: float = WAR_BAND_REPLACEMENT_LEVEL
+) -> list[dict]:
     """Evaluate every season's qualified level against SCALE_BANDS.
 
     A season with too few qualified players to measure is SKIPPED, which is not
-    PASS -- the printed table says which seasons actually ran.
+    PASS -- the printed table says which seasons actually ran. So is WAR at a
+    replacement level its band was not drawn for.
     """
     out: list[dict] = []
     for season in sorted(frames):
@@ -332,7 +337,16 @@ def scale_checks(frames: dict[int, pl.DataFrame]) -> list[dict]:
             "sd_adj_rapm": qualified["adj_rapm"].std(),
         }
         bands = dict(SCALE_BANDS)
-        if (per_game := war_per_game(frame)) is not None:
+        if replacement_level != WAR_BAND_REPLACEMENT_LEVEL:
+            out.append(
+                {
+                    "season": season,
+                    "gate": "war_per_game",
+                    "status": "SKIPPED",
+                    "reason": f"no band for a replacement level of {replacement_level}",
+                }
+            )
+        elif (per_game := war_per_game(frame)) is not None:
             stats["war_per_game"] = per_game
             bands["war_per_game"] = WAR_PER_GAME_BAND
         for name, (lo, hi) in bands.items():
@@ -526,6 +540,7 @@ def check_publish_floors(
     seasons: Iterable[int],
     *,
     oracle_dir: Optional[str] = None,
+    replacement_level: float = WAR_BAND_REPLACEMENT_LEVEL,
 ) -> dict:
     """Publish-blocking gate: evaluate the built seasons, record the report in the
     model card, and refuse (``SystemExit``) on any FAIL. SKIPPED never blocks and
@@ -537,7 +552,9 @@ def check_publish_floors(
     report = gate_report(
         load_frames_from_dir(out_dir, seasons), oracle_dir=Path(odir) if odir else None
     )
-    scale = scale_checks(load_frames_from_dir(out_dir, seasons))
+    scale = scale_checks(
+        load_frames_from_dir(out_dir, seasons), replacement_level=replacement_level
+    )
     report["scale"] = scale
     scale_failed = [c for c in scale if c["status"] == "FAIL"]
     scale_ran = [c for c in scale if c["status"] != "SKIPPED"]

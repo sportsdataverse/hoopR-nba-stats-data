@@ -592,7 +592,10 @@ def main(argv=None) -> int:
             # only the publishing ones: a build whose gates fail must be visible
             # in the ad-hoc run that produced it, not first at upload time.
             check_publish_floors(
-                Path(args.out), [b["season"] for b in built], oracle_dir=args.oracle_dir
+                Path(args.out),
+                [b["season"] for b in built],
+                oracle_dir=args.oracle_dir,
+                replacement_level=args.replacement_level,
             )
         if not (args.publish or args.dry_run):
             # Publishing is opt-in: return before upload_artifacts is reached at

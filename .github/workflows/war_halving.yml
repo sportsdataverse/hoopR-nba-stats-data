@@ -35,6 +35,13 @@ jobs:
       SEASONS: ${{ inputs.seasons }}
       DRY_RUN: ${{ inputs.dry_run }}
     steps:
+      # Only main commits what it publishes, so a real run elsewhere would leave the repository's copy behind.
+      - name: Real runs only from main
+        if: ${{ env.DRY_RUN == 'false' && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::start a real run from main; other branches can only dry-run"
+          exit 1
+
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
@@ -67,9 +74,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Nothing to copy when every season was already right.
-          shopt -s nullglob
-          for F in out/war/files/*.parquet; do cp "$F" nba_stats/player_impact/parquet/; done
-          for F in out/war/files/*_card.json; do cp "$F" nba_stats/player_impact/; done
+          # Every season asked for, repaired by this run or by one that stopped before its commit.
+          cp out/war/tree/*.parquet nba_stats/player_impact/parquet/
+          cp out/war/tree/*_card.json nba_stats/player_impact/
           source scripts/_commit.sh
           sdv_commit_push "NBA Player Impact Update (Start: ${SEASONS%%:*} End: ${SEASONS##*:})" nba_stats/player_impact
