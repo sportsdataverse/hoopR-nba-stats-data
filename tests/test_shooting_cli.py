@@ -11,8 +11,10 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 from nba_data_build import shooting_cli as cli
 
+ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures" / "shooting" / "regular_season_2023.json"
 BRIDGES = 1628969
 ZONES = (
@@ -194,9 +196,10 @@ def test_a_refused_table_turns_the_run_red_after_publishing_the_rest(raw, tmp_pa
     (raw / "leaguedashteamptshot/2023/regular-season_totals.json").unlink()
     calls = []
 
-    def fake(out, tag, repo, *, seasons, dry_run):
-        calls.append((tag, sorted(p.name for p in out.iterdir()), dry_run))
-        return {"failed": []}
+    def fake(out, tag, repo, *, seasons, notes, dry_run):
+        names = sorted(p.name for p in out.iterdir())
+        calls.append((tag, names, dry_run))
+        return {"failed": [], "files": names, "skipped": [], "uploaded": len(names)}
 
     monkeypatch.setattr(cli, "upload_artifacts", fake)
     argv = ["--seasons", "2023", "--out", str(tmp_path / "out"), "--raw-root", str(raw)]
@@ -211,3 +214,16 @@ def test_the_whole_history_fits_in_one_release():
     """GitHub allows 1,000 assets per release; that is why slices are stacked."""
     count = sum(cli.LAST_SEASON - t.first_season + 1 for t in cli.TABLES.values())
     assert count == 194
+
+
+def test_the_workflow_reads_every_endpoint_and_is_dry_by_hand():
+    doc = yaml.safe_load((ROOT / ".github/workflows/nba_shooting.yml").read_text(encoding="utf-8"))
+    on = doc[True]  # yaml reads the key `on` as True
+    assert on["repository_dispatch"]["types"] == ["nba_raw_refreshed"]
+    assert on["workflow_dispatch"]["inputs"]["dry_run"]["default"] is True
+    steps = {s.get("name"): s.get("run", "") for s in doc["jobs"]["shooting"]["steps"]}
+    fetch = steps["Fetch the captures"]
+    listed = fetch.split("for endpoint in", 1)[1].split("; do", 1)[0].replace("\\", " ").split()
+    assert sorted(listed) == sorted({t.endpoint for t in cli.TABLES.values()})
+    build = steps["Build + publish nba_stats_shooting"]
+    assert 'if [ "$DRY_RUN" = "false" ]; then MODE=--publish; else MODE=--dry-run; fi' in build
