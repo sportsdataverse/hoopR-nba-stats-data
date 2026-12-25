@@ -76,6 +76,31 @@ def frame_from_result_set(
     return df
 
 
+#: Endpoints captured one file per team, so a capture's name is a team id and not
+#: a parameter slug. Upstream gives them no season type: the published
+#: ``season_type`` column stays, empty, instead of repeating ``team_id``.
+TEAM_FILE_ENDPOINTS = frozenset({"commonteamroster"})
+
+
+def _check_team_file_season(
+    payload: Any, dataset: Dataset, season: int, variant: str | None
+) -> None:
+    """Refuse a team capture that was made for another season than its folder says.
+
+    The raw store's 2026-09-30 move to END-year folders skipped ``commonteamroster``:
+    its folders up to 2025 are still START years, so folder 2024 holds 2024-25. The
+    published files are right (they predate the move), and a rebuild from those
+    folders would replace each one with the following season's players.
+    """
+    parameters = payload.get("parameters") if isinstance(payload, dict) else None
+    captured = str((parameters or {}).get("Season") or "")[:4]
+    if captured.isdigit() and int(captured) != season - 1:
+        raise ValueError(
+            f"{dataset.key} {season}: {dataset.endpoint}/{season}/{variant}.json was captured for the "
+            f"season starting in {captured}, not {season - 1}. Re-key the raw folder before rebuilding."
+        )
+
+
 def _variant_columns(variant: str | None) -> dict[str, str]:
     """Carry a capture's varying parameters into the frame as columns.
 
@@ -118,6 +143,11 @@ def build_season_dataset(root: str | Path, dataset: Dataset, season: int) -> pl.
             continue
         if variant and dataset.player_or_team == "P":
             variant = variant.removesuffix("_p")
+        if dataset.endpoint in TEAM_FILE_ENDPOINTS:
+            _check_team_file_season(payload, dataset, season, variant)
+            df = frame_from_result_set(headers, rows, {"season": season})
+            frames.append(df.with_columns(pl.lit(None, dtype=pl.Utf8).alias("season_type")))
+            continue
         extra = {"season": season, **_variant_columns(variant)}
         frames.append(frame_from_result_set(headers, rows, extra))
 

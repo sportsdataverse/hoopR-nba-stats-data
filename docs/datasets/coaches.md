@@ -30,7 +30,7 @@ NBA Stats Coaches from hoopR data repository — `commonteamroster` (season-leve
 | `coach_type` | String |  |
 | `sort_sequence` | Int64 |  |
 | `sub_sort_sequence` | Int64 |  |
-| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). |
+| `season_type` | String | Season type the capture was made under, as the raw store's slug (`regular-season`, `playoffs`, and `playin` / `ist` where an endpoint captures them). Empty on `rosters` and `coaches`, which are captured per team and have no season type; their older files repeat `team_id` here. |
 
 ## Coverage
 
