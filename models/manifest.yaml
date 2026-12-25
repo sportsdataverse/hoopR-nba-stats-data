@@ -67,3 +67,13 @@ suites:
         release_tag: nba_play_context
         wired_via: scripts/run_value_stages.sh
         notes: "Seasons 1997+, regular season; raw-store playbyplayv3, lineups via stage 01's compile_nba_season."
+  # Tables built from the published releases, no fitted model. Opt-in publish (--publish).
+  lineups:
+    models:
+      game_stints:
+        stage: python/nba_model_14_game_stints.py
+        wraps: nba_model_publish game-stints
+        wraps_token: '"game-stints"'
+        release_tag: nba_game_stints  # and nba_game_units, nba_game_on_off
+        wired_via: .github/workflows/nba_game_stints.yml
+        notes: "Seasons 1997+, preseason included; by hand only, dry_run defaults true. Nothing published yet: the first publish needs the owner's yes."

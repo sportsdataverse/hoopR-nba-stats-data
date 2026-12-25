@@ -424,6 +424,26 @@ def build_parser() -> argparse.ArgumentParser:
         )
         _add_repo_dry(vs)
 
+    # Stage 14 (python/nba_model_publish/game_stints.py): reads the published releases, opt-in publish.
+    gs = sub.add_parser(
+        "game-stints",
+        help="Build (+ upload) per-game player stints, lineup units and on/off, "
+        "nba_game_{stints,units,on_off}_{season} (stage 14).",
+    )
+    gs.add_argument(
+        "--seasons",
+        required=True,
+        type=_parse_seasons,
+        help="END years, 1997 or later, e.g. 2026 or 2016:2026.",
+    )
+    gs.add_argument("--out", required=True, help="Output directory, empty or not there yet.")
+    gs.add_argument(
+        "--publish",
+        action="store_true",
+        help="Upload every built season to its table's release tag (new tags: the first publish is the owner's call).",
+    )
+    _add_repo_dry(gs)
+
     up = sub.add_parser(
         "upload",
         help="Upload an already-built artifact directory to a release (no recompute; --dry-run is fully network-free).",
@@ -793,6 +813,10 @@ def main(argv=None) -> int:
         from . import value_stages
 
         return value_stages.run(args.cmd, args)
+    elif args.cmd == "game-stints":
+        from . import game_stints
+
+        return game_stints.run(args)
     elif args.cmd == "upload":
         if args.tag == gates.TAG and not args.dry_run:
             raise SystemExit(

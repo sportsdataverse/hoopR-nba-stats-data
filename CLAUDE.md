@@ -70,6 +70,7 @@ python -m nba_model_publish d38-append --seasons 1997:2026 --built out/impact --
 bash scripts/nightly_nba_impact.sh 2026 --publish    # ...publish AND commit the artifacts
 bash scripts/run_value_stages.sh --dry-run           # value stages 10-13 (shot/tracking value, playtype, play context), offline; current season: full build + card, plans the upload, uploads nothing
 bash scripts/run_value_stages.sh --stages shot-value --seasons 1997:2026   # history backfill of one stage, build + card only (--publish uploads; see models/REGISTRY.md)
+python -m nba_model_publish game-stints --seasons 2026 --out out/gs --dry-run   # stage 14: player stints, lineup units, on/off per game from the published releases; checked against the final scores, uploads nothing (.github/workflows/nba_game_stints.yml, by hand)
 python scripts/export_box_prior_models.py <OUT> --next 2027   # rewrite models/box_prior_v2.json (BB-D38/D39 box prior) from <OUT>
 #   = sportsdataverse-py tools/fit_box_prior_v2.py `panel` + `prior` output. Once a season completes: extend that tool's hard-coded
 #   SEASONS / GATE_SEASONS through it, rerun `panel` and `prior` into <OUT>, then --next the new season. Skip the extension
