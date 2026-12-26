@@ -445,10 +445,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_repo_dry(gs)
 
-    # Stages 15 and 16 (best_stretches.py, college_to_pro.py): whole-history tables, opt-in publish.
+    # Stages 15 to 17 (best_stretches.py, college_to_pro.py, timeout_habits.py): whole-history tables, opt-in publish.
     for name, text in (
         ("best-stretches", "Rate every NBA player over one to five straight seasons (stage 15)."),
         ("college-to-pro", "Link men's college seasons to the NBA draft and careers (stage 16)."),
+        ("timeout-habits", "How each NBA team and coach uses timeouts, by season (stage 17)."),
     ):
         wh = sub.add_parser(name, help=text)
         wh.add_argument("--out", required=True, help="Output directory.")
@@ -845,6 +846,10 @@ def main(argv=None) -> int:
         from . import college_to_pro
 
         return college_to_pro.run(args)
+    elif args.cmd == "timeout-habits":
+        from . import timeout_habits
+
+        return timeout_habits.run(args)
     elif args.cmd == "upload":
         if args.tag == gates.TAG and not args.dry_run:
             raise SystemExit(

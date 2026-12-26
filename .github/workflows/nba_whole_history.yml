@@ -3,11 +3,14 @@ name: NBA whole-history tables (by hand)
 # Builds one table over every season at once and publishes it to its own release tag:
 #   best-stretches  nba_best_stretches   every NBA player rated over one to five straight seasons
 #   college-to-pro  nba_college_to_pro   men's college seasons linked to the NBA draft and careers
+#   timeout-habits  nba_timeout_habits   how each team and coach uses timeouts, by season
 # Started by hand only, and a dry run unless `dry_run` is unticked. Run it once a year, after the season's
 # last nightly refit (July): by default it covers seasons through the last finished one.
+# Before timeout-habits covers a new season, add that season's head coaches to
+# python/nba_model_publish/data/nba_head_coach_runs.csv: a team game without a coach stops it.
 #
 # No stats.nba.com calls: the inputs are published releases. Every check runs before anything is uploaded
-# (python/nba_model_publish/best_stretches.py and college_to_pro.py). About 2 minutes each.
+# (best_stretches.py, college_to_pro.py and timeout_habits.py in python/nba_model_publish). About 2 minutes each.
 # Release only, no commit.
 
 concurrency:
@@ -21,7 +24,7 @@ on:
         description: 'Which table to build'
         required: true
         type: choice
-        options: [best-stretches, college-to-pro]
+        options: [best-stretches, college-to-pro, timeout-habits]
       dry_run:
         description: 'Build, check and plan the uploads without publishing'
         required: false

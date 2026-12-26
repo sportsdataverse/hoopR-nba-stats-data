@@ -18,6 +18,9 @@ nothing is uploaded, for any season. Checks (:func:`check_season`; limits measur
 * the key columns hold no null and no duplicate, and a stint row holds no null at all;
 * every finished game with play-by-play is in all three tables, and no other game is, except an
   All-Star weekend game the schedule has no score for (listed on the card);
+* no stint is negative, and no team has more seconds in a period than its five players can play. An
+  All-Star weekend game played without a game clock (first to a target score) has no stint times: it is
+  left out of all three tables and listed on the card. Any other game without a clock fails;
 * a finished game without play-by-play is listed on the card. Preseason and All-Star games are
   often missing at the source; any other type fails once the game is ``PENDING_DAYS`` old, unless it
   is in ``KNOWN_NO_PBP``;
@@ -102,6 +105,43 @@ def load_inputs(season: int) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, 
     return _load_releases(season, LEAGUE_ID)
 
 
+def unplayed_periods(pbp: pl.DataFrame) -> pl.DataFrame:
+    """``game_id``, ``period`` of the periods with rows but no player in them.
+
+    The feed can hold a blank period 0, or start a period nobody played (0021500916's overtime).
+    """
+    return (
+        pbp.group_by("game_id", "period")
+        .agg((pl.col("person_id") > 0).any().alias("played"))
+        .filter(pl.col("played") == False)
+        .select("game_id", "period")
+        .sort("game_id", "period")
+    )
+
+
+def untimed_games(pbp: pl.DataFrame, schedule: pl.DataFrame) -> list[str]:
+    """All-Star weekend games with no game clock; ``ValueError`` when any other game has none.
+
+    Their clock stays at 0:00 or 1:00, or counts down from 99:00. A real one reads more than an
+    overtime's 5:00 at some point, and at most the 20:00 of a half. An All-Star Game played to a
+    target score has a clock until its last period, where every play is at 0:00.
+    """
+    top = pbp.group_by("game_id").agg(pl.col("seconds_remaining").max().alias("top"))
+    untimed = set(top.filter(~pl.col("top").is_between(301, 1200).fill_null(False))["game_id"])
+    stopped = (
+        pbp.filter(pl.col("person_id") > 0)
+        .group_by("game_id", "period")
+        .agg(pl.col("seconds_remaining").max().alias("top"))
+        .filter((pl.col("top") > 0).fill_null(False) == False)
+    )
+    untimed |= set(stopped["game_id"])
+    if odd := sorted(
+        untimed - set(schedule.filter(pl.col("season_type") == "all-star")["game_id"])
+    ):
+        raise ValueError(f"games without a game clock: {odd[:5]} ({len(odd)})")
+    return sorted(untimed)
+
+
 def build_season(
     pbp: pl.DataFrame, lineups: pl.DataFrame, possessions: pl.DataFrame, schedule: pl.DataFrame
 ) -> tuple[dict[str, pl.DataFrame], pl.DataFrame]:
@@ -171,6 +211,41 @@ def check_season(
             problems.append(
                 f"{tag} has {len(extra)} games that are not finished games: {extra[:5]}"
             )
+
+    played = pbp.filter(pl.col("person_id") > 0).select("game_id", "period").unique()
+    ghost = tables[STINTS].join(played, on=["game_id", "period"], how="anti")
+    if ghost.height:
+        problems.append(
+            f"{STINTS} has stints in a period nobody played: {sorted(set(ghost['game_id']))[:5]}"
+        )
+    if short := tables[STINTS].filter(pl.col("seconds") < 0).height:
+        problems.append(f"{STINTS} has {short} stints with negative seconds")
+    clock = pbp.group_by("game_id").agg(
+        ((pl.col("seconds_remaining").max() / 60).ceil() * 60).alias("length")
+    )
+    # two halves or four quarters, then overtimes of 5 minutes
+    regulation = pl.when(pl.col("length") > 12 * 60).then(2).otherwise(4)
+    timed = (
+        tables[STINTS]
+        .join(clock, on="game_id")
+        .with_columns(
+            pl.when(pl.col("period") > regulation)
+            .then(pl.min_horizontal("length", pl.lit(300.0)))
+            .otherwise("length")
+            .alias("most")
+        )
+    )
+    on_floor = timed.group_by("game_id", "team_id", "period", "most").agg(pl.col("seconds").sum())
+    long = pl.concat(
+        [
+            timed.filter(pl.col("seconds") > pl.col("most") + 0.5)["game_id"],
+            on_floor.filter(pl.col("seconds") > 5 * pl.col("most") + 0.5)["game_id"],
+        ]
+    )
+    if long.len():
+        problems.append(
+            f"{STINTS} has more seconds in a period than its clock: {sorted(set(long))[:5]}"
+        )
 
     no_pbp = done.join(with_pbp, on="game_id", how="anti").sort("game_id")
     late = no_pbp.filter(
@@ -273,12 +348,18 @@ def run(args: Any) -> int:
     built = []
     for season in args.seasons:
         inputs = load_inputs(season)
+        unplayed = unplayed_periods(inputs[0])
+        inputs = (inputs[0].join(unplayed, on=["game_id", "period"], how="anti"), *inputs[1:])
+        untimed = untimed_games(inputs[0], inputs[3])
+        inputs = tuple(f.filter(~pl.col("game_id").is_in(untimed)) for f in inputs)
         tables, unit_totals = build_season(*inputs)
         row = check_season(season, tables, unit_totals, inputs[0], inputs[3])
         write_season(season, tables, out)
         built.append(
             {
                 **row,
+                "no_game_clock": untimed,
+                "periods_not_played": [f"{g} period {p}" for g, p in unplayed.rows()],
                 **_sdv_py(),
                 "built_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
             }
