@@ -86,6 +86,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--expect", default=None, help="fail unless the tables match this file")
     ap.add_argument("--write", default=None, help="record the fingerprints in this file")
     args = ap.parse_args(argv)
+    if args.start_season > args.end_season:
+        ap.error("the first season is after the last")
 
     built: dict[str, dict[str, str]] = {}
     problems: list[str] = []

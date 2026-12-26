@@ -56,6 +56,10 @@ def test_publish_check_fails_on_another_build_or_an_unreviewed_season(
 
     lineups.head(-1).write_parquet(season_paths(tmp_path, 2015)["possessions"])
     assert main([*args, "--expect", str(record)]) == 1
+    before = record.read_text()
+    with pytest.raises(SystemExit):
+        main(["-s", "2016", "-e", "2015", "--staging", str(tmp_path), "--write", str(record)])
+    assert record.read_text() == before
     record.write_text('{"seasons": {}}')
     assert main([*args, "--expect", str(record)]) == 1
 
@@ -73,9 +77,13 @@ def test_workflow_plans_by_default_and_uploads_only_a_matching_build():
     build = json.dumps(jobs["build"])
     assert "--execute" not in build and "SDV_GH_TOKEN" not in build
     assert "--expect ops/v3_rebuild_fingerprints.json" in build
+    assert jobs["publish"]["strategy"]["fail-fast"] is False
     names = [s.get("name") for s in jobs["publish"]["steps"]]
     assert names.index("Keep the published files") < names.index("Publish")
-    publish = jobs["publish"]["steps"][-1]["run"]
+    step = jobs["publish"]["steps"][names.index("Publish")]
+    assert "SDV_GH_TOKEN" in step["env"]["GH_TOKEN"]
+    assert json.dumps(wf).count("SDV_GH_TOKEN") == 1
+    publish = step["run"]
     assert publish.index("--expect") < publish.index("--execute")
     assert wf["env"]["FAMILIES"] == "play_by_play,possessions,lineups"
 

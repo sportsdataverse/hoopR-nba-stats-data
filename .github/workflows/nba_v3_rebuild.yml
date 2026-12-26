@@ -26,6 +26,7 @@ on:
 concurrency:
   group: ${{ github.repository }}-v3-rebuild
   cancel-in-progress: false   # a cancelled run can leave a release tag half-uploaded
+# Not covered by the droplet's season lock: don't run run_v3_cutover.sh by hand meanwhile.
 
 permissions:
   contents: read
@@ -42,6 +43,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       seasons: ${{ steps.seasons.outputs.seasons }}
+      raw: ${{ steps.raw.outputs.sha }}
     steps:
       # A real run publishes reviewed code only.
       - name: Only main can publish
@@ -63,6 +65,14 @@ jobs:
             echo "::error::finished seasons only: 1997 to $((CURRENT - 1))"; exit 1
           fi
           echo "seasons=[$(seq -s, "$FIRST" "$LAST")]" >> "$GITHUB_OUTPUT"
+
+      # One raw commit for the whole run, so the gate can't change its mind between build and upload.
+      - name: Fix the raw store's commit
+        id: raw
+        run: |
+          SHA=$(git ls-remote https://github.com/sportsdataverse/hoopR-nba-stats-raw refs/heads/main | cut -f1)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no raw commit"; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -89,6 +99,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: sportsdataverse/hoopR-nba-stats-raw
+          ref: ${{ needs.plan.outputs.raw }}
           path: raw
           filter: blob:none
           sparse-checkout: |
@@ -151,13 +162,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
-      fail-fast: true
+      # Cancelling a sibling mid-upload would leave its season half old, half new.
+      fail-fast: false
       max-parallel: 2   # uploads share the organization's GitHub request limit
       matrix:
         season: ${{ fromJSON(needs.plan.outputs.seasons) }}
     env:
       SEASON: ${{ matrix.season }}
-      GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -173,6 +184,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: sportsdataverse/hoopR-nba-stats-raw
+          ref: ${{ needs.plan.outputs.raw }}
           path: raw
           filter: blob:none
           sparse-checkout: |
@@ -206,7 +218,10 @@ jobs:
       # when they look older than their parquet. They were made from it in the build job.
       - run: touch v3_staging/_release_build/*.rds v3_staging/_release_build/*.csv.gz
 
+      # After a failed upload, use "Re-run failed jobs": the first attempt's copy is the one to go back to.
       - name: Keep the published files
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p backup
           for TAG in nba_stats_pbp nba_stats_possessions nba_stats_game_lineups; do
@@ -214,16 +229,19 @@ jobs:
               --pattern "nba_*_${SEASON}.*" --dir backup
           done
           ls backup
-          test "$(ls backup | wc -l)" -eq 9   # three tables in three formats
+          # three tables in three formats; a retry may find one missing
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then test "$(ls backup | wc -l)" -eq 9; fi
 
       - uses: actions/upload-artifact@v7
         with:
-          name: before-${{ matrix.season }}
+          name: before-${{ matrix.season }}-attempt-${{ github.run_attempt }}
           path: backup
           retention-days: 90
           if-no-files-found: error
 
       - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
         run: |
           uv run --no-sync python -m nba_data_build.v3_fingerprint -s "$SEASON" -e "$SEASON" \
             --staging v3_staging --expect ops/v3_rebuild_fingerprints.json
@@ -232,9 +250,18 @@ jobs:
             --allow-diff-file ops/v3_cutover_allowlist.txt --manifest "$RUNNER_TEMP/manifest.md" \
             --verify-download --execute
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published-${{ matrix.season }}
+          path: v3_staging/nba_*_${{ matrix.season }}.parquet
+          retention-days: 7
+          if-no-files-found: error
+
   commit:
-    # The tree carries the parquet of every published season.
+    # The tree carries the parquet of every published season, so the seasons that did go out are
+    # committed even when another failed.
     needs: [plan, publish]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.publish.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -251,7 +278,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: v3-*
+          pattern: published-*
           path: built
           merge-multiple: true
 
