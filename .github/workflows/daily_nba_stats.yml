@@ -36,6 +36,10 @@ on:
       end_year:
         required: false
         type: string
+      datasets:
+        description: 'Dataset keys to build and publish, separated by spaces (e.g. game_rotations). Default: every dataset.'
+        required: false
+        type: string
 
 permissions:
   contents: write   # release uploads
@@ -84,6 +88,9 @@ jobs:
           echo "END_YEAR=${{ inputs.end_year || inputs.start_year }}" >> "$GITHUB_ENV"
 
       - name: Build + publish
+        env:
+          # Read by the processor script; empty means every dataset.
+          DATASETS: ${{ inputs.datasets }}
         run: |
           HOOPR_NBA_STATS_PYBIN="$(pwd)/.venv/bin/python" \
             bash scripts/daily_nba_stats_python_processor.sh -s "$START_YEAR" -e "$END_YEAR"
