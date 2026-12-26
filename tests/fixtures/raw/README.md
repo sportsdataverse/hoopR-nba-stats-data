@@ -62,3 +62,15 @@ hoopR-nba-stats-raw captures (copied 2026-11-14):
 Used by `tests/test_process_from_raw.py` for the rotation-first lineup source: with the rotation
 present `process_game` stamps `lineup_source="rotation"`; without it, or with a degraded one, it
 falls back to `quarter_box`.
+
+## `0022600384` -- a rejected `gamerotation`, and a substitute who records nothing
+
+OKC at CHA, 2026-27 regular season. Verbatim copies of the hoopR-nba-stats-raw captures (copied 2026-12-26):
+
+- `playbyplayv3/2027/0022600384.json`
+- `boxscoretraditionalv3/2027/0022600384.json`
+- `boxscoretraditionalv3_period/2027/0022600384.json`
+- `gamerotation/2027/0022600384.json` (malformed at the source, so it is rejected)
+
+Used by `tests/test_process_from_raw.py`: Barnhizer enters with 1:13 left and records nothing, so only the
+full-game box score names him.

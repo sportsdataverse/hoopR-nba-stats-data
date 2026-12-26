@@ -134,7 +134,8 @@ def _quarter_box_oncourt(
         enh: Output of ``enhanced_pbp_from_payload``.
         periods: ``{period_int: boxscoretraditionalv3_dict}`` from the
             ``boxv3_periods`` raw capture, int-keyed.
-        box_raw: Raw whole-game ``boxscoretraditionalv3`` dict.
+        box_raw: Raw whole-game ``boxscoretraditionalv3`` dict: the full roster
+            (names every substitute) and the listed starters.
         home_team_id: Home team id (from ``boxscore_home_away``).
         away_team_id: Away team id (from ``boxscore_home_away``).
 
@@ -155,8 +156,10 @@ def _quarter_box_oncourt(
             enh, box_raw, home_team_id=home_team_id, away_team_id=away_team_id
         )
         return oc, "pbp_fallback"
+    # The full-game box is the only source that names a substitute who comes in late and
+    # records nothing; without it his spot stays empty to the end of the period.
     oc = players_on_court_from_quarter_boxscores(
-        enh, periods, home_team_id=home_team_id, away_team_id=away_team_id
+        enh, periods, box_raw, home_team_id=home_team_id, away_team_id=away_team_id
     )
     return oc, "quarter_box"
 
