@@ -33,6 +33,13 @@ given row -- it is a real provenance column, not a debug flag. Both branches are
 pinned by tests (``test_process_from_raw.py``); if upstream ever drops the
 symbol, published lineups silently change source and those tests are what catch
 it. See ``.superpowers/sdd/pipeline/task-7-report.md`` for the full writeup.
+
+G League games
+--------------
+Per-period boxscores are not captured for the G League (id starting ``20``), so a
+game whose rotation is missing or malformed takes its lineups from the box score's
+starters and the play-by-play substitutions: ``lineup_source`` is ``"pbp"``, the
+label sdv-py gives the same path.
 """
 
 from __future__ import annotations
@@ -44,7 +51,7 @@ from typing import Any, Union
 import polars as pl
 
 from ..cache_guard import assert_pipeline_version
-from ..scrape.raw_store import read_raw
+from ..scrape.raw_store import league_of, read_raw
 
 
 @dataclass
@@ -222,7 +229,7 @@ def _rotation_oncourt(
         parse_rotation_resultsets(raw_rotation),
         home_team_id=home_team_id,
         away_team_id=away_team_id,
-        league_id=str(game_id).zfill(10)[:2],
+        league_id=league_of(game_id),
     )
     if oc.is_empty():
         return None
@@ -280,8 +287,8 @@ def process_game(root: Union[str, Path], game_id: str) -> ProcessedGame:
     """Rebuild one game's enriched pbp + possessions + lineups from saved raw only.
 
     Reads the three verbatim raw captures (``pbpv3`` / ``boxv3`` /
-    ``boxv3_periods``) written by :mod:`~nba_data_build.scrape.orchestrate`
-    and runs them through the pinned sdv-py possession engine. Never fetches
+    ``boxv3_periods``, which a G League game does without) written by
+    :mod:`~nba_data_build.scrape.orchestrate` and runs them through the pinned sdv-py possession engine. Never fetches
     -- a missing raw capture raises ``FileNotFoundError`` rather than
     reaching for the network.
 
@@ -319,7 +326,7 @@ def process_game(root: Union[str, Path], game_id: str) -> ProcessedGame:
 
     from sportsdataverse._basketball_possession_context import v3_possession_context
     from sportsdataverse.nba.nba_enhanced_pbp import enhanced_pbp_from_payload
-    from sportsdataverse.nba.nba_lineups import boxscore_home_away
+    from sportsdataverse.nba.nba_lineups import boxscore_home_away, players_on_court_from_pbp
     from sportsdataverse.nba.nba_pbp_constants import LINEUPS_SCHEMA
     from sportsdataverse.nba.nba_possessions import (
         POSSESSIONS_SCHEMA,
@@ -343,15 +350,24 @@ def process_game(root: Union[str, Path], game_id: str) -> ProcessedGame:
         )
 
     boxv3 = _load_raw_json(root, "boxv3", game_id)
-    boxv3_periods_raw = _load_raw_json(root, "boxv3_periods", game_id)
+    gleague = league_of(game_id) == "20"
     # GOTCHA (Task 6): dict keys round-trip through JSON as strings -- int-cast them.
-    periods = {int(k): v for k, v in boxv3_periods_raw.items()}
+    periods = (
+        {}
+        if gleague
+        else {int(k): v for k, v in _load_raw_json(root, "boxv3_periods", game_id).items()}
+    )
 
-    enh = enhanced_pbp_from_payload(pbpv3)
+    enh = enhanced_pbp_from_payload(pbpv3, league_id=league_of(game_id))
     home, away = boxscore_home_away(boxv3)
     oc = _rotation_oncourt(root, game_id, enh, home_team_id=home, away_team_id=away)
     used = "rotation"
-    if oc is None:
+    if oc is None and gleague:
+        oc = players_on_court_from_pbp(
+            enh, _played_box(boxv3), home_team_id=home, away_team_id=away
+        )
+        used = "pbp"
+    elif oc is None:
         oc, used = _quarter_box_oncourt(
             enh, periods, boxv3, home_team_id=home, away_team_id=away
         )

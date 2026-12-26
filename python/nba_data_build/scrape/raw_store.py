@@ -24,6 +24,9 @@ Readers prefer the shared layout and fall back to legacy, so this repo can migra
 onto ``hoopR-nba-stats-raw`` (a strict superset: ~87k payloads vs ~40k, and the
 only one carrying ``gamerotation``) without invalidating committed fixtures or the
 existing local store. Writes go to the shared layout.
+
+A G League game (id starting ``20``) has the shared layout under
+``{root}/nbagl_stats/json``, the store of ``hoopR-nba-stats-raw`` stage 07.
 """
 
 from __future__ import annotations
@@ -56,8 +59,22 @@ def season_of(game_id: str) -> int:
     return start + 1
 
 
-def _store_root(root: Union[str, Path]) -> Path:
-    return Path(root) / "nba_stats" / "json"
+#: League id -> top directory of its store. A game id starts with its league id.
+STORE_DIRS = {"00": "nba_stats", "20": "nbagl_stats"}
+
+
+def league_of(game_id: str) -> str:
+    """League id of a stats game id: ``2022400003`` -> ``"20"`` (G League)."""
+    return str(game_id).zfill(10)[:2]
+
+
+def store_root(root: Union[str, Path], league: str = "00") -> Path:
+    """``{root}/{store}/json`` of *league*; a league with no store of its own reads the NBA's."""
+    return Path(root) / STORE_DIRS.get(league, STORE_DIRS["00"]) / "json"
+
+
+def _store_root(root: Union[str, Path], game_id: str) -> Path:
+    return store_root(root, league_of(game_id))
 
 
 def raw_path(root: Union[str, Path], kind: str, game_id: str, suffix: str = "") -> Path:
@@ -74,7 +91,7 @@ def raw_path(root: Union[str, Path], kind: str, game_id: str, suffix: str = "") 
     """
     endpoint = _ENDPOINT.get(kind, kind)
     return (
-        _store_root(root)
+        _store_root(root, game_id)
         / endpoint
         / str(season_of(game_id))
         / f"{game_id}{suffix}.json"
@@ -83,7 +100,7 @@ def raw_path(root: Union[str, Path], kind: str, game_id: str, suffix: str = "") 
 
 def legacy_raw_path(root: Union[str, Path], kind: str, game_id: str) -> Path:
     """This repo's original path: ``{root}/nba_stats/json/{kind}/{game_id}.json``."""
-    return _store_root(root) / kind / f"{game_id}.json"
+    return _store_root(root, game_id) / kind / f"{game_id}.json"
 
 
 def resolve_raw_path(
@@ -101,7 +118,7 @@ def resolve_raw_path(
 
 def period_paths(root: Union[str, Path], game_id: str) -> list[Path]:
     """Per-period boxscore files for a game in the shared layout, period-ordered."""
-    directory = _store_root(root) / _ENDPOINT["boxv3_periods"] / str(season_of(game_id))
+    directory = _store_root(root, game_id) / _ENDPOINT["boxv3_periods"] / str(season_of(game_id))
     if not directory.is_dir():
         return []
 
@@ -138,13 +155,13 @@ def read_raw(root: Union[str, Path], kind: str, game_id: str) -> Any:
                 for path in parts
             }
         raise FileNotFoundError(
-            f"no {kind} capture for {game_id} under {_store_root(root)}"
+            f"no {kind} capture for {game_id} under {_store_root(root, game_id)}"
         )
 
     found = resolve_raw_path(root, kind, game_id)
     if found is None:
         raise FileNotFoundError(
-            f"no {kind} capture for {game_id} under {_store_root(root)}"
+            f"no {kind} capture for {game_id} under {_store_root(root, game_id)}"
         )
     return json.loads(found.read_text())
 

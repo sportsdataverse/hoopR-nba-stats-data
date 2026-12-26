@@ -74,3 +74,10 @@ OKC at CHA, 2026-27 regular season. Verbatim copies of the hoopR-nba-stats-raw c
 
 Used by `tests/test_process_from_raw.py`: Barnhizer enters with 1:13 left and records nothing, so only the
 full-game box score names him.
+
+## `nbagl_stats/` -- the G League (league 20), in its own store
+
+- `2022400003` (2024-25): `playbyplayv3`, `boxscoretraditionalv3` and `gamerotation`, verbatim copies of sdv-py's
+  `tests/fixtures/nbagl_engine/2022400003/` (captured 2026-06-29). Final score 125-113.
+- `scheduleleaguev2/2024.json`: verbatim copy of hoopR-nba-stats-raw's `tests/fixtures/gleague/scheduleleaguev2.json`,
+  the 2023-24 answer cut to its first game days: preseason games and three cup games.

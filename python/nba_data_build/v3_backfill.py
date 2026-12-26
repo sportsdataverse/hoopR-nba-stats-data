@@ -10,6 +10,11 @@ Builds the four v3 families -- ``schedule`` / ``play_by_play`` / ``possessions``
     nba_possessions_2006.parquet
     nba_lineups_2006.parquet
 
+``--league 20`` builds the G League the same way, as ``nbagl_*_{season}.parquet``, from
+hoopR-nba-stats-raw's ``nbagl_stats/json`` store. Its games come from ``scheduleleaguev2``
+alone (``leaguegamelog`` leaves out the cup), without the preseason and all-star games that
+store never captures. Nothing publishes these files: the gate and the cutover know only ``nba_*``.
+
 The committed tree is untouched until the section-9.3 gate (:mod:`.v3_gate`)
 passes; the cutover move + tag swap (D26d) is a separate operator decision.
 
@@ -40,6 +45,7 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -55,7 +61,7 @@ from .process.datasets import (
     write_game_cache,
 )
 from .process.from_raw import process_game
-from .scrape.raw_store import resolve_raw_path
+from .scrape.raw_store import resolve_raw_path, store_root
 
 FAMILIES = ("schedule", "play_by_play", "possessions", "lineups")
 
@@ -109,6 +115,23 @@ SEASON_TYPE_OF_PREFIX = {
     "6": "nba-cup",
 }
 
+#: The same digit in a G League id. ``5`` is the cup, not a play-in: the tip-off tournament and
+#: the winter showcase. Preseason (``1``) and all-star (``3``) games are never captured, so they
+#: are left out here too.
+GLEAGUE_SEASON_TYPE_OF_PREFIX = {
+    "1": None,
+    "2": "regular-season",
+    "3": None,
+    "4": "playoffs",
+    "5": "cup",
+}
+
+#: League id -> (staged file prefix, season types, first END-year season with plays).
+LEAGUES: dict[str, tuple[str, Mapping[str, Optional[str]], int]] = {
+    "00": ("nba", SEASON_TYPE_OF_PREFIX, 1997),
+    "20": ("nbagl", GLEAGUE_SEASON_TYPE_OF_PREFIX, 2010),
+}
+
 #: ``gameStatus`` in ``scheduleleaguev2`` meaning the game was played to a final.
 _GAME_STATUS_FINAL = 3
 
@@ -123,15 +146,16 @@ def repo_root_default() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def season_paths(staging: Union[str, Path], season_end: int) -> dict[str, Path]:
+def season_paths(staging: Union[str, Path], season_end: int, league: str = "00") -> dict[str, Path]:
     """D26b staged parquet path per family for one END-year season."""
     staging = Path(staging)
-    return {fam: staging / f"nba_{fam}_{season_end}.parquet" for fam in FAMILIES}
+    prefix = LEAGUES[league][0]
+    return {fam: staging / f"{prefix}_{fam}_{season_end}.parquet" for fam in FAMILIES}
 
 
-def summary_path(staging: Union[str, Path], season_end: int) -> Path:
+def summary_path(staging: Union[str, Path], season_end: int, league: str = "00") -> Path:
     """Per-season build summary JSON (the gate's only view of per-game outcomes)."""
-    return Path(staging) / f"nba_build_summary_{season_end}.json"
+    return Path(staging) / f"{LEAGUES[league][0]}_build_summary_{season_end}.json"
 
 
 #: Counts a summary must carry to be usable. A partial one is worse than none:
@@ -146,14 +170,16 @@ _SUMMARY_COUNTS = (
 )
 
 
-def read_summary(staging: Union[str, Path], season_end: int) -> Optional[dict[str, Any]]:
+def read_summary(
+    staging: Union[str, Path], season_end: int, league: str = "00"
+) -> Optional[dict[str, Any]]:
     """The season's persisted build summary, or ``None`` when absent or invalid.
 
     Invalid means unreadable, not a dict, for the wrong season, or missing any
     of the five per-game counts -- never a partially-populated dict, whose
     absent counts would silently read as zero.
     """
-    path = summary_path(staging, season_end)
+    path = summary_path(staging, season_end, league)
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
@@ -167,10 +193,10 @@ def read_summary(staging: Union[str, Path], season_end: int) -> Optional[dict[st
 
 # Bump only affected seasons for producer-side schedule changes. Missing
 # revisions denote original checkpoints. Per-game caches remain independent.
-_SCHEDULE_REVISIONS = {2013: 1}  # Canceled Boston–Indiana game.
+_SCHEDULE_REVISIONS = {("00", 2013): 1}  # Canceled Boston–Indiana game.
 
 
-def season_done(staging: Union[str, Path], season_end: int, key: str) -> bool:
+def season_done(staging: Union[str, Path], season_end: int, key: str, league: str = "00") -> bool:
     """True when all four staged parquets **and** a valid build summary for *key* exist.
 
     The summary is part of the checkpoint on purpose: a season staged without
@@ -179,13 +205,13 @@ def season_done(staging: Union[str, Path], season_end: int, key: str) -> bool:
     same :func:`~nba_data_build.cache_guard.cache_key` as *key*: a season staged by
     another sportsdataverse-py (or before summaries carried a key) is not done.
     """
-    if not all(p.exists() for p in season_paths(staging, season_end).values()):
+    if not all(p.exists() for p in season_paths(staging, season_end, league).values()):
         return False
-    summary = read_summary(staging, season_end)
+    summary = read_summary(staging, season_end, league)
     return (
         summary is not None
         and summary.get("cache_key") == key
-        and summary.get("schedule_revision", 0) == _SCHEDULE_REVISIONS.get(season_end, 0)
+        and summary.get("schedule_revision", 0) == _SCHEDULE_REVISIONS.get((league, season_end), 0)
     )
 
 
@@ -351,7 +377,9 @@ def schedule_from_gamelog(raw_root: Union[str, Path], season_end: int) -> pl.Dat
     return pl.DataFrame(rows_out, schema=_SCHEDULE_SCHEMA)
 
 
-def schedule_from_league_schedule(raw_root: Union[str, Path], season_end: int) -> pl.DataFrame:
+def schedule_from_league_schedule(
+    raw_root: Union[str, Path], season_end: int, league: str = "00"
+) -> pl.DataFrame:
     """Game-level schedule from the raw ``scheduleleaguev2`` capture.
 
     Unlike ``leaguegamelog`` (captured only at ``regular-season`` / ``playoffs``),
@@ -366,11 +394,13 @@ def schedule_from_league_schedule(raw_root: Union[str, Path], season_end: int) -
         raw_root: Raw-store root (``hoopR-nba-stats-raw``).
         season_end: Season **END** year (2026 = 2025-26), which is also the
             payload's file name.
+        league: ``"00"`` NBA or ``"20"`` G League; picks the store and the season types
+            (:data:`LEAGUES`).
 
     Returns:
         One row per game in ``_SCHEDULE_SCHEMA``; empty frame when uncaptured.
     """
-    path = Path(raw_root) / "nba_stats" / "json" / "scheduleleaguev2" / f"{season_end}.json"
+    path = store_root(raw_root, league) / "scheduleleaguev2" / f"{season_end}.json"
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
@@ -383,10 +413,14 @@ def schedule_from_league_schedule(raw_root: Union[str, Path], season_end: int) -
             if gid_raw is None:
                 continue
             gid = str(gid_raw).zfill(10)
-            season_type = SEASON_TYPE_OF_PREFIX.get(gid[2])
+            types = LEAGUES[league][1]
+            season_type = types.get(gid[2])
+            if gid[2] not in types and game.get("gameStatus") == _GAME_STATUS_FINAL:
+                _log(f"  season {season_end} game {gid} LEFT OUT: finished, unknown season type")
             if season_type is None:
                 # ponytail: type digit 9 is an arena hold (57 of them league-wide:
                 # no teams, no score, never final, never captured), not a game.
+                # G League preseason and all-star games are never captured either.
                 continue
             home, away = game.get("homeTeam") or {}, game.get("awayTeam") or {}
             final = game.get("gameStatus") == _GAME_STATUS_FINAL
@@ -457,6 +491,7 @@ def build_season(
     rebuild: bool = False,
     identity: Optional[dict[str, Any]] = None,
     allow_unpinned: bool = False,
+    league: str = "00",
 ) -> dict[str, Any]:
     """Build one season's four staged parquets from the raw store.
 
@@ -469,7 +504,7 @@ def build_season(
     game, not the season.
 
     Args:
-        raw_root: Raw-store root (``{raw_root}/nba_stats/json``).
+        raw_root: Raw-store root (``{raw_root}/nba_stats/json``, G League ``nbagl_stats/json``).
         season_end: END-year season (2006 = 2005-06).
         staging: Staging directory for the four parquets and the build summary.
         cache_root: Per-game cache root; entries live under ``{cache_root}/{key}/``.
@@ -479,10 +514,14 @@ def build_season(
             (:func:`~nba_data_build.cache_guard.sdv_identity`).
         allow_unpinned: Reuse the cache and staged seasons even when the identity
             is not pinned (``--allow-unpinned-cache``).
+        league: ``"00"`` NBA or ``"20"`` G League (:data:`LEAGUES`).
 
     Returns:
         The season's build summary (also written beside the parquets), including
         ``cache_key``, ``sdv_pinned``, ``cache_hits`` and ``cache_misses``.
+
+    Raises:
+        FileNotFoundError: The G League schedule capture is missing or lists no game.
     """
     ident = sdv_identity() if identity is None else identity
     key = cache_key(ident)
@@ -493,12 +532,12 @@ def build_season(
             f"season {season_end}: sdv-py {key} is not pinned to a commit or archive hash -- "
             "rebuilding without the cache (--allow-unpinned-cache to reuse it)"
         )
-    if not rebuild and reuse and season_done(staging, season_end, key):
+    if not rebuild and reuse and season_done(staging, season_end, key, league):
         # Carry the prior run's counts through: a skipped season whose summary
         # records failures must still fail the CLI exit code, not read as zero.
-        prior = read_summary(staging, season_end) or {}
+        prior = read_summary(staging, season_end, league) or {}
         return {**prior, "season": season_end, "status": "skipped"}
-    prior = read_summary(staging, season_end)
+    prior = read_summary(staging, season_end, league)
     if not rebuild and reuse and prior is not None and prior.get("cache_key") != key:
         _log(
             f"season {season_end} staged under cache key {prior.get('cache_key')} != {key} "
@@ -507,9 +546,18 @@ def build_season(
 
     # Drop the checkpoint first: a rebuild that fails part-way (after the schedule and pbp are
     # rewritten) must not leave a summary that marks the mixed old/new season done.
-    summary_path(staging, season_end).unlink(missing_ok=True)
+    summary_path(staging, season_end, league).unlink(missing_ok=True)
     t0 = time.time()
-    sched = season_schedule(raw_root, season_end)
+    if league == "00":
+        sched = season_schedule(raw_root, season_end)
+    else:
+        sched = schedule_from_league_schedule(raw_root, season_end, league)
+        if sched.is_empty():
+            # its only schedule source: staging four empty files as "built" would skip the season
+            # for good once the capture arrives
+            raise FileNotFoundError(
+                f"no games in {store_root(raw_root, league)}/scheduleleaguev2/{season_end}.json"
+            )
     game_ids = sched["game_id"].to_list()
 
     processed: list[ProcessedGame] = []
@@ -558,7 +606,7 @@ def build_season(
         + ("" if reuse else " (unpinned sdv-py: cache not read)")
     )
 
-    paths = season_paths(staging, season_end)
+    paths = season_paths(staging, season_end, league)
     Path(staging).mkdir(parents=True, exist_ok=True)
     rows: dict[str, int] = {}
     # play_by_play is built before possessions (_FRAME_OF order): the flags read it
@@ -597,7 +645,7 @@ def build_season(
         "no_pbp_sample": no_pbp[:5],
         "rows": rows,
         "cache_key": key,
-        "schedule_revision": _SCHEDULE_REVISIONS.get(season_end, 0),
+        "schedule_revision": _SCHEDULE_REVISIONS.get((league, season_end), 0),
         "sdv_pinned": pinned,
         "cache_hits": hits,
         "cache_misses": misses,
@@ -605,7 +653,7 @@ def build_season(
     }
     # The gate reads this back (v3_gate.gate_build): the per-game outcome counts
     # are not recoverable from the parquets alone.
-    summary_path(staging, season_end).write_text(json.dumps(summary), encoding="utf-8")
+    summary_path(staging, season_end, league).write_text(json.dumps(summary), encoding="utf-8")
     return summary
 
 
@@ -654,7 +702,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         prog="nba_data_build.v3_backfill",
         description="Program V v3 backfill (D26/D26b): raw store -> staged season parquets.",
     )
-    ap.add_argument("-s", "--start-season", type=int, default=1997, help="first END-year season")
+    ap.add_argument(
+        "--league", choices=sorted(LEAGUES), default="00", help='"00" NBA (default), "20" G League'
+    )
+    ap.add_argument(
+        "-s",
+        "--start-season",
+        type=int,
+        default=None,
+        help="first END-year season (default: 1997, G League 2010)",
+    )
     ap.add_argument("-e", "--end-season", type=int, default=2026, help="last END-year season")
     ap.add_argument(
         "--raw-root", default=None, help="hoopR-nba-stats-raw checkout (default: sibling)"
@@ -678,23 +735,25 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
     args = ap.parse_args(argv)
 
+    start = LEAGUES[args.league][2] if args.start_season is None else args.start_season
     repo = repo_root_default()
     raw_root = Path(args.raw_root) if args.raw_root else repo.parent / "hoopR-nba-stats-raw"
     staging = Path(args.staging) if args.staging else repo / "v3_staging"
     cache_root = Path(args.cache_dir) if args.cache_dir else repo / ".nba_pipeline_cache"
 
-    if not (Path(raw_root) / "nba_stats" / "json").is_dir():
-        _log(f"raw store not found at {raw_root} -- pass --raw-root")
+    store = store_root(raw_root, args.league)
+    if not store.is_dir():
+        _log(f"raw store not found at {store} -- pass --raw-root")
         return 2
 
     _log(
-        f"v3 backfill seasons {args.start_season}-{args.end_season} "
+        f"v3 backfill league {args.league} seasons {start}-{args.end_season} "
         f"raw={raw_root} staging={staging} cache={cache_root}"
     )
     _log_cache_identity(cache_root, rebuild=args.rebuild, allow_unpinned=args.allow_unpinned_cache)
     failures = 0
     failed_games = 0
-    for season in range(args.start_season, args.end_season + 1):
+    for season in range(start, args.end_season + 1):
         try:
             summary = build_season(
                 raw_root,
@@ -703,6 +762,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 cache_root,
                 rebuild=args.rebuild,
                 allow_unpinned=args.allow_unpinned_cache,
+                league=args.league,
             )
         except Exception as exc:  # noqa: BLE001 - keep the range going, report at exit
             failures += 1

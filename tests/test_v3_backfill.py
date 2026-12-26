@@ -461,3 +461,127 @@ def test_cancelled_game_invalidates_pre_rule_checkpoint(tmp_path: Path) -> None:
         schedule = pl.read_parquet(paths["schedule"].read_bytes())
         assert schedule.select("home_pts", "away_pts").row(0) == (None, None)
         assert vb.build_season(FIXTURE_RAW, 2013, staging, cache, identity=IDENT)["status"] == "skipped"
+
+
+# ---------------------------------------------------------------------------
+# G League (--league 20), on real captures
+# ---------------------------------------------------------------------------
+
+_GL_GAME = "2022400003"
+_GL_STORE = Path("tests/fixtures/raw")
+
+
+def test_gleague_schedule_is_the_cup_games_of_the_real_capture() -> None:
+    """The capture lists preseason games too: their plays are never captured, so they are left out."""
+    raw = json.loads(
+        (_GL_STORE / "nbagl_stats/json/scheduleleaguev2/2024.json").read_text(encoding="utf-8")
+    )
+    listed = [g["gameId"] for d in raw["leagueSchedule"]["gameDates"] for g in d["games"]]
+    df = vb.schedule_from_league_schedule(_GL_STORE, 2024, "20")
+    assert df["game_id"].to_list() == [g for g in listed if not g.startswith("201")]
+    assert set(df["season_type"]) == {"cup"} and set(df["season"]) == {2024}
+    first = df.row(0, named=True)
+    assert (first["home_team_name"], first["home_pts"], first["home_wl"]) == (
+        "Capital City Go-Go",
+        137,
+        "W",
+    )
+    # the NBA reads its own store, which has no such schedule
+    assert vb.schedule_from_league_schedule(_GL_STORE, 2024).is_empty()
+
+
+def test_a_finished_gleague_game_of_an_unknown_type_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = (_GL_STORE / "nbagl_stats/json/scheduleleaguev2/2024.json").read_text(encoding="utf-8")
+    path = tmp_path / "nbagl_stats/json/scheduleleaguev2/2024.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(raw.replace("2052300001", "2072300001"), encoding="utf-8")
+    df = vb.schedule_from_league_schedule(tmp_path, 2024, "20")
+    assert df["game_id"].to_list() == ["2052300002", "2052300003"]
+    out = capsys.readouterr().out
+    assert "2072300001 LEFT OUT" in out and out.count("LEFT OUT") == 1  # not the preseason games
+
+
+def _gleague_store(root: Path) -> Path:
+    """The committed real game, listed by a one-game schedule made from its own box score."""
+    store = root / "nbagl_stats" / "json"
+    shutil.copytree(_GL_STORE / "nbagl_stats" / "json", store)
+    box = json.loads(
+        (store / f"boxscoretraditionalv3/2025/{_GL_GAME}.json").read_text(encoding="utf-8")
+    )["boxScoreTraditional"]
+    game = {"gameId": _GL_GAME, "gameStatus": 3, "gameDateEst": "2024-12-27T00:00:00Z"}
+    for side in ("homeTeam", "awayTeam"):
+        team = box[side]
+        game[side] = {
+            "teamId": team["teamId"],
+            "teamTricode": team["teamTricode"],
+            "score": team["statistics"]["points"],
+        }
+    (store / "scheduleleaguev2" / "2025.json").write_text(
+        json.dumps({"leagueSchedule": {"gameDates": [{"games": [game]}]}}), encoding="utf-8"
+    )
+    return root
+
+
+def test_main_builds_a_gleague_season(tmp_path: Path) -> None:
+    root, staging = _gleague_store(tmp_path / "raw"), tmp_path / "staging"
+    args = ["--league", "20", "-s", "2025", "-e", "2025", "--raw-root", str(root)]
+    args += ["--staging", str(staging), "--cache-dir", str(tmp_path / "cache")]
+    assert vb.main(args) == 0
+
+    # its own file names: the NBA files of the same season are never touched
+    assert sorted(p.name for p in staging.iterdir()) == sorted(
+        [f"nbagl_{f}_2025.parquet" for f in vb.FAMILIES] + ["nbagl_build_summary_2025.json"]
+    )
+    assert vb.read_summary(staging, 2025) is None
+    summary = vb.read_summary(staging, 2025, "20")
+    assert summary is not None
+    assert (summary["games_processed"], summary["games_failed"]) == (1, 0)
+
+    paths = vb.season_paths(staging, 2025, "20")
+    poss, sched = pl.read_parquet(paths["possessions"]), pl.read_parquet(paths["schedule"])
+    row = sched.row(0, named=True)
+    points = dict(poss.group_by("offense_team_id").agg(pl.col("points").sum()).iter_rows())
+    assert points == {
+        row["home_team_id"]: row["home_pts"],
+        row["away_team_id"]: row["away_pts"],
+    }
+    assert set(points.values()) == {113, 125}
+    assert poss["lineup_source"].unique().to_list() == ["rotation"]
+
+
+def test_main_without_a_gleague_store_exits_2(tmp_path: Path) -> None:
+    (tmp_path / "nba_stats" / "json").mkdir(parents=True)
+    assert vb.main(["--league", "20", "--raw-root", str(tmp_path)]) == 2
+
+
+def test_gleague_defaults_to_2010(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "nbagl_stats" / "json").mkdir(parents=True)
+    seen: list[tuple[int, str]] = []
+
+    def fake(raw_root, season_end, *args, league="00", **kwargs):
+        seen.append((season_end, league))
+        return {}
+
+    monkeypatch.setattr(vb, "build_season", fake)
+    assert vb.main(["--league", "20", "-e", "2011", "--raw-root", str(tmp_path)]) == 0
+    assert seen == [(2010, "20"), (2011, "20")]
+
+
+def test_gleague_season_without_a_schedule_fails_and_is_built_once_it_arrives(
+    tmp_path: Path,
+) -> None:
+    root, staging = _gleague_store(tmp_path / "raw"), tmp_path / "staging"
+    capture = root / "nbagl_stats/json/scheduleleaguev2/2025.json"
+    saved = capture.read_bytes()
+    capture.unlink()
+    args = ["--league", "20", "-s", "2025", "-e", "2025", "--raw-root", str(root)]
+    args += ["--staging", str(staging), "--cache-dir", str(tmp_path / "cache")]
+    assert vb.main(args) == 1
+    assert not staging.exists() or not list(staging.iterdir())
+
+    capture.write_bytes(saved)
+    assert vb.main(args) == 0
+    summary = vb.read_summary(staging, 2025, "20")
+    assert summary is not None and summary["games_processed"] == 1
