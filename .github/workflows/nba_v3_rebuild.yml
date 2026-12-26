@@ -160,7 +160,7 @@ jobs:
     needs: [plan, build]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120   # up to an hour of it waiting for the request limit
     strategy:
       # Cancelling a sibling mid-upload would leave its season half old, half new.
       fail-fast: false
@@ -243,6 +243,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
         run: |
+          # Every publish job of the organization shares one hourly limit, and replacing a file deletes
+          # the old one first: start a season (about 60 requests) only with room to finish it.
+          until LEFT=$(gh api rate_limit --jq .resources.core.remaining) && [ "$LEFT" -ge 500 ]; do
+            echo "requests left: ${LEFT:-unknown}, waiting"; sleep 60
+          done
+          echo "requests left: $LEFT"
           uv run --no-sync python -m nba_data_build.v3_fingerprint -s "$SEASON" -e "$SEASON" \
             --staging v3_staging --expect ops/v3_rebuild_fingerprints.json
           uv run --no-sync python -m nba_data_build.v3_cutover -s "$SEASON" -e "$SEASON" \
