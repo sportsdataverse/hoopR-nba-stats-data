@@ -18,7 +18,7 @@
     "adj_rapm": "sportsdataverse.nba.nba_adj_rapm. Within a season, the Playoffs fit takes that season's Regular Season SPM as its prior -- that anchor is what makes a ~15-game playoff sample usable. Across seasons the prior is the possession-weighted blend of the season's Regular Season + Playoffs SPM, so a thin playoff sample never overrides a full regular season. A build that starts after 1997 takes the earlier seasons from the published files; 1997 has no prior.",
     "spm": "sportsdataverse.nba.train_spm + nba_spm. Coefficients are trained ONCE per season, on the Regular Season box features + RAPM target, and reused for the Playoffs pass -- re-fitting on a ~15-game playoff sample would train noise on noise. Playoff figures are therefore on the same scale as regular-season ones but rest on far fewer possessions; treat them as directional.",
     "bpm": "sportsdataverse.nba.nba_bpm (BPM 2.0, season granularity)",
-    "war": "sportsdataverse.nba.nba_war on the RAPM rating; pts_per_win calibrated ONCE per season from Regular Season team game logs (OLS wins ~ total margin) and reused for the Playoffs pass; replacement_level = -2.0 per 100 (basketball-reference VORP convention)",
+    "war": "sportsdataverse.nba.nba_war on the RAPM rating over (off_poss + def_poss) / 2, each possession counted once; pts_per_win calibrated ONCE per season from Regular Season team game logs (OLS wins ~ total margin) and reused for the Playoffs pass; replacement_level = -2.0 per 100 (basketball-reference VORP convention)",
     "darko": "sportsdataverse.nba.nba_darko on a SEASON-GRANULAR panel: one row per player-season whose rating is the possession-weighted blend of Regular Season + Playoffs (DARKO's aging curve and process variance are per-season quantities, so playoffs enter as a blend, not a second time step). DARKO projects the NEXT season, so both season_type rows carry the same projection; boban_* (renamed from darko_*) columns are null until the panel spans >= 2 seasons",
     "box_prior_v2": "BB-D38, Regular Season rows only (null on Playoffs rows): o_box_prior / d_box_prior / box_prior = sportsdataverse.nba.nba_box_prior.apply_box_prior with the season's walk-forward model (models/box_prior_v2.json, fitted by sportsdataverse-py tools/fit_box_prior_v2.py on earlier seasons only; leave-one-season-out through 2005); o_reml_rapm / d_reml_rapm / reml_rapm = sportsdataverse.nba.nba_reml_rapm(penalty='fixed'): RAPM shrunk toward that prior at the adjusted-RAPM penalty. Per 100, d positive = good defense."
   },
@@ -52,7 +52,7 @@
         "sha256": {
           "nba_possessions_1998.parquet": "d111b6b648368ea1bb9a42e6f775ecd66c56021d8b25c8530617344208f1c4b7",
           "nba_schedule_1998.parquet": "725942bf2ccaf9bd26ae783b4ed603fd207ab897961f751db195d1fd93288047",
-          "nba_player_impact_1998.parquet": "83a6a22efb0c8e85341f5e171805f6945db5d0c86aa082cd3937e74d9fe60274"
+          "nba_player_impact_1998.parquet": "3d39897320a6c1b42ec48388d4a36d84247120d55a0981b82deffc56ab162edb"
         },
         "cutoff": "1998-04-19",
         "game_ids": [
@@ -1291,7 +1291,7 @@
         "sha256": {
           "nba_possessions_1999.parquet": "45287a64f04f5bd4da389f6f68b52e73497f63ff96912fa13bc82d605fa07c50",
           "nba_schedule_1999.parquet": "78d72df1a8a6899fdd4c58baddc6756cae2cc6be4a5fdf81d7dc89d8a3e42bc6",
-          "nba_player_impact_1999.parquet": "3bacbe15c84a4ca99cf7069728e9485db1ad38d929ac950f7119fb12c8674073"
+          "nba_player_impact_1999.parquet": "c09429d2b5321d9011b16b08869390f8ce77897eeb9b578163baa0fb9522f7f0"
         },
         "cutoff": "1999-05-05",
         "game_ids": [
@@ -2066,7 +2066,7 @@
         "sha256": {
           "nba_possessions_2000.parquet": "ca20f82fbb4d58093c70eaea08326466cdb795cce28121a3c61f2deeab9f0dd6",
           "nba_schedule_2000.parquet": "204f35f70a161e76fc3c0d07ca0ad21eb556d18820db488b00cbbed7a45726ea",
-          "nba_player_impact_2000.parquet": "1df9760a9215ce446a8f860085a12d2e2c0a86592df453a2dc7ac229acbc4084"
+          "nba_player_impact_2000.parquet": "61b8825c3e85fc7eb3edd66f1db1b51710ef54015de1ccc9496d4e99bd923e9f"
         },
         "cutoff": "2000-04-19",
         "game_ids": [
@@ -3305,7 +3305,7 @@
         "sha256": {
           "nba_possessions_2001.parquet": "c1bd45fe19973d11acbe9e52f1139e38ac7b2bd290ab21521c7d2b852d26c4f7",
           "nba_schedule_2001.parquet": "606ce43d62e6b4e82c2cfd592c5dea892f5d0c9dad2d5f36b4a0cfde1dae58f0",
-          "nba_player_impact_2001.parquet": "4c445f92963a2fa6e287c58ba0bae57ecf0ba0ada97afdeecf1835c33fa1455e"
+          "nba_player_impact_2001.parquet": "dba07ca1fafc9710e030fa422c801e73b8925412f5434b5901fbd42c2c1b2feb"
         },
         "cutoff": "2001-04-18",
         "game_ids": [
@@ -4544,7 +4544,7 @@
         "sha256": {
           "nba_possessions_2002.parquet": "32a634f73e7df70c4a4ccb01544e4db5fb468cde938602a906e8b411c4e64522",
           "nba_schedule_2002.parquet": "628c44c26a2a2dff6de56d230529bf77b2a82e7ac664de0ca76ef8e171fd83f4",
-          "nba_player_impact_2002.parquet": "272ae5537b2a1a1778b506074117d186a41d7252a0aef6841c55c0c6788b356c"
+          "nba_player_impact_2002.parquet": "ad37fd58d9ab17533d9ab067517b5f09b2c7c0648967cbf4260fc88383623ae7"
         },
         "cutoff": "2002-04-17",
         "game_ids": [
@@ -5783,7 +5783,7 @@
         "sha256": {
           "nba_possessions_2003.parquet": "d834cce0e89f1649731dbfda8ff0d346cf073ca21cc18b8eee50cb168bdd5e65",
           "nba_schedule_2003.parquet": "dc9fc005085a350e12ee8eef14319566b68ffd31a5d8b133f30b8aa4a924be28",
-          "nba_player_impact_2003.parquet": "d636c192e2d0874a6e4298c9b04664c0f8899474ef246dcc4ab69071e19aff38"
+          "nba_player_impact_2003.parquet": "9085fea56a2eda310241f23aea2a15da646aeebab058fcd2748364cb40b6056e"
         },
         "cutoff": "2003-04-16",
         "game_ids": [
@@ -7033,7 +7033,7 @@
         "sha256": {
           "nba_possessions_2005.parquet": "8729aa35aa7e5691997afed61d9f42ac2d5e89e77b1ea1f17ba22d7bb8080a6a",
           "nba_schedule_2005.parquet": "0413fe9c54430d381da6a530319c86391309b612470dfac27baa49e643cadd72",
-          "nba_player_impact_2005.parquet": "c2cf2b6201a6b72c708a6ae0ee587fca0adcb0deeb35b0ca805535aae9c4e6b3"
+          "nba_player_impact_2005.parquet": "cd51b361ef3818838144c0240602b0794009d225ca7579eece4a129b4f0a5893"
         },
         "cutoff": "2005-04-20",
         "game_ids": [
@@ -8313,7 +8313,7 @@
         "sha256": {
           "nba_possessions_2006.parquet": "9ff18680e0f8d33dca3c7f1ce4208135933aaf4de4d0ac087eaedc3af6d5e29c",
           "nba_schedule_2006.parquet": "212e91cf7ce79aa7421fc5cf4f6e051f08ecc9d8af9b099afb5a240dbe24f975",
-          "nba_player_impact_2006.parquet": "f04573a86b018f8da9b6519ff81102b07f9651c139ea109be0b3c92dfd9465c7"
+          "nba_player_impact_2006.parquet": "833efea77c93cee7c844a644217842c59a539a7ffabea49b18658930b63d5b63"
         },
         "cutoff": "2006-04-19",
         "game_ids": [
@@ -9593,7 +9593,7 @@
         "sha256": {
           "nba_possessions_2007.parquet": "721c05a303ff2573a797ba7f67e34530e6429e26784f5341a94684411ad949a2",
           "nba_schedule_2007.parquet": "95349ee465b58823476267233942cc2e7c2341bb921a04af9d622291e85ccde9",
-          "nba_player_impact_2007.parquet": "05ac27bafb13cb4ccc8c970cbc126e60378f7adfc153afb4207320eff5fe5ace"
+          "nba_player_impact_2007.parquet": "db52ac6edc83bc457f5d21987a98ea19ab8ba1ccc15354a66e402eab6c644562"
         },
         "cutoff": "2007-04-18",
         "game_ids": [
@@ -10873,7 +10873,7 @@
         "sha256": {
           "nba_possessions_2008.parquet": "ac0a105af997b46d64b523bafb4717a81caff3b8a8403b413d948a5706e504ca",
           "nba_schedule_2008.parquet": "04c0dd321390d0af37b3e631281d2618fa0e22b048ded16504eabb6b827b8ab0",
-          "nba_player_impact_2008.parquet": "abad42a97c31d4e49e26687e9e97762ba86759d74de0aa39bd23e8d0cd7d152e"
+          "nba_player_impact_2008.parquet": "349ebcf7eafa05d26e866586cf8b65f0c83bdf7a21308a2093124475d3f2a598"
         },
         "cutoff": "2008-04-16",
         "game_ids": [
@@ -12153,7 +12153,7 @@
         "sha256": {
           "nba_possessions_2009.parquet": "c5cdf121c63296704a8d06f9ef9a4e221b8c5ce6478700c602e9e0be2cd00c47",
           "nba_schedule_2009.parquet": "7cc31e10d86f79389d9083f2d2a01ff23adf5a7910e89a98ecc8fda353d9db53",
-          "nba_player_impact_2009.parquet": "cd333704c5d0d59d2c155973351d41d086599a783c5fb7d082865afe0689feff"
+          "nba_player_impact_2009.parquet": "5ee814a681731af4b636146132b03f6965c71362b3e292279ddb03d0297c93e4"
         },
         "cutoff": "2009-04-15",
         "game_ids": [
@@ -13433,7 +13433,7 @@
         "sha256": {
           "nba_possessions_2010.parquet": "610709fa147fd95a1c5f8ca249b12af399f67a35ffc26f49fd224a80262af756",
           "nba_schedule_2010.parquet": "ba868bec7535d082cc93f43ae9a4678c5d4d6dd5e7e5599a79885dc42c7a89c6",
-          "nba_player_impact_2010.parquet": "0e614cebec61eb7712c6803878b5743eea593fdadf06f3fc8393609a09ca898b"
+          "nba_player_impact_2010.parquet": "1306fc46998bfcfe26eaae5fbb9b7b0cc7ddc802d2c1c5dc2cd5fe4a6990c9f8"
         },
         "cutoff": "2010-04-14",
         "game_ids": [
@@ -14713,7 +14713,7 @@
         "sha256": {
           "nba_possessions_2011.parquet": "9f3e613546ab758615c7a186ce37ea1e173ab08bb32869dfe59058bf12287f75",
           "nba_schedule_2011.parquet": "2d54101b85be037324df35801c5ab16f81a4e5dc61fa21104dc8689b5f30eb66",
-          "nba_player_impact_2011.parquet": "78c990d2ef248498c075b01bf20e770a249e7554c14c47c6ab521b92225f8b0a"
+          "nba_player_impact_2011.parquet": "0bca740475c7066473bda440521a85abde9b6527fe7299b59ad96ee1d8ff16e2"
         },
         "cutoff": "2011-04-13",
         "game_ids": [
@@ -15993,7 +15993,7 @@
         "sha256": {
           "nba_possessions_2012.parquet": "b7c487f4d9c3f8e00d544e68ce20ba0220b76efde3d3982366873d9c95736d9d",
           "nba_schedule_2012.parquet": "cbd0f6fd411fc2aa9e0c760822ad76e445f9f247dc189c0897edca0ba959e7cd",
-          "nba_player_impact_2012.parquet": "e09314f85d1555d1a236125ede9f2d539e2ee2963b0c7ed637c1dc6205bc3a62"
+          "nba_player_impact_2012.parquet": "e3ce6f94d74c0e072d02d171412f68c97ee1c7822c599de4f5158c31fe7020ce"
         },
         "cutoff": "2012-04-26",
         "game_ids": [
@@ -17033,7 +17033,7 @@
         "sha256": {
           "nba_possessions_2013.parquet": "8420b89f9b385f7ff94299064c6e62594d58d71739c70090d8e83faba7f26e08",
           "nba_schedule_2013.parquet": "12762a39722343aac7d89014e27dc362318cc185cda6d0285327675e8ad6ec72",
-          "nba_player_impact_2013.parquet": "7f18f47026142eb57c97d71b5941a7ed8d97918ce79e55331d842e06fa3631ef"
+          "nba_player_impact_2013.parquet": "54ed6a24a38e3b239cd9dfd30712347e240a711c59097879d5c087c2cf39c7e2"
         },
         "cutoff": "2013-04-17",
         "game_ids": [
@@ -18312,7 +18312,7 @@
         "sha256": {
           "nba_possessions_2014.parquet": "7994fc3b1eea870bd82e5725a9d039e19b42c11872f7e04b971ca14411f92f97",
           "nba_schedule_2014.parquet": "0753b1362fee052df1aaa7e29b76783994a91c1baa0430561cda1edc2b8d676c",
-          "nba_player_impact_2014.parquet": "7e4616951250b3b83e496795f24b14b7e7b7cf1a8b215dce0a73a69e38f95eec"
+          "nba_player_impact_2014.parquet": "51fe17e045d12ff5d2eeaf3d0053309d03332c463fef3a6bc82c4557748cebdd"
         },
         "cutoff": "2014-04-16",
         "game_ids": [
@@ -19592,7 +19592,7 @@
         "sha256": {
           "nba_possessions_2015.parquet": "4448926d7d05d756ef896efcb37e7aec7592ad3dcfc8430968d40a14d2aa67c7",
           "nba_schedule_2015.parquet": "e98792a763bc8d41f3b2ff1e111bc7e35a2cfe8e9b45134296cd053fe5581cb5",
-          "nba_player_impact_2015.parquet": "d145178cfc67ae37af5b74172162108f00e92ee3708b69b279b356bf97a881b3"
+          "nba_player_impact_2015.parquet": "6dbdff347549d9405f737009520db59d978a44a6ee993ad121f96c65bd32f2ee"
         },
         "cutoff": "2015-04-15",
         "game_ids": [
@@ -20872,7 +20872,7 @@
         "sha256": {
           "nba_possessions_2016.parquet": "b17d9de12e627f1d10ac75c75f9ca37fcecfcca4081cabe2806b5caf7461dbb9",
           "nba_schedule_2016.parquet": "6e366d4ea896e9a0536599274f6fc87ac05fe3be8115f3654f85a4e10bdf6631",
-          "nba_player_impact_2016.parquet": "64122390e731a83148a63d93d1feb8dd8a13a73ab2c893b1e3ec5fec48cdafb8"
+          "nba_player_impact_2016.parquet": "02ebadc58e2ea4dddc7d860d63a79574d0b9cd3652ba4573459b6c0ebe77a4b7"
         },
         "cutoff": "2016-04-13",
         "game_ids": [
@@ -22152,7 +22152,7 @@
         "sha256": {
           "nba_possessions_2017.parquet": "86b9a8e9063f2047a27124f1e1f91fe79ee167efbe97afeaa63cd77f049d02f8",
           "nba_schedule_2017.parquet": "62c8e10486569a41578d4eb79c32a213ca09813a51fea4088ddb7f2f9f3203f2",
-          "nba_player_impact_2017.parquet": "6dd186f613cab9688833fe96aff63b76c68c48d63cc2c9a979a12ed4e0ca362c"
+          "nba_player_impact_2017.parquet": "c6d43e1b8f6103e05cfdb3a2c585fee57c1fdfbd16090560e65f6b5b48bf2201"
         },
         "cutoff": "2017-04-12",
         "game_ids": [
@@ -23432,7 +23432,7 @@
         "sha256": {
           "nba_possessions_2018.parquet": "bc0fdfb20bdc913df6abdc06194185822f5d93a19b07d43f4dd89950a3c25a62",
           "nba_schedule_2018.parquet": "70742bfbe2c545aacc153a5f1d844c9b5a0531901e9aa9d7ab0d1f82598e742b",
-          "nba_player_impact_2018.parquet": "0bca8cc6f5fb15329e7b99fcdadfc580461964b14c37d253a3293f9233beac97"
+          "nba_player_impact_2018.parquet": "ecd4febd98f5f5c689eea9c7eb7ad97061d20be4ae054a1db2886e6b9c0d60f7"
         },
         "cutoff": "2018-04-11",
         "game_ids": [
@@ -24712,7 +24712,7 @@
         "sha256": {
           "nba_possessions_2019.parquet": "e934b26b99083ff80fc130474c42ccaae368d27a5967d89e91dec7d08d60e9eb",
           "nba_schedule_2019.parquet": "4a52937033b35eb9e3f9797199c32ba51918a01d58ccd430bde9b0401e87ea70",
-          "nba_player_impact_2019.parquet": "99e46277498cd60ff5c60fa7b3b554902e7e27aa4c5e0d6a33cadf005f09028d"
+          "nba_player_impact_2019.parquet": "3c5c488a74fd1662f4e1bc790c5f0d352740dc633fdc799316cd49c584760f0c"
         },
         "cutoff": "2019-04-10",
         "game_ids": [
@@ -25992,7 +25992,7 @@
         "sha256": {
           "nba_possessions_2020.parquet": "2d69d68e1ba3a93afe34275491ea028f2515627ffe68f0b85abf83bc3862a384",
           "nba_schedule_2020.parquet": "50990c8de9eb1074fa1b9538ce229350af56802899be7d4bfa5a4b94153da0a0",
-          "nba_player_impact_2020.parquet": "fdf95c58bfe167e275c18db191727999ad4c361bac94ac4ee4fd2f97e827539b"
+          "nba_player_impact_2020.parquet": "1c91d6626d06199d470b56cc608dfdda85dd4674869f0563ee4fd1990db719fb"
         },
         "cutoff": "2020-08-14",
         "game_ids": [
@@ -27101,7 +27101,7 @@
         "sha256": {
           "nba_possessions_2021.parquet": "ebd4ad29a9fb6bbdc5c93ad03d003a444812fc37a59dd49492d8240cf451543c",
           "nba_schedule_2021.parquet": "8c4b838eada98de81355099f6b6d31fb98636499be9018b102f878629f560604",
-          "nba_player_impact_2021.parquet": "f51c9785d4238ae69a0923d11da734bf1c2c8df536e74b49020e669156e013de"
+          "nba_player_impact_2021.parquet": "1a5a0167e0c3f49001232358568d7b248b81da7b309224ce792988abf09300d8"
         },
         "cutoff": "2021-05-16",
         "game_ids": [
@@ -28231,7 +28231,7 @@
         "sha256": {
           "nba_possessions_2022.parquet": "f4dc33d0e5fae826c74bbfe85bfbc9c2bd7dacda8d0e8bde5dddd8a6ca532f49",
           "nba_schedule_2022.parquet": "c80ef027f702345db8c0ec786252974f0e2fcbcf49bc65bcda4d3c58eed83b7a",
-          "nba_player_impact_2022.parquet": "15b3d51e6a3fee324299d3e08a730540226eb1de9cae4f7afb955a10dd11ba00"
+          "nba_player_impact_2022.parquet": "53c2a660fccb8fcbdd98037ad2493c0c0c8677854f1b0a475e48e7770767b786"
         },
         "cutoff": "2022-04-10",
         "game_ids": [
@@ -29511,7 +29511,7 @@
         "sha256": {
           "nba_possessions_2023.parquet": "2ef88d15011011ba417ef9030efd91311a79b806508662870147b63bb6449f94",
           "nba_schedule_2023.parquet": "51c97f7c4010969e1e5b96c47f073c9750b58beaf054da5220add60bf5465b67",
-          "nba_player_impact_2023.parquet": "37932d67869993e7e53b1dbc6499c87f247cc4ba2f5b13edbd30fdcc0e9827c3"
+          "nba_player_impact_2023.parquet": "12d0dd34e485bad6479adf34c96df1e5ef2e322466e13b392da03bc343a7d626"
         },
         "cutoff": "2023-04-09",
         "game_ids": [
@@ -30791,7 +30791,7 @@
         "sha256": {
           "nba_possessions_2024.parquet": "2ee739d19a8c6d933020a206a58c53b66cb49ab3de57312ad45716303e473e33",
           "nba_schedule_2024.parquet": "a12b6b1ae6195c44e13d04c74a321bf9905e7f0bec6bba111be6bdc8e93c7f69",
-          "nba_player_impact_2024.parquet": "6d5a19e438059b0e1d205323b21db3f04f48e590d391407c939abeacd5276533"
+          "nba_player_impact_2024.parquet": "3d515aa5e297c6a525ff53449f07465a915edae195d7b3c8c263d431abab6863"
         },
         "cutoff": "2024-04-14",
         "game_ids": [
@@ -32071,7 +32071,7 @@
         "sha256": {
           "nba_possessions_2025.parquet": "cef5d65164d898e64958951bb8309f90cada61eada3e6eec2c4a2baaeea6a572",
           "nba_schedule_2025.parquet": "1e3962fe76d78e13d8a693836b5b126d3f33ce720001624a11b6034855a34cab",
-          "nba_player_impact_2025.parquet": "aa7835ae0a53c710b8b4106663d7bf3866dbcc8e3e25f024c0509298354f8390"
+          "nba_player_impact_2025.parquet": "48e7e6b6b1805525391c491374c0675d081864547d45f87101060eb75e1eaca9"
         },
         "cutoff": "2025-04-13",
         "game_ids": [
@@ -33351,7 +33351,7 @@
         "sha256": {
           "nba_possessions_2026.parquet": "8e147fa9b57d1016df807eda83a082292d8d0fa47808785df105e9baf3884d05",
           "nba_schedule_2026.parquet": "a2bde9086d80d57bd00eef166264963f231a321ad381814d831833741828e3c3",
-          "nba_player_impact_2026.parquet": "1a391197d9a1ab6305f89029764c14f47d5c771dcfa9ce88de54ab0341b994c8"
+          "nba_player_impact_2026.parquet": "fc7ecbd5035bad49734fec8519622530a7cdd376465ba4c0fbd9ac2d0b4fddae"
         },
         "cutoff": "2026-04-12",
         "game_ids": [
@@ -34630,7 +34630,7 @@
         "sha256": {
           "nba_possessions_2027.parquet": "20c60740c427382a7c5ee6d1f26d2ee8fe748d22ddc44991c57cfbbafe36b649",
           "nba_schedule_2027.parquet": "5b1dfcb1b289667e1c56a92b880377bf88c882ac871cdfd61e81537a1c737e8d",
-          "nba_player_impact_2027.parquet": "13c711fc460b27f20f4b640de1d9f042bb01633883dca4e861b5e55ae19d90a4"
+          "nba_player_impact_2027.parquet": "cf3c9d00fec2715dd9e0e60927f92e24415010a8145c3e27f180e3f278b1c6a0"
         },
         "cutoff": "2026-12-23",
         "game_ids": [
