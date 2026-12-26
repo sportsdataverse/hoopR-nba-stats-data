@@ -110,6 +110,23 @@ def pbp_action_count(payload: Any, game_id: str = "") -> int:
     return len(actions)
 
 
+def _played_box(box_raw: dict[str, Any]) -> dict[str, Any]:
+    """*box_raw* without the players who have no minutes and didn't start.
+
+    The lineup engine names substitutes by surname, so a teammate who sat out would make a
+    surname two players share unreadable (0011700003: Lou Williams played, C.J. Williams didn't).
+    """
+    box = dict(box_raw["boxScoreTraditional"])
+    for side in ("homeTeam", "awayTeam"):
+        box[side] = {
+            **box[side],
+            "players": [
+                p for p in box[side]["players"] if p["statistics"].get("minutes") or p.get("position")
+            ],
+        }
+    return {**box_raw, "boxScoreTraditional": box}
+
+
 def _quarter_box_oncourt(
     enh: pl.DataFrame,
     periods: dict[int, Any],
@@ -159,7 +176,7 @@ def _quarter_box_oncourt(
     # The full-game box is the only source that names a substitute who comes in late and
     # records nothing; without it his spot stays empty to the end of the period.
     oc = players_on_court_from_quarter_boxscores(
-        enh, periods, box_raw, home_team_id=home_team_id, away_team_id=away_team_id
+        enh, periods, _played_box(box_raw), home_team_id=home_team_id, away_team_id=away_team_id
     )
     return oc, "quarter_box"
 

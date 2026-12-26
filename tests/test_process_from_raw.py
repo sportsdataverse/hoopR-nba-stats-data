@@ -67,6 +67,16 @@ def test_quarter_box_names_a_late_substitute_who_records_nothing():
     assert dict(full.iter_rows()) == {1610612766: 121, 1610612760: 109}  # CHA, OKC
 
 
+def test_played_box_drops_only_the_players_who_sat_out():
+    box = from_raw._load_raw_json(_ROOT, "boxv3", "0022600384")
+    players = {p["personId"]: p for t in ("homeTeam", "awayTeam") for p in box["boxScoreTraditional"][t]["players"]}
+    kept = from_raw._played_box(box)["boxScoreTraditional"]
+    kept_ids = {p["personId"] for t in ("homeTeam", "awayTeam") for p in kept[t]["players"]}
+    sat_out = {pid for pid, p in players.items() if p["comment"]}
+    assert sat_out and kept_ids == players.keys() - sat_out
+    assert 1642964 in kept_ids  # Barnhizer played 1:13 and recorded nothing
+
+
 def test_process_falls_back_when_upstream_symbol_absent(monkeypatch):
     # The real upstream now ships players_on_court_from_quarter_boxscores, so the
     # live path (test above) can no longer reach the ImportError branch. Simulate
