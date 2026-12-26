@@ -48,6 +48,35 @@ def test_process_uses_quarter_box_source():
     assert pg.possessions["lineup_source"].unique().to_list() == ["quarter_box"]
 
 
+def test_quarter_box_names_a_late_substitute_who_records_nothing():
+    # Oklahoma City at Charlotte: the rotation capture is malformed and rejected, so the period boxes are used.
+    # Barnhizer comes in with 1:13 left and records nothing, so only the full-game box names him. Without it his
+    # spot was empty for the last 15 rows and the lineups came up 2 points short of Charlotte's 121-109 win (ACC-2026-0223).
+    pg = process_game(_ROOT, "0022600384")
+    assert pg.possessions["lineup_source"].unique().to_list() == ["quarter_box"]
+
+    slots = [f"{side}_player_{i}" for side in ("home", "away") for i in range(1, 6)]
+    assert pg.lineups.select(pl.sum_horizontal(pl.col(slots).null_count())).item() == 0
+    away = pl.concat_list([f"away_player_{i}" for i in range(1, 6)])
+    barnhizer = pg.lineups.filter(away.list.contains(1642964))
+    assert barnhizer["order_index"].max() == pg.lineups["order_index"].max()
+    assert pg.lineups.sort("order_index").tail(15).select(away.list.contains(1642964).all()).item()
+
+    five = [f"off_player_{i}" for i in range(1, 6)]
+    full = pg.possessions.drop_nulls(five).group_by("offense_team_id").agg(pl.col("points").sum())
+    assert dict(full.iter_rows()) == {1610612766: 121, 1610612760: 109}  # CHA, OKC
+
+
+def test_played_box_drops_only_the_players_who_sat_out():
+    box = from_raw._load_raw_json(_ROOT, "boxv3", "0022600384")
+    players = {p["personId"]: p for t in ("homeTeam", "awayTeam") for p in box["boxScoreTraditional"][t]["players"]}
+    kept = from_raw._played_box(box)["boxScoreTraditional"]
+    kept_ids = {p["personId"] for t in ("homeTeam", "awayTeam") for p in kept[t]["players"]}
+    sat_out = {pid for pid, p in players.items() if p["comment"]}
+    assert sat_out and kept_ids == players.keys() - sat_out
+    assert 1642964 in kept_ids  # Barnhizer played 1:13 and recorded nothing
+
+
 def test_process_falls_back_when_upstream_symbol_absent(monkeypatch):
     # The real upstream now ships players_on_court_from_quarter_boxscores, so the
     # live path (test above) can no longer reach the ImportError branch. Simulate
