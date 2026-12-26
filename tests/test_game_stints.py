@@ -233,10 +233,6 @@ def test_a_period_nobody_played_is_dropped(built):
     ghost = game_stints.unplayed_periods(pbp)
     assert ghost.rows() == [("0021500916", 5)]
     assert game_stints.unplayed_periods(built.pbp).is_empty()
-    extra = built.pbp.filter(pl.col("game_id") == "0022500400").head(1)
-    blank = extra.with_columns(
-        period=pl.lit(5, extra["period"].dtype), person_id=0 * pl.col("person_id")
-    )
     stints = built.tables[STINTS]
     row = stints.filter(pl.col("game_id") == "0022500400").head(1)
     row = row.with_columns(
@@ -245,7 +241,6 @@ def test_a_period_nobody_played_is_dropped(built):
     with pytest.raises(ValueError, match="stints in a period nobody played: .*0022500400"):
         _check(
             built,
-            pbp=pl.concat([built.pbp, blank]),
             **_with(built, STINTS, pl.concat([stints, row])),
         )
 

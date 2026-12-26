@@ -212,7 +212,8 @@ def check_season(
                 f"{tag} has {len(extra)} games that are not finished games: {extra[:5]}"
             )
 
-    ghost = tables[STINTS].join(unplayed_periods(pbp), on=["game_id", "period"], how="semi")
+    played = pbp.filter(pl.col("person_id") > 0).select("game_id", "period").unique()
+    ghost = tables[STINTS].join(played, on=["game_id", "period"], how="anti")
     if ghost.height:
         problems.append(
             f"{STINTS} has stints in a period nobody played: {sorted(set(ghost['game_id']))[:5]}"
