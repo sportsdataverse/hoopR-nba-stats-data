@@ -567,3 +567,21 @@ def test_gleague_defaults_to_2010(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(vb, "build_season", fake)
     assert vb.main(["--league", "20", "-e", "2011", "--raw-root", str(tmp_path)]) == 0
     assert seen == [(2010, "20"), (2011, "20")]
+
+
+def test_gleague_season_without_a_schedule_fails_and_is_built_once_it_arrives(
+    tmp_path: Path,
+) -> None:
+    root, staging = _gleague_store(tmp_path / "raw"), tmp_path / "staging"
+    capture = root / "nbagl_stats/json/scheduleleaguev2/2025.json"
+    saved = capture.read_bytes()
+    capture.unlink()
+    args = ["--league", "20", "-s", "2025", "-e", "2025", "--raw-root", str(root)]
+    args += ["--staging", str(staging), "--cache-dir", str(tmp_path / "cache")]
+    assert vb.main(args) == 1
+    assert not staging.exists() or not list(staging.iterdir())
+
+    capture.write_bytes(saved)
+    assert vb.main(args) == 0
+    summary = vb.read_summary(staging, 2025, "20")
+    assert summary is not None and summary["games_processed"] == 1

@@ -519,6 +519,9 @@ def build_season(
     Returns:
         The season's build summary (also written beside the parquets), including
         ``cache_key``, ``sdv_pinned``, ``cache_hits`` and ``cache_misses``.
+
+    Raises:
+        FileNotFoundError: The G League schedule capture is missing or lists no game.
     """
     ident = sdv_identity() if identity is None else identity
     key = cache_key(ident)
@@ -549,6 +552,12 @@ def build_season(
         sched = season_schedule(raw_root, season_end)
     else:
         sched = schedule_from_league_schedule(raw_root, season_end, league)
+        if sched.is_empty():
+            # its only schedule source: staging four empty files as "built" would skip the season
+            # for good once the capture arrives
+            raise FileNotFoundError(
+                f"no games in {store_root(raw_root, league)}/scheduleleaguev2/{season_end}.json"
+            )
     game_ids = sched["game_id"].to_list()
 
     processed: list[ProcessedGame] = []
