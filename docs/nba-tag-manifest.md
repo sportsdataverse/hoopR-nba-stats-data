@@ -133,6 +133,11 @@ Measured 2026-09-02 against the committed raw store, offline:
 _Since then: the season totals publish to `nba_stats_hustle` (`hustle_cli`) and the games to
 `nba_stats_game_hustle` (reshape stage 31)._
 
+### Rotations
+
+`gamerotation` landed by game for 2016-2027 (END) and is reshape stage 32, tag
+`nba_stats_game_rotations`.
+
 `leaguehustlestatsplayer` / `leaguehustlestatsteam` / `hustlestatsboxscore` have
 **no raw directory at all** — they are a scrape, not a compile, and are the one
 NBA family in this bucket that cannot be built from what we hold. See the design

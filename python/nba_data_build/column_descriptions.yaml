@@ -1075,6 +1075,24 @@ box_out_player_team_rebs: >-
   Rebounds the player's team secured on the player's box-outs.
 box_out_player_rebs: >-
   Rebounds the player secured off their own box-outs.
+# --- game_rotations (gamerotation, stage 32) ------------------------------------
+player_first: >-
+  Player's first name.
+player_last: >-
+  Player's last name.
+in_time_real: >-
+  When the player came on, in tenths of a second of game time since the tip: a
+  quarter is 7,200, regulation ends at 28,800 and each overtime adds 3,000.
+out_time_real: >-
+  When the player went off, on the same clock as in_time_real.
+player_pts: >-
+  Points the player scored during the stint.
+pt_diff: >-
+  The player's team's points minus the opponent's during the stint.
+rotation_complete: >-
+  Whether the team's stints in that game account for five players from the tip to the
+  final buzzer. Leave a team's game out of minutes, points or lineups when it is false:
+  the source's stints are missing, inverted or wrong.
 minutes: >-
   Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in
   `gravity` and `leverage`, per game.

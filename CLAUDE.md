@@ -188,6 +188,18 @@ the rest of the `boxscore*v2` family. Four things to keep:
   contested shot (nine 2018-19 games). Per-game sums do not match the season totals exactly, on the
   league's side: files downloaded again equal the saved ones (NM-0625). Don't chase the gap.
 
+**`gamerotation` is stage 32, `game_rotations`** (tag `nba_stats_game_rotations`, END years, floor
+2016; before that upstream answers empty for most games). One row per (game, player, stint), both
+teams' result sets bound with `side`. Clocks are TENTHS of a second of game time. Three things to keep:
+
+- **Upstream serves 131 of 29,239 team games broken** (stints missing, inverted, or other players').
+  Rows are kept as served and `rotation_complete` is false on them. The test is that the stints add up
+  to five players for a real game length; a sweep for five on the floor at every moment flags the same
+  131, so don't add one. Only 0022600009 and 0022600142 pass it and still miss the box score minutes.
+- It is part of the daily compile, and `--publish` creates a missing tag: merging a new dataset
+  publishes its current season on the next run. Past seasons need a dispatch.
+- The lineup builds read the raw files themselves (`process/from_raw.py`), not this table.
+
 **`rolling_windows` is stage 17, derived from the committed `shots` tree** (F3b-T2,
 2026-10-01). sdv-py's `shot_events` + `rolling_windows`: every shooter's last 50 /
 200 field-goal (`fga`) and three-point (`fg3a`) attempts against the window before,
@@ -601,7 +613,8 @@ is a valid cadence but must be stated explicitly.
   not the data fetch. Without secrets, calls go direct and eventually 429.
 - Workflow `.github/workflows/daily_nba_stats.yml`: cron `0 7 UTC` gated to in-season
   windows (Oct 18-31, Nov-Dec, Jan-Jun, full-July tail); `workflow_dispatch` takes
-  `start_year`/`end_year`/`rescrape`. Invokes `scripts/daily_nba_stats_python_processor.sh` (the R scraper driver was deleted at the Python cutover).
+  `start_year`/`end_year` and `datasets` (keys separated by spaces; default every dataset, so name
+  the key when publishing one table's past seasons). Invokes `scripts/daily_nba_stats_python_processor.sh` (the R scraper driver was deleted at the Python cutover).
 - `R/utils.R` top wipes globals then `library()`s everything — keep scripts as separate
   `Rscript` invocations, never `source()` one from another in a live session.
 
@@ -639,6 +652,7 @@ is a valid cadence but must be stated explicitly.
 | [`python/nba_stats_29_game_report_moments_creation.py`](python/nba_stats_29_game_report_moments_creation.py) | [`game_report_moments`](docs/datasets/game_report_moments.md) | [`nba_stats_game_report_moments`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_report_moments) | 2026-12-16 |
 | [`python/nba_stats_30_team_strength_creation.py`](python/nba_stats_30_team_strength_creation.py) | [`team_strength`](docs/datasets/team_strength.md) | [`nba_stats_team_strength`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_strength) | — |
 | [`python/nba_stats_31_game_hustle_creation.py`](python/nba_stats_31_game_hustle_creation.py) | [`game_hustle`](docs/datasets/game_hustle.md) | [`nba_stats_game_hustle`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_hustle) | — |
+| [`python/nba_stats_32_game_rotations_creation.py`](python/nba_stats_32_game_rotations_creation.py) | [`game_rotations`](docs/datasets/game_rotations.md) | [`nba_stats_game_rotations`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_rotations) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`schedule_master`](docs/datasets/schedule_master.md) | `nba_stats/nba_stats_schedule_master.parquet` (committed) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`games_in_data_repo`](docs/datasets/games_in_data_repo.md) | `nba_stats/nba_stats_games_in_data_repo.parquet` (committed) | — |
 <!-- END GENERATED: datasets -->
