@@ -205,3 +205,20 @@ def test_the_workflow_is_by_hand_and_dry_by_default():
     assert doc[True]["workflow_dispatch"]["inputs"]["dry_run"]["default"] is True
     build = doc["jobs"]["game_stints"]["steps"][-1]["run"]
     assert 'if [ "$DRY_RUN" = "false" ]; then MODE=--publish; else MODE=--dry-run; fi' in build
+
+
+def test_a_game_without_a_clock_is_only_left_out_of_all_star_weekend(built):
+    pbp = pl.read_parquet(FIXTURE / "no_clock_play_by_play.parquet")
+    schedule = pl.read_parquet(FIXTURE / "no_clock_schedule.parquet")
+    assert game_stints.untimed_games(pbp, schedule) == ["0032300004", "0032400004"]
+    assert game_stints.untimed_games(built.pbp, built.schedule) == []
+    with pytest.raises(ValueError, match="without a game clock: .*0032300004.* \\(2\\)"):
+        game_stints.untimed_games(pbp, schedule.with_columns(season_type=pl.lit("regular-season")))
+
+
+def test_stint_seconds_that_no_clock_allows_fail(built):
+    stints = built.tables[STINTS]
+    with pytest.raises(ValueError, match="stints with negative seconds"):
+        _check(built, **_with(built, STINTS, stints.with_columns(-pl.col("seconds"))))
+    with pytest.raises(ValueError, match="more seconds in a period than its clock.*0022500400"):
+        _check(built, **_with(built, STINTS, stints.with_columns(pl.col("seconds") + 5)))

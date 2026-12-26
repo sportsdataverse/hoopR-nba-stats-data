@@ -2,7 +2,7 @@ name: NBA stints, lineup units and on/off (by hand)
 
 # Builds nba_game_stints, nba_game_units and nba_game_on_off (one file per season END year on each of
 # the three release tags) with `nba_model_publish game-stints`. Started by hand only, and a dry run
-# unless `dry_run` is unticked: the tags do not exist yet, so the first publish is the owner's call.
+# unless `dry_run` is unticked. The first publish was approved by the owner on 2026-12-26.
 #
 # No stats.nba.com calls: the inputs are the published play-by-play, lineups, possessions and schedule.
 # Every season is built and checked before anything is uploaded, and one failed check stops the run
@@ -57,6 +57,15 @@ jobs:
 
       - name: Sync deps
         run: uv sync --frozen
+
+      # Newer than the lock, for this job only: sportsdataverse-py #2072 gives a period the length its
+      # game's clock shows. The lock stays where it is, because the same package builds the nightly
+      # possessions and ratings, and moving it would shift them against the published past seasons.
+      # Delete this step once the lock is at or past this commit. Each card names the commit used.
+      - name: Install the sportsdataverse this job needs
+        run: >-
+          uv pip install --no-deps
+          "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@b492df8a7896d60dfb038fb2c891e93c0b640dba"
 
       # NBA seasons are END years and roll over in October.
       - name: Resolve seasons
