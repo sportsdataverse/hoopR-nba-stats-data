@@ -1,0 +1,304 @@
+name: Rebuild finished NBA seasons (by hand)
+
+# Rebuilds the v3 play-by-play, possessions and per-game lineups of finished seasons from
+# hoopR-nba-stats-raw, publishes them and commits the parquet copies. By hand only, and a dry run
+# unless `dry_run` is unticked. Replacing published files needs the owner's yes each time.
+# The season in progress belongs to scripts/nightly_nba_season_refresh.sh.
+#
+# Nothing is uploaded until every season asked for has built, passed the v3 gate and matched
+# ops/v3_rebuild_fingerprints.json, the record of the test build that was reviewed. So a changed raw
+# capture or builder stops the run instead of publishing something unseen.
+# No stats.nba.com calls.
+
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'END year (2015 = 2014-15) or an inclusive range such as 1997:2026'
+        required: true
+        type: string
+      dry_run:
+        description: 'Build, check and compare without publishing'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.repository }}-v3-rebuild
+  cancel-in-progress: false   # a cancelled run can leave a release tag half-uploaded
+# Not covered by the droplet's season lock: don't run run_v3_cutover.sh by hand meanwhile.
+
+permissions:
+  contents: read
+
+env:
+  PYTHONPATH: python
+  POLARS_MAX_THREADS: '2'
+  # Not the schedule: its rebuild is fingerprinted, but only republish_schedule.yml replaces it.
+  FAMILIES: play_by_play,possessions,lineups
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      seasons: ${{ steps.seasons.outputs.seasons }}
+      raw: ${{ steps.raw.outputs.sha }}
+    steps:
+      # A real run publishes reviewed code only.
+      - name: Only main can publish
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::dry_run=false runs from main only"
+          exit 1
+
+      - name: List the seasons
+        id: seasons
+        env:
+          # Through env, never inline: an input in `run:` is a shell injection.
+          SEASONS: ${{ inputs.seasons }}
+        run: |
+          [[ "$SEASONS" =~ ^([0-9]{4})(:([0-9]{4}))?$ ]] || { echo "::error::seasons must be YYYY or YYYY:YYYY"; exit 1; }
+          FIRST="${BASH_REMATCH[1]}"; LAST="${BASH_REMATCH[3]:-$FIRST}"
+          CURRENT=$(date -u +%Y); [ "$(date -u +%-m)" -ge 10 ] && CURRENT=$((CURRENT + 1))
+          if [ "$FIRST" -lt 1997 ] || [ "$FIRST" -gt "$LAST" ] || [ "$LAST" -ge "$CURRENT" ]; then
+            echo "::error::finished seasons only: 1997 to $((CURRENT - 1))"; exit 1
+          fi
+          echo "seasons=[$(seq -s, "$FIRST" "$LAST")]" >> "$GITHUB_OUTPUT"
+
+      # One raw commit for the whole run, so the gate can't change its mind between build and upload.
+      - name: Fix the raw store's commit
+        id: raw
+        run: |
+          SHA=$(git ls-remote https://github.com/sportsdataverse/hoopR-nba-stats-raw refs/heads/main | cut -f1)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no raw commit"; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        season: ${{ fromJSON(needs.plan.outputs.seasons) }}
+    env:
+      SEASON: ${{ matrix.season }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            ops
+            archive/nba_stats_pbp_v2/play_by_play_v2_${{ matrix.season }}.parquet
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/checkout@v6
+        with:
+          repository: sportsdataverse/hoopR-nba-stats-raw
+          ref: ${{ needs.plan.outputs.raw }}
+          path: raw
+          filter: blob:none
+          sparse-checkout: |
+            nba_stats/json/playbyplayv3/${{ matrix.season }}/
+            nba_stats/json/boxscoretraditionalv3/${{ matrix.season }}/
+            nba_stats/json/boxscoretraditionalv3_period/${{ matrix.season }}/
+            nba_stats/json/gamerotation/${{ matrix.season }}/
+            nba_stats/json/leaguegamelog/${{ matrix.season }}/
+            nba_stats/json/scheduleleaguev2/${{ matrix.season }}.json
+          sparse-checkout-cone-mode: false
+
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --frozen
+
+      # The reviewed build's sportsdataverse, not the lock's: the lock also builds the nightly
+      # files, so it moves on its own schedule.
+      - name: Install the sportsdataverse of the reviewed build
+        run: |
+          SHA=$(jq -r .sportsdataverse ops/v3_rebuild_fingerprints.json)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit in the record"; exit 1; }
+          uv pip install --no-deps \
+            "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@$SHA"
+
+      - name: Build the season
+        run: |
+          uv run --no-sync python -m nba_data_build.v3_backfill -s "$SEASON" -e "$SEASON" \
+            --raw-root raw --staging v3_staging --cache-dir "$RUNNER_TEMP/cache" --rebuild
+
+      - name: Compare with the reviewed build
+        run: |
+          uv run --no-sync python -m nba_data_build.v3_fingerprint -s "$SEASON" -e "$SEASON" \
+            --staging v3_staging --expect ops/v3_rebuild_fingerprints.json
+
+      # Runs the v3 gate, writes the rds and csv.gz, and stops on any finding that
+      # ops/v3_cutover_allowlist.txt does not explain.
+      - name: Gate it and plan the upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --no-sync python -m nba_data_build.v3_cutover -s "$SEASON" -e "$SEASON" \
+            --families "$FAMILIES" --raw-root raw --staging v3_staging --no-readme --allow-unlocked-sdv \
+            --allow-diff-file ops/v3_cutover_allowlist.txt --manifest "$RUNNER_TEMP/manifest.md"
+          cat "$RUNNER_TEMP/manifest.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: v3-${{ matrix.season }}
+          path: v3_staging
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    # Only after every season built, matched and passed: one bad season publishes none.
+    needs: [plan, build]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120   # up to an hour of it waiting for the request limit
+    strategy:
+      # Cancelling a sibling mid-upload would leave its season half old, half new.
+      fail-fast: false
+      max-parallel: 2   # uploads share the organization's GitHub request limit
+      matrix:
+        season: ${{ fromJSON(needs.plan.outputs.seasons) }}
+    env:
+      SEASON: ${{ matrix.season }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            python
+            ops
+            archive/nba_stats_pbp_v2/play_by_play_v2_${{ matrix.season }}.parquet
+            pyproject.toml
+            uv.lock
+          sparse-checkout-cone-mode: false
+
+      # The gate runs again right before the upload, and it reads the raw play-by-play list.
+      - uses: actions/checkout@v6
+        with:
+          repository: sportsdataverse/hoopR-nba-stats-raw
+          ref: ${{ needs.plan.outputs.raw }}
+          path: raw
+          filter: blob:none
+          sparse-checkout: |
+            nba_stats/json/playbyplayv3/${{ matrix.season }}/
+            nba_stats/json/leaguegamelog/${{ matrix.season }}/
+            nba_stats/json/scheduleleaguev2/${{ matrix.season }}.json
+          sparse-checkout-cone-mode: false
+
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          python-version: '3.12'
+          cache-dependency-glob: uv.lock
+
+      - run: uv sync --frozen
+
+      # The reviewed build's sportsdataverse, not the lock's: the lock also builds the nightly
+      # files, so it moves on its own schedule.
+      - name: Install the sportsdataverse of the reviewed build
+        run: |
+          SHA=$(jq -r .sportsdataverse ops/v3_rebuild_fingerprints.json)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit in the record"; exit 1; }
+          uv pip install --no-deps \
+            "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@$SHA"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: v3-${{ matrix.season }}
+          path: v3_staging
+
+      # Unpacking gives every file a new time, and the cutover writes the rds and csv.gz again
+      # when they look older than their parquet. They were made from it in the build job.
+      - run: touch v3_staging/_release_build/*.rds v3_staging/_release_build/*.csv.gz
+
+      # After a failed upload, use "Re-run failed jobs": the first attempt's copy is the one to go back to.
+      - name: Keep the published files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p backup
+          for TAG in nba_stats_pbp nba_stats_possessions nba_stats_game_lineups; do
+            gh release download "$TAG" --repo sportsdataverse/sportsdataverse-data \
+              --pattern "nba_*_${SEASON}.*" --dir backup
+          done
+          ls backup
+          # three tables in three formats; a retry may find one missing
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then test "$(ls backup | wc -l)" -eq 9; fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: before-${{ matrix.season }}-attempt-${{ github.run_attempt }}
+          path: backup
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
+        run: |
+          # Every publish job of the organization shares one hourly limit, and replacing a file deletes
+          # the old one first: start a season (about 60 requests) only with room to finish it.
+          until LEFT=$(gh api rate_limit --jq .resources.core.remaining) && [ "$LEFT" -ge 500 ]; do
+            echo "requests left: ${LEFT:-unknown}, waiting"; sleep 60
+          done
+          echo "requests left: $LEFT"
+          uv run --no-sync python -m nba_data_build.v3_fingerprint -s "$SEASON" -e "$SEASON" \
+            --staging v3_staging --expect ops/v3_rebuild_fingerprints.json
+          uv run --no-sync python -m nba_data_build.v3_cutover -s "$SEASON" -e "$SEASON" \
+            --families "$FAMILIES" --raw-root raw --staging v3_staging --no-readme --allow-unlocked-sdv \
+            --allow-diff-file ops/v3_cutover_allowlist.txt --manifest "$RUNNER_TEMP/manifest.md" \
+            --verify-download --execute
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: published-${{ matrix.season }}
+          path: v3_staging/nba_*_${{ matrix.season }}.parquet
+          retention-days: 7
+          if-no-files-found: error
+
+  commit:
+    # The tree carries the parquet of every published season, so the seasons that did go out are
+    # committed even when another failed.
+    needs: [plan, publish]
+    if: ${{ !cancelled() && !inputs.dry_run && needs.publish.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            scripts
+            nba_stats/pbp/parquet
+            nba_stats/possessions/parquet
+            nba_stats/game_lineups/parquet
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: published-*
+          path: built
+          merge-multiple: true
+
+      - name: Commit the parquet copies
+        env:
+          SEASONS: ${{ inputs.seasons }}
+        run: |
+          git config user.name "Github Action"
+          git config user.email "action@github.com"
+          source scripts/_commit.sh
+          for PAIR in play_by_play:pbp possessions:possessions lineups:game_lineups; do
+            DIR="nba_stats/${PAIR#*:}/parquet"
+            cp built/nba_"${PAIR%%:*}"_*.parquet "$DIR/"
+          done
+          FIRST="${SEASONS%%:*}"; LAST="${SEASONS##*:}"
+          sdv_commit_push "NBA v3 Rebuild (Start: ${FIRST} End: ${LAST})" \
+            nba_stats/pbp/parquet nba_stats/possessions/parquet nba_stats/game_lineups/parquet

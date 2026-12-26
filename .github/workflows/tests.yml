@@ -35,6 +35,7 @@ jobs:
             .github
             README.md
             CLAUDE.md
+            ops/v3_rebuild_fingerprints.json
             nba_stats/player_impact/blocked_seasons.json
             pyproject.toml
             uv.lock
