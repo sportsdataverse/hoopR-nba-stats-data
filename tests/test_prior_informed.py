@@ -141,6 +141,39 @@ def test_current_impact_build(data, models, tmp_path):
     assert not set(P.UNVALIDATED_COLUMNS) & set(out.columns)
 
 
+def _league_average(out, poss, side):
+    """Per date: the ratings averaged over the possessions of the 365 days before it, counted here by hand."""
+    cols = [f"{side}_player_{i}" for i in range(1, 6)]
+    rate = {"off": "o_current_impact", "def": "d_current_impact"}[side]
+    got = {}
+    for (day,), rated in out.group_by("as_of"):
+        window = pl.col("game_date").is_between(day - dt.timedelta(days=365), day, closed="left")
+        on = poss.filter(window).unpivot(on=cols, value_name="player_id").group_by("player_id").len()
+        f = rated.join(on, on="player_id")
+        got[day] = (f[rate] * f["len"]).sum() / f["len"].sum()
+    return got
+
+
+def test_current_impact_zero_is_the_league_average_on_every_date(data, models, tmp_path, monkeypatch):
+    """Opening night, weekly dates, the latest game day (its own prior) and the day after it."""
+    out = pl.read_parquet(_build(data, models, tmp_path / "a")[0]["path"])
+    monkeypatch.setattr(P, "center_current_impact", lambda ratings, possessions: ratings)
+    raw = pl.read_parquet(_build(data, models, tmp_path / "b")[0]["path"])
+    for side in ("off", "def"):
+        got = _league_average(out, data["poss"], side)
+        assert len(got) == 4
+        np.testing.assert_allclose(list(got.values()), 0, atol=1e-9)
+        # the build without the centering is off zero, so the check can fail
+        assert max(abs(v) for v in _league_average(raw, data["poss"], side).values()) > 0.01
+    # one shift per date and side: gaps between players stay
+    both = out.join(raw, on=["as_of", "player_id"], suffix="_raw", validate="1:1")
+    assert both.height == out.height == raw.height
+    for c in ("o_current_impact", "d_current_impact", "current_impact"):
+        shift = pl.col(c) - pl.col(f"{c}_raw")
+        spread = both.group_by("as_of").agg(d=shift.max() - shift.min())
+        assert spread["d"].max() < 1e-12
+
+
 def _at(res, day):
     return pl.read_parquet(res["path"]).filter(pl.col("as_of") == day).sort("player_id")
 
@@ -334,9 +367,12 @@ def test_stat_memory_is_off_by_default(data, models, tmp_path, monkeypatch):
     assert min(diff.row(0)) > 0.1
 
 
-def test_stat_memory_build_equals_sdv_py_called_by_hand(data, tmp_path):
+def test_stat_memory_build_equals_sdv_py_called_by_hand(data, tmp_path, monkeypatch):
     """Every date's prior is ``current_impact_prior`` on that date's ``stat_line``, each line computed from
-    scratch here (the build runs the stats' filters once a season); the latest game day's too."""
+    scratch here (the build runs the stats' filters once a season); the latest game day's too. Read before the
+    ratings are centered, so the priors compare to the last digit
+    (``test_current_impact_zero_is_the_league_average_on_every_date`` covers the centering)."""
+    monkeypatch.setattr(P, "center_current_impact", lambda ratings, possessions: ratings)
     out = pl.read_parquet(_stat_build(data, tmp_path)[0]["path"])
     log = _fetches(data)["leaguegamelog"]
     logs = {s: list(nba_box_logs(s, fetch=log).values()) for s in ("2013-14", "2014-15")}
