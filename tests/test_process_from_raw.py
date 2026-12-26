@@ -277,3 +277,30 @@ def test_a_degraded_rotation_falls_back_to_quarter_box(tmp_path):
     rot["resultSets"] = rot["resultSets"][:1]  # one team's stints only
     pg = process_game(_copy_game(tmp_path, rotation=rot), _ROTATION_GAME)
     assert pg.possessions["lineup_source"].unique().to_list() == ["quarter_box"]
+
+
+def test_gleague_game_without_a_rotation_takes_its_lineups_from_the_plays(tmp_path):
+    # Many G League games have no rotation, and its per-period box scores are never captured.
+    import shutil
+
+    gid = "2022400003"
+    with_rotation = process_game(_ROOT, gid)
+    assert with_rotation.possessions["lineup_source"].unique().to_list() == ["rotation"]
+    root = tmp_path / "raw"
+    shutil.copytree(f"{_ROOT}/nbagl_stats", root / "nbagl_stats")
+    shutil.rmtree(root / "nbagl_stats/json/gamerotation")
+    pg = process_game(root, gid)
+    assert pg.possessions["lineup_source"].unique().to_list() == ["pbp"]
+    # the same ten players on every possession as the league's own rotation
+    for side in ("off", "def"):
+        five = pl.concat_list([f"{side}_player_{i}" for i in range(1, 6)]).list.sort().alias("five")
+        assert pg.possessions.select(five).equals(with_rotation.possessions.select(five))
+
+
+def test_nba_game_still_needs_its_period_boxes(tmp_path):
+    import shutil
+
+    shutil.copytree(f"{_ROOT}/nba_stats/json/pbpv3", tmp_path / "nba_stats/json/pbpv3")
+    shutil.copytree(f"{_ROOT}/nba_stats/json/boxv3", tmp_path / "nba_stats/json/boxv3")
+    with pytest.raises(FileNotFoundError, match="boxv3_periods"):
+        process_game(tmp_path, "0022300001")

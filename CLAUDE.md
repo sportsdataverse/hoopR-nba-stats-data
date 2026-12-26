@@ -80,6 +80,7 @@ python scripts/export_box_prior_models.py <OUT> --next 2027   # rewrite models/b
 #   SEASONS / GATE_SEASONS through it, rerun `panel` and `prior` into <OUT>, then --next the new season. Skip the extension
 #   and the rewrite drops the completed season's record and trains the new prior without it (exit 0 either way).
 bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resumable)
+PYTHONPATH=python python -m nba_data_build.v3_backfill --league 20 -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw>   # G League schedule, plays, possessions, lineups -> v3_staging/nbagl_*; has no publish path
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
 bash scripts/nightly_nba_season_refresh.sh         # droplet cron: current-season v3 + leaguedash publish
 bash scripts/nightly_nba_season_refresh.sh 2027 -n # ...build + gate + plan, upload nothing
@@ -511,6 +512,15 @@ is a valid cadence but must be stated explicitly.
   ```
 
   The D26d tag swap (retiring the `_v3` tags) is a separate post-gate decision.
+
+  **G League (`--league 20`).** The same build over hoopR-nba-stats-raw's `nbagl_stats/json`
+  (its stage 07), 2010 on, written as `nbagl_{family}_{season}.parquet`. The gate and the cutover
+  read `nba_*` only, so it cannot be published by accident. Games come from `scheduleleaguev2`
+  alone; id digit 5 is the cup there, not a play-in. A game without a usable `gamerotation` takes
+  its lineups from the starters and substitutions (`lineup_source` `"pbp"`), because its
+  per-period boxes are never captured. Known gap: sportsdataverse-py times every overtime at 5:00,
+  but the G League's was 3:00, then 2:00, and has had no clock since 2022-23. Check overtime
+  lineups against the box score minutes before publishing any season.
 
 - `scripts/run_v3_cutover.sh` — Program V (design §9, D26d) cutover publisher:
   moves the staged v3 parquets onto the **production** release tags. **A DRY RUN
