@@ -60,7 +60,8 @@ _CURRENT_RELEASE_NOTES = (
     "NBA current impact (BB-D39): each player's expected offense / defense impact per 100 "
     "possessions as of opening night, every 7 days after and (season in progress) the latest "
     "game day and the day after it, from the games before the date only (box prior v2 plus a Kalman-filtered "
-    "deviation; sportsdataverse nba_current_impact). "
+    "deviation; sportsdataverse nba_current_impact). Zero is league average: on each date the ratings average "
+    "zero over the possessions of the 365 days before it. "
     "One parquet per season, one row per player per as-of date; Python-built by "
     "hoopR-nba-stats-data/python/nba_model_publish."
 )

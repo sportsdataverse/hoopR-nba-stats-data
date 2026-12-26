@@ -38,7 +38,11 @@ from sportsdataverse._rds import write_rds
 from sportsdataverse.errors import RawStoreMissError
 from sportsdataverse.nba import nba_box_logs, nba_player_ages
 from sportsdataverse.nba.nba_box_prior import BoxPriorModel, apply_box_prior, box_prior_features
-from sportsdataverse.nba.nba_current_impact import current_impact_prior, nba_current_impact
+from sportsdataverse.nba.nba_current_impact import (
+    center_current_impact,
+    current_impact_prior,
+    nba_current_impact,
+)
 from sportsdataverse.nba.nba_player_positions import _position_to_num
 from sportsdataverse.nba.nba_reml_rapm import nba_reml_rapm
 from sportsdataverse.nba.nba_stat_memory import (
@@ -436,6 +440,8 @@ def build_nba_current_impact(
     possessions before the date (0 on opening night), and a player is listed while his last game is
     within :data:`ACTIVE_DAYS` of the date. No uncertainty column: the filter's SDs
     (:data:`UNVALIDATED_COLUMNS`) are not validated yet, so they are dropped.
+    Zero is league average: each date's ratings are shifted by one amount per side
+    (``center_current_impact``), so gaps between players and ranks don't move.
 
     Args:
         seasons: Season END years to write (2026 = 2025-26); each needs a box prior model.
@@ -547,10 +553,14 @@ def build_nba_current_impact(
 
     every = [d for s in want for d in dates[s]]
     rate = partial(nba_current_impact, params=NBA_STAT_MEMORY_PARAMS) if stat_memory else nba_current_impact
-    cur = rate(pl.concat(poss_all, how="diagonal_relaxed"), pl.concat(priors), every)
+    played = pl.concat(poss_all, how="diagonal_relaxed")
+    cur = rate(played, pl.concat(priors), every)
     if night:
         on = pl.col("as_of") == night[0]
         cur = pl.concat([cur.filter(~on), with_prior(cur.filter(on), night[1])]).sort("as_of", "player_id")
+    # After the night's prior goes in, so every published date has the same zero: the average over the
+    # possessions of the 365 days before it. Every player on a date moves by the same amount.
+    cur = center_current_impact(cur, played)
     results = []
     for s in want:
         f = (
