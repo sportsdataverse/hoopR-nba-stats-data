@@ -34622,15 +34622,15 @@
       "season_types": [
         "Regular Season"
       ],
-      "generated_at": "2026-12-25T09:00:50+00:00",
+      "generated_at": "2026-12-26T09:01:07+00:00",
       "rows": 504,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2027.parquet": "20c60740c427382a7c5ee6d1f26d2ee8fe748d22ddc44991c57cfbbafe36b649",
+          "nba_possessions_2027.parquet": "8ae25afebdadf0275e943d40268772d33952bb302b76bdc093e942beabfec3e7",
           "nba_schedule_2027.parquet": "5b1dfcb1b289667e1c56a92b880377bf88c882ac871cdfd61e81537a1c737e8d",
-          "nba_player_impact_2027.parquet": "cf3c9d00fec2715dd9e0e60927f92e24415010a8145c3e27f180e3f278b1c6a0"
+          "nba_player_impact_2027.parquet": "4d54f87e2ac2dbbd6865e22b45c7f9cce35fa227d4c0e852d9f2c999fcb3956f"
         },
         "cutoff": "2026-12-23",
         "game_ids": [
@@ -35092,7 +35092,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "6842b81d3a04a4b63e9e2c01a32a02b300714a69",
+        "producer_revision": "765a020cbf5a4d9c6e5d90cba9487c17dfb5da9c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -35117,7 +35117,7 @@
       }
     }
   ],
-  "generated_at": "2026-12-25T09:00:50+00:00",
+  "generated_at": "2026-12-26T09:01:07+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -36731,6 +36731,16 @@
         "band": [
           1.0,
           3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2027,
+        "gate": "war_per_game",
+        "observed": 0.6552208380876084,
+        "band": [
+          0.4,
+          1.0
         ],
         "status": "PASS"
       }
