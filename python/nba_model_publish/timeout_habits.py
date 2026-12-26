@@ -205,6 +205,14 @@ def possession_starts(possessions: pl.DataFrame, timeouts: pl.DataFrame) -> pl.D
     )
 
 
+def missing_quarters(possessions: pl.DataFrame, schedule: pl.DataFrame) -> int:
+    """Finished games without possessions in each of the four quarters: their runs would go uncounted."""
+    quarters = possessions.filter(_regulation()).group_by("game_id")
+    full = quarters.agg(pl.col("period").n_unique()).filter(pl.col("period") == 4)
+    games = season_games(schedule).select("game_id").unique()
+    return games.join(full, on="game_id", how="anti").height
+
+
 def game_table(
     pbp: pl.DataFrame, possessions: pl.DataFrame, schedule: pl.DataFrame
 ) -> pl.DataFrame:
@@ -306,8 +314,8 @@ def check(
 ) -> dict[str, Any]:
     """The card's numbers; raises ``ValueError`` naming every check that failed.
 
-    ``source`` holds each season's ``scheduled`` finished regular-season games, counted once per team, and its
-    ``timeouts_naming_no_team``.
+    ``source`` holds each season's ``scheduled`` finished regular-season games, counted once per team, its games
+    ``without_possessions`` in all four quarters, and its ``timeouts_naming_no_team``.
     """
     team, coach = tables[TEAM], tables[COACH]
     problems = []
@@ -351,6 +359,8 @@ def check(
         }
         if n != scheduled:
             problems.append(f"{season}: {n} of {scheduled} team games have play-by-play")
+        if gone := source[season]["without_possessions"]:
+            problems.append(f"{season}: {gone} games lack possessions in a quarter")
         if (k := kept["teams"]) != (want := 29 if season <= 2004 else 30):
             problems.append(f"{season}: {k} teams, not {want}")
         if match < MIN_COUNT_MATCH:
@@ -380,14 +390,16 @@ def load(
     games, source = [], {}
     for y, b, p, s in zip(years, pbp, poss, sched):
         plays, schedule = pl.read_parquet(b, columns=[*_PBP, *_USED]), pl.read_parquet(s)
+        starts = pl.read_parquet(p, columns=_POSS)
         source[y] = {
             "scheduled": season_games(schedule).height,
+            "without_possessions": missing_quarters(starts, schedule),
             # team ids are ten digits; 0 and players' ids are not
             "timeouts_naming_no_team": plays.filter(
                 _regulation(), _CHARGED, pl.col("person_id") < 10**9
             ).height,
         }
-        games.append(game_table(plays, pl.read_parquet(p, columns=_POSS), schedule))
+        games.append(game_table(plays, starts, schedule))
     return pl.concat(games), source
 
 

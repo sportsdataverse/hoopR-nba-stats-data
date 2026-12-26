@@ -222,3 +222,37 @@ def test_stint_seconds_that_no_clock_allows_fail(built):
         _check(built, **_with(built, STINTS, stints.with_columns(-pl.col("seconds"))))
     with pytest.raises(ValueError, match="more seconds in a period than its clock.*0022500400"):
         _check(built, **_with(built, STINTS, stints.with_columns(pl.col("seconds") + 5)))
+    # overtime is 5 minutes, however long the quarters are
+    late = pl.when(pl.col("stint_number") == 1).then(5).otherwise("period")
+    with pytest.raises(ValueError, match="more seconds in a period than its clock"):
+        _check(built, **_with(built, STINTS, stints.with_columns(late.alias("period"))))
+
+
+def test_a_period_nobody_played_is_dropped(built):
+    pbp = pl.read_parquet(FIXTURE / "odd_periods_play_by_play.parquet")
+    ghost = game_stints.unplayed_periods(pbp)
+    assert ghost.rows() == [("0021500916", 5)]
+    assert game_stints.unplayed_periods(built.pbp).is_empty()
+    extra = built.pbp.filter(pl.col("game_id") == "0022500400").head(1)
+    blank = extra.with_columns(
+        period=pl.lit(5, extra["period"].dtype), person_id=0 * pl.col("person_id")
+    )
+    stints = built.tables[STINTS]
+    row = stints.filter(pl.col("game_id") == "0022500400").head(1)
+    row = row.with_columns(
+        period=pl.lit(5, row["period"].dtype), stint_number=99 + 0 * pl.col("stint_number")
+    )
+    with pytest.raises(ValueError, match="stints in a period nobody played: .*0022500400"):
+        _check(
+            built,
+            pbp=pl.concat([built.pbp, blank]),
+            **_with(built, STINTS, pl.concat([stints, row])),
+        )
+
+
+def test_an_all_star_game_that_ends_on_a_target_score_is_left_out():
+    pbp = pl.read_parquet(FIXTURE / "odd_periods_play_by_play.parquet")
+    schedule = pl.read_parquet(FIXTURE / "odd_periods_schedule.parquet")
+    assert game_stints.untimed_games(pbp, schedule) == ["0031900001"]
+    with pytest.raises(ValueError, match="without a game clock: .*0031900001"):
+        game_stints.untimed_games(pbp, schedule.with_columns(season_type=pl.lit("regular-season")))

@@ -129,7 +129,7 @@ def test_no_coach_run_overlaps_another():
 
 def _source(games: pl.DataFrame) -> dict[int, dict[str, int]]:
     return {
-        s: {"scheduled": n, "timeouts_naming_no_team": 0}
+        s: {"scheduled": n, "without_possessions": 0, "timeouts_naming_no_team": 0}
         for s, n in games.group_by("season").len().iter_rows()
     }
 
@@ -152,9 +152,21 @@ def test_check_names_what_is_wrong(games):
     source[2026]["scheduled"] = 4
     with pytest.raises(ValueError, match="2026: 2 of 4 team games have play-by-play"):
         th.check(tables, games, source)
+    source = _source(games)
+    source[2026]["without_possessions"] = 1
+    with pytest.raises(ValueError, match="2026: 1 games lack possessions in a quarter"):
+        th.check(tables, games, source)
     off = games.with_columns(feed_count=pl.col("feed_count") + 1)
     with pytest.raises(ValueError, match="match the feed's own count"):
         th.check(tables, off, _source(games))
     twice = {**tables, th.TEAM: pl.concat([tables[th.TEAM], tables[th.TEAM].head(1)])}
     with pytest.raises(ValueError, match="nba_timeout_habits_team: a key repeats"):
         th.check(twice, games, _source(games))
+
+
+@pytest.mark.parametrize("season", SEASONS)
+def test_a_game_missing_a_quarter_of_possessions_is_counted(season):
+    _, possessions, schedule = _inputs(season)
+    n = schedule["game_id"].n_unique()
+    assert th.missing_quarters(possessions, schedule) == 0
+    assert th.missing_quarters(possessions.filter(pl.col("period") != 3), schedule) == n
