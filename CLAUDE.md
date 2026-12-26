@@ -82,6 +82,10 @@ python scripts/export_box_prior_models.py <OUT> --next 2027   # rewrite models/b
 bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resumable)
 PYTHONPATH=python python -m nba_data_build.v3_backfill --league 20 -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw>   # G League schedule, plays, possessions, lineups -> v3_staging/nbagl_*; has no publish path
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
+#   Rebuilding finished NBA seasons: .github/workflows/nba_v3_rebuild.yml (by hand, dry run by default). It uploads the play-by-play,
+#   possessions and lineups only when every season built, passed the gate and equals ops/v3_rebuild_fingerprints.json, the reviewed test
+#   build. For a new rebuild: test-build with v3_backfill, compare with the published files, then record it with
+#   `python -m nba_data_build.v3_fingerprint -s 1997 -e 2026 --staging DIR --write ops/v3_rebuild_fingerprints.json`.
 bash scripts/nightly_nba_season_refresh.sh         # droplet cron: current-season v3 + leaguedash publish
 bash scripts/nightly_nba_season_refresh.sh 2027 -n # ...build + gate + plan, upload nothing
 PYTHONPATH=python python -m nba_data_build.schedule_republish --season 2013 --games 0021201214   # publish a finished season's corrected, committed schedule; PLAN ONLY (--execute uploads). Run by hand through republish_schedule.yml; docs/GAME_RECONCILIATION.md
