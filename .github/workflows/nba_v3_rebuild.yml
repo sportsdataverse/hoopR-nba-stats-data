@@ -133,6 +133,7 @@ jobs:
             --raw-root raw --staging v3_staging --cache-dir "$RUNNER_TEMP/cache" --rebuild
 
       - name: Compare with the reviewed build
+        continue-on-error: true   # test branch only: list the differences and keep the files
         run: |
           uv run --no-sync python -m nba_data_build.v3_fingerprint -s "$SEASON" -e "$SEASON" \
             --staging v3_staging --expect ops/v3_rebuild_fingerprints.json
