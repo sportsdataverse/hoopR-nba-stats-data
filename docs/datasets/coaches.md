@@ -2,6 +2,8 @@
 
 NBA Stats Coaches from hoopR data repository — `commonteamroster` (season-level).
 
+Historical coaching-staff snapshots from stats.nba.com `commonteamroster`, not a game-by-game record of who coached the season. The staff reflects the last capture of the requested season, which for completed seasons was taken after the season and can include hires for the next season (for example, Ime Udoka in Boston's 2021 file). Asset names and the `season` column still use the requested season's END year. Do not attribute games or wins to coaches from these rows alone; see the [coach-season reconstruction](https://github.com/sportsdataverse/sportsdataverse-py/blob/main/sportsdataverse/nba/nba_coach_seasons.py) for a documented approach and its coverage limits.
+
 | | |
 |---|---|
 | **Builder** | [`python/nba_stats_06_coaches_creation.py`](../../python/nba_stats_06_coaches_creation.py) |
