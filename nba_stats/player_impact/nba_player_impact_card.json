@@ -44,15 +44,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:48:07+00:00",
-      "rows": 628,
+      "generated_at": "2026-12-27T13:22:20+00:00",
+      "rows": 629,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_1998.parquet": "d111b6b648368ea1bb9a42e6f775ecd66c56021d8b25c8530617344208f1c4b7",
+          "nba_possessions_1998.parquet": "0475ca18c2e9335174a58839af55f55c1ddcb250e261e270f834d426f62584a4",
           "nba_schedule_1998.parquet": "725942bf2ccaf9bd26ae783b4ed603fd207ab897961f751db195d1fd93288047",
-          "nba_player_impact_1998.parquet": "3d39897320a6c1b42ec48388d4a36d84247120d55a0981b82deffc56ab162edb"
+          "nba_player_impact_1998.parquet": "249570f12417c66710c4304b1fcd6cdb9225fa97043f77a9adb75b6ac6b863a0"
         },
         "cutoff": "1998-04-19",
         "game_ids": [
@@ -1251,7 +1251,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -1283,15 +1283,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:48:07+00:00",
-      "rows": 628,
+      "generated_at": "2026-12-27T13:22:20+00:00",
+      "rows": 629,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_1999.parquet": "45287a64f04f5bd4da389f6f68b52e73497f63ff96912fa13bc82d605fa07c50",
+          "nba_possessions_1999.parquet": "01dc4979badb259a2d0a60bae04dbfb48965bb2cce52f527a8f043bf643202e8",
           "nba_schedule_1999.parquet": "78d72df1a8a6899fdd4c58baddc6756cae2cc6be4a5fdf81d7dc89d8a3e42bc6",
-          "nba_player_impact_1999.parquet": "c09429d2b5321d9011b16b08869390f8ce77897eeb9b578163baa0fb9522f7f0"
+          "nba_player_impact_1999.parquet": "697e1befc6e1ca073fa17192371138bdcde7aae5b4b053a1e702f02142ef6d20"
         },
         "cutoff": "1999-05-05",
         "game_ids": [
@@ -2026,7 +2026,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -2058,15 +2058,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:48:07+00:00",
-      "rows": 619,
+      "generated_at": "2026-12-27T13:22:20+00:00",
+      "rows": 620,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2000.parquet": "ca20f82fbb4d58093c70eaea08326466cdb795cce28121a3c61f2deeab9f0dd6",
+          "nba_possessions_2000.parquet": "c2436c27f62b66392b7f7707916a047ad792557089d9944836db4484d5efe43f",
           "nba_schedule_2000.parquet": "204f35f70a161e76fc3c0d07ca0ad21eb556d18820db488b00cbbed7a45726ea",
-          "nba_player_impact_2000.parquet": "61b8825c3e85fc7eb3edd66f1db1b51710ef54015de1ccc9496d4e99bd923e9f"
+          "nba_player_impact_2000.parquet": "25cf3e60ca51ee4803943827d406efc099aac8d0b175690d45a0edb0e55ce9f6"
         },
         "cutoff": "2000-04-19",
         "game_ids": [
@@ -3265,11 +3265,11 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
-          "players": 438,
+          "players": 439,
           "delta": [
             0,
             0
@@ -3297,15 +3297,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:48:07+00:00",
-      "rows": 628,
+      "generated_at": "2026-12-27T13:22:20+00:00",
+      "rows": 630,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2001.parquet": "c1bd45fe19973d11acbe9e52f1139e38ac7b2bd290ab21521c7d2b852d26c4f7",
+          "nba_possessions_2001.parquet": "7d680620c212c47181be277e767ddcc78016e23d0d9a4ac7684fda8818a045e1",
           "nba_schedule_2001.parquet": "606ce43d62e6b4e82c2cfd592c5dea892f5d0c9dad2d5f36b4a0cfde1dae58f0",
-          "nba_player_impact_2001.parquet": "dba07ca1fafc9710e030fa422c801e73b8925412f5434b5901fbd42c2c1b2feb"
+          "nba_player_impact_2001.parquet": "0c97403116cc4389ff2e0d0c4c2f1390705cbbff7095ba17e3ba22b2e98cf829"
         },
         "cutoff": "2001-04-18",
         "game_ids": [
@@ -4504,11 +4504,11 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
-          "players": 440,
+          "players": 441,
           "delta": [
             0,
             0
@@ -4536,15 +4536,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:48:07+00:00",
-      "rows": 623,
+      "generated_at": "2026-12-27T13:22:20+00:00",
+      "rows": 625,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2002.parquet": "32a634f73e7df70c4a4ccb01544e4db5fb468cde938602a906e8b411c4e64522",
+          "nba_possessions_2002.parquet": "dba12a1cf7c75addedfd67d98e428042f518b455e560c51d1da9ef21a69a3ee2",
           "nba_schedule_2002.parquet": "628c44c26a2a2dff6de56d230529bf77b2a82e7ac664de0ca76ef8e171fd83f4",
-          "nba_player_impact_2002.parquet": "ad37fd58d9ab17533d9ab067517b5f09b2c7c0648967cbf4260fc88383623ae7"
+          "nba_player_impact_2002.parquet": "acaaeb9bdba7429bf1ed65bf2303c221f978572221395441ffec148c2557d59a"
         },
         "cutoff": "2002-04-17",
         "game_ids": [
@@ -5743,11 +5743,11 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
-          "players": 439,
+          "players": 440,
           "delta": [
             0,
             0
@@ -5775,15 +5775,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:48:07+00:00",
+      "generated_at": "2026-12-27T13:22:20+00:00",
       "rows": 615,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2003.parquet": "d834cce0e89f1649731dbfda8ff0d346cf073ca21cc18b8eee50cb168bdd5e65",
+          "nba_possessions_2003.parquet": "61bffaca964d62e95f229cf90f2786ddeaadeebb2caecf3b7d3485a59485fc2a",
           "nba_schedule_2003.parquet": "dc9fc005085a350e12ee8eef14319566b68ffd31a5d8b133f30b8aa4a924be28",
-          "nba_player_impact_2003.parquet": "9085fea56a2eda310241f23aea2a15da646aeebab058fcd2748364cb40b6056e"
+          "nba_player_impact_2003.parquet": "2a4e824d88c9e71fe1e963763efee01e37db2830ee62201e9fc5c9b371f507cd"
         },
         "cutoff": "2003-04-16",
         "game_ids": [
@@ -6982,7 +6982,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -7025,15 +7025,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 646,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 652,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2005.parquet": "8729aa35aa7e5691997afed61d9f42ac2d5e89e77b1ea1f17ba22d7bb8080a6a",
+          "nba_possessions_2005.parquet": "f297a039bec57780ef38349268b73abc9e1918d7c52b7cd4e94e4d963bf8b50b",
           "nba_schedule_2005.parquet": "0413fe9c54430d381da6a530319c86391309b612470dfac27baa49e643cadd72",
-          "nba_player_impact_2005.parquet": "cd51b361ef3818838144c0240602b0794009d225ca7579eece4a129b4f0a5893"
+          "nba_player_impact_2005.parquet": "5d32ad2c1eaf4fc3a097816c8e702f804a52ad3261327cec2fc1451a831e1adf"
         },
         "cutoff": "2005-04-20",
         "game_ids": [
@@ -8273,7 +8273,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -8305,15 +8305,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 651,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 653,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2006.parquet": "9ff18680e0f8d33dca3c7f1ce4208135933aaf4de4d0ac087eaedc3af6d5e29c",
+          "nba_possessions_2006.parquet": "1475f914965582011eefe2913611b1cca4465b8d0b95cb09407beddca533e223",
           "nba_schedule_2006.parquet": "212e91cf7ce79aa7421fc5cf4f6e051f08ecc9d8af9b099afb5a240dbe24f975",
-          "nba_player_impact_2006.parquet": "833efea77c93cee7c844a644217842c59a539a7ffabea49b18658930b63d5b63"
+          "nba_player_impact_2006.parquet": "b56dd81e8a14b5f39e76e79161fbdcbaf253440292701912e3ea9e901e7cd781"
         },
         "cutoff": "2006-04-19",
         "game_ids": [
@@ -9553,11 +9553,11 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
-          "players": 457,
+          "players": 458,
           "delta": [
             0,
             0
@@ -9585,15 +9585,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 647,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 649,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2007.parquet": "721c05a303ff2573a797ba7f67e34530e6429e26784f5341a94684411ad949a2",
+          "nba_possessions_2007.parquet": "34c624a1bb6b0ee906e8461e5f8212c9736f3475aa713abef58ed3c958155f1d",
           "nba_schedule_2007.parquet": "95349ee465b58823476267233942cc2e7c2341bb921a04af9d622291e85ccde9",
-          "nba_player_impact_2007.parquet": "db52ac6edc83bc457f5d21987a98ea19ab8ba1ccc15354a66e402eab6c644562"
+          "nba_player_impact_2007.parquet": "bc3d574c7f65b89cfa62f3a80b79e5390026935f7259590bd7d4d6209a40d604"
         },
         "cutoff": "2007-04-18",
         "game_ids": [
@@ -10833,7 +10833,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -10865,15 +10865,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 649,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 653,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2008.parquet": "ac0a105af997b46d64b523bafb4717a81caff3b8a8403b413d948a5706e504ca",
+          "nba_possessions_2008.parquet": "efdbabb4e2bdffcd051f249d814e5fb3298fd5a0233ab00cfc1d195082f46fb1",
           "nba_schedule_2008.parquet": "04c0dd321390d0af37b3e631281d2618fa0e22b048ded16504eabb6b827b8ab0",
-          "nba_player_impact_2008.parquet": "349ebcf7eafa05d26e866586cf8b65f0c83bdf7a21308a2093124475d3f2a598"
+          "nba_player_impact_2008.parquet": "7a78605d30aa82092d66af4764ba85fcdd0003fca1190ca671ab4d069433f5be"
         },
         "cutoff": "2008-04-16",
         "game_ids": [
@@ -12113,7 +12113,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -12145,15 +12145,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 643,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 644,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2009.parquet": "c5cdf121c63296704a8d06f9ef9a4e221b8c5ce6478700c602e9e0be2cd00c47",
+          "nba_possessions_2009.parquet": "b8b440c9b96ef69bc4b1db2a7897e6865cb8637e024f16af3da1f3193aa17a86",
           "nba_schedule_2009.parquet": "7cc31e10d86f79389d9083f2d2a01ff23adf5a7910e89a98ecc8fda353d9db53",
-          "nba_player_impact_2009.parquet": "5ee814a681731af4b636146132b03f6965c71362b3e292279ddb03d0297c93e4"
+          "nba_player_impact_2009.parquet": "00c5209d88b4fffca94cb52afcb5b2cda14ae5c7bbb113b3da242fb7c0e7e14f"
         },
         "cutoff": "2009-04-15",
         "game_ids": [
@@ -13393,7 +13393,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -13425,15 +13425,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 639,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 640,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2010.parquet": "610709fa147fd95a1c5f8ca249b12af399f67a35ffc26f49fd224a80262af756",
+          "nba_possessions_2010.parquet": "2196d15b7bfe993c05b1baf4bf98c039a17408d7011a5cba20ece7e31de410c7",
           "nba_schedule_2010.parquet": "ba868bec7535d082cc93f43ae9a4678c5d4d6dd5e7e5599a79885dc42c7a89c6",
-          "nba_player_impact_2010.parquet": "1306fc46998bfcfe26eaae5fbb9b7b0cc7ddc802d2c1c5dc2cd5fe4a6990c9f8"
+          "nba_player_impact_2010.parquet": "f4e360b91e7857d3ae8476a7e5611e2bebfda576ed5c78935c48570b9d570f62"
         },
         "cutoff": "2010-04-14",
         "game_ids": [
@@ -14673,7 +14673,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -14705,15 +14705,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 644,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2011.parquet": "9f3e613546ab758615c7a186ce37ea1e173ab08bb32869dfe59058bf12287f75",
+          "nba_possessions_2011.parquet": "94ec8ec5af906590c150a9e807c3290f6cb363d972211e69acbd4b053e43b449",
           "nba_schedule_2011.parquet": "2d54101b85be037324df35801c5ab16f81a4e5dc61fa21104dc8689b5f30eb66",
-          "nba_player_impact_2011.parquet": "0bca740475c7066473bda440521a85abde9b6527fe7299b59ad96ee1d8ff16e2"
+          "nba_player_impact_2011.parquet": "f7deee025a2903aec0f34981c72c17ebb955917b409b5cf05118973baa1fe18d"
         },
         "cutoff": "2011-04-13",
         "game_ids": [
@@ -15953,7 +15953,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -15985,15 +15985,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T19:53:40+00:00",
-      "rows": 680,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 681,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2012.parquet": "b7c487f4d9c3f8e00d544e68ce20ba0220b76efde3d3982366873d9c95736d9d",
+          "nba_possessions_2012.parquet": "0abd91d1e40e0feefa47b3538f1e1e2e6a461852288a138234f856d0a319e66a",
           "nba_schedule_2012.parquet": "cbd0f6fd411fc2aa9e0c760822ad76e445f9f247dc189c0897edca0ba959e7cd",
-          "nba_player_impact_2012.parquet": "e3ce6f94d74c0e072d02d171412f68c97ee1c7822c599de4f5158c31fe7020ce"
+          "nba_player_impact_2012.parquet": "3863695dc30c474055a969c6a7d75e7000dd006be96195e06459975b48201f8e"
         },
         "cutoff": "2012-04-26",
         "game_ids": [
@@ -16993,7 +16993,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "324757109b21699ebe90829584fbee1847f97241",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -17025,15 +17025,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
-      "rows": 677,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 678,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2013.parquet": "8420b89f9b385f7ff94299064c6e62594d58d71739c70090d8e83faba7f26e08",
+          "nba_possessions_2013.parquet": "6e916310f8ddc39ea46366f22e25d5518ce2513e10771b0872c1f20f317471f5",
           "nba_schedule_2013.parquet": "12762a39722343aac7d89014e27dc362318cc185cda6d0285327675e8ad6ec72",
-          "nba_player_impact_2013.parquet": "54ed6a24a38e3b239cd9dfd30712347e240a711c59097879d5c087c2cf39c7e2"
+          "nba_player_impact_2013.parquet": "dc824af3069a37203dce3373b8ea0957e5fad04ad2abfc9dafebb81ef8e1ed11"
         },
         "cutoff": "2013-04-17",
         "game_ids": [
@@ -18272,7 +18272,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -18304,15 +18304,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
-      "rows": 684,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 686,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2014.parquet": "7994fc3b1eea870bd82e5725a9d039e19b42c11872f7e04b971ca14411f92f97",
+          "nba_possessions_2014.parquet": "d3ccc93efe5f38f5e763eaf8f87d43189d158984ffcf847e737264d22d834b46",
           "nba_schedule_2014.parquet": "0753b1362fee052df1aaa7e29b76783994a91c1baa0430561cda1edc2b8d676c",
-          "nba_player_impact_2014.parquet": "51fe17e045d12ff5d2eeaf3d0053309d03332c463fef3a6bc82c4557748cebdd"
+          "nba_player_impact_2014.parquet": "f5c7cf846b2977581687cf743833ce980eb0fd0d75aa14c8857c55282c39ebc1"
         },
         "cutoff": "2014-04-16",
         "game_ids": [
@@ -19552,11 +19552,11 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
-          "players": 481,
+          "players": 482,
           "delta": [
             0,
             0
@@ -19584,15 +19584,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
-      "rows": 698,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 700,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2015.parquet": "4448926d7d05d756ef896efcb37e7aec7592ad3dcfc8430968d40a14d2aa67c7",
+          "nba_possessions_2015.parquet": "ed738308560f9e13aaa2dcfe1a8ae3e8748886d97a2e4241cec00de7382f1483",
           "nba_schedule_2015.parquet": "e98792a763bc8d41f3b2ff1e111bc7e35a2cfe8e9b45134296cd053fe5581cb5",
-          "nba_player_impact_2015.parquet": "6dbdff347549d9405f737009520db59d978a44a6ee993ad121f96c65bd32f2ee"
+          "nba_player_impact_2015.parquet": "8ca4cab0ddde37a691a1d04624f2d5a73ba07607918611219d89c94be98175bf"
         },
         "cutoff": "2015-04-15",
         "game_ids": [
@@ -20832,7 +20832,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -20864,15 +20864,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 691,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2016.parquet": "b17d9de12e627f1d10ac75c75f9ca37fcecfcca4081cabe2806b5caf7461dbb9",
+          "nba_possessions_2016.parquet": "842e3ba5294e6294c0f088f487aebd220232b11eb8c8dc2ea1d1f42921c39a59",
           "nba_schedule_2016.parquet": "6e366d4ea896e9a0536599274f6fc87ac05fe3be8115f3654f85a4e10bdf6631",
-          "nba_player_impact_2016.parquet": "02ebadc58e2ea4dddc7d860d63a79574d0b9cd3652ba4573459b6c0ebe77a4b7"
+          "nba_player_impact_2016.parquet": "262d51890b8cccad533176f182d9a595568ad71349f59976af291eb3d78ecb60"
         },
         "cutoff": "2016-04-13",
         "game_ids": [
@@ -22112,7 +22112,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -22144,15 +22144,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 701,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2017.parquet": "86b9a8e9063f2047a27124f1e1f91fe79ee167efbe97afeaa63cd77f049d02f8",
+          "nba_possessions_2017.parquet": "fc5a80e9f79c2f575007daa42fcfa96efa4307642f44cc4a6ff89e648fc37541",
           "nba_schedule_2017.parquet": "62c8e10486569a41578d4eb79c32a213ca09813a51fea4088ddb7f2f9f3203f2",
-          "nba_player_impact_2017.parquet": "c6d43e1b8f6103e05cfdb3a2c585fee57c1fdfbd16090560e65f6b5b48bf2201"
+          "nba_player_impact_2017.parquet": "3f47297c6405bfcbc5fb1eeacb59ce5ea37b7344acc48fbb67181ded6f2fd07c"
         },
         "cutoff": "2017-04-12",
         "game_ids": [
@@ -23392,7 +23392,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -23424,15 +23424,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 750,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2018.parquet": "bc0fdfb20bdc913df6abdc06194185822f5d93a19b07d43f4dd89950a3c25a62",
+          "nba_possessions_2018.parquet": "530445cade1c7330d6e64ed867abff29e5f0d1a3b1c74c53dfb1ed4a1529eb71",
           "nba_schedule_2018.parquet": "70742bfbe2c545aacc153a5f1d844c9b5a0531901e9aa9d7ab0d1f82598e742b",
-          "nba_player_impact_2018.parquet": "ecd4febd98f5f5c689eea9c7eb7ad97061d20be4ae054a1db2886e6b9c0d60f7"
+          "nba_player_impact_2018.parquet": "cd545fe90ef5cab09a6a933ebfb267b58522fe1937c572648e75524d881073cb"
         },
         "cutoff": "2018-04-11",
         "game_ids": [
@@ -24672,7 +24672,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -24704,15 +24704,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 742,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2019.parquet": "e934b26b99083ff80fc130474c42ccaae368d27a5967d89e91dec7d08d60e9eb",
+          "nba_possessions_2019.parquet": "b3cedaba92350fd9347bbdb055516680507ee767f797e0459e497cdf4779f2fb",
           "nba_schedule_2019.parquet": "4a52937033b35eb9e3f9797199c32ba51918a01d58ccd430bde9b0401e87ea70",
-          "nba_player_impact_2019.parquet": "3c5c488a74fd1662f4e1bc790c5f0d352740dc633fdc799316cd49c584760f0c"
+          "nba_player_impact_2019.parquet": "4be7892b9f028fc7da39c043cf40a36e0747d1f7f04aadc2db5c6780fcd7fe95"
         },
         "cutoff": "2019-04-10",
         "game_ids": [
@@ -25952,7 +25952,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -25984,15 +25984,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 744,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2020.parquet": "2d69d68e1ba3a93afe34275491ea028f2515627ffe68f0b85abf83bc3862a384",
+          "nba_possessions_2020.parquet": "e09f45849ea19cc1f0520ebbb8ce880afbca6fbbb4ce54597439a88ec556de7c",
           "nba_schedule_2020.parquet": "50990c8de9eb1074fa1b9538ce229350af56802899be7d4bfa5a4b94153da0a0",
-          "nba_player_impact_2020.parquet": "1c91d6626d06199d470b56cc608dfdda85dd4674869f0563ee4fd1990db719fb"
+          "nba_player_impact_2020.parquet": "976fefc57ae30a5526f4624097ced9d9ac7917e2e2603a2a69a413c0a9e87436"
         },
         "cutoff": "2020-08-14",
         "game_ids": [
@@ -27061,7 +27061,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -27093,15 +27093,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 779,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2021.parquet": "ebd4ad29a9fb6bbdc5c93ad03d003a444812fc37a59dd49492d8240cf451543c",
+          "nba_possessions_2021.parquet": "fb1ad35a721eb28f7265164ebc8e3799a1c830d898171dff9bed816dfddcdb06",
           "nba_schedule_2021.parquet": "8c4b838eada98de81355099f6b6d31fb98636499be9018b102f878629f560604",
-          "nba_player_impact_2021.parquet": "1a5a0167e0c3f49001232358568d7b248b81da7b309224ce792988abf09300d8"
+          "nba_player_impact_2021.parquet": "6235371ae34ad95a3cde4e2d55c15963c5f0d82bf9bae33e36f3849d8fed3332"
         },
         "cutoff": "2021-05-16",
         "game_ids": [
@@ -28191,7 +28191,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -28223,15 +28223,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
-      "rows": 820,
+      "generated_at": "2026-12-27T13:27:40+00:00",
+      "rows": 822,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2022.parquet": "f4dc33d0e5fae826c74bbfe85bfbc9c2bd7dacda8d0e8bde5dddd8a6ca532f49",
+          "nba_possessions_2022.parquet": "d998c3732d7b71ef02aee74506c5f4b2ff89b8d669e9220e80841b106ac22427",
           "nba_schedule_2022.parquet": "c80ef027f702345db8c0ec786252974f0e2fcbcf49bc65bcda4d3c58eed83b7a",
-          "nba_player_impact_2022.parquet": "53c2a660fccb8fcbdd98037ad2493c0c0c8677854f1b0a475e48e7770767b786"
+          "nba_player_impact_2022.parquet": "903ebf205396d43ffbd12fc312e6a62f3d11466ee3798e4b84e5b4d333894bc5"
         },
         "cutoff": "2022-04-10",
         "game_ids": [
@@ -29471,7 +29471,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -29503,15 +29503,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 756,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2023.parquet": "2ef88d15011011ba417ef9030efd91311a79b806508662870147b63bb6449f94",
+          "nba_possessions_2023.parquet": "e408ad39587b251b657e7e45639af6af9d1ffd123c30bb9bbf85f38e73a376b7",
           "nba_schedule_2023.parquet": "51c97f7c4010969e1e5b96c47f073c9750b58beaf054da5220add60bf5465b67",
-          "nba_player_impact_2023.parquet": "12d0dd34e485bad6479adf34c96df1e5ef2e322466e13b392da03bc343a7d626"
+          "nba_player_impact_2023.parquet": "39aacba1c74e2550afe4e94c2195d813bffc89297147fee8c7795501d3623767"
         },
         "cutoff": "2023-04-09",
         "game_ids": [
@@ -30751,7 +30751,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -30783,15 +30783,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 786,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2024.parquet": "2ee739d19a8c6d933020a206a58c53b66cb49ab3de57312ad45716303e473e33",
+          "nba_possessions_2024.parquet": "9de2ec099d5d07adac238b30944b95b18abdba927f33631e4abf42badcb77370",
           "nba_schedule_2024.parquet": "a12b6b1ae6195c44e13d04c74a321bf9905e7f0bec6bba111be6bdc8e93c7f69",
-          "nba_player_impact_2024.parquet": "3d515aa5e297c6a525ff53449f07465a915edae195d7b3c8c263d431abab6863"
+          "nba_player_impact_2024.parquet": "34002315b6f31f776d6f3058c70f212be71fbdad45e7c84cd5ad96d33b075c14"
         },
         "cutoff": "2024-04-14",
         "game_ids": [
@@ -32031,7 +32031,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -32063,15 +32063,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 788,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2025.parquet": "cef5d65164d898e64958951bb8309f90cada61eada3e6eec2c4a2baaeea6a572",
+          "nba_possessions_2025.parquet": "4dfc983570bcba81e70c50baa111635a27499e982290475e3ddea6db6ee70ad0",
           "nba_schedule_2025.parquet": "1e3962fe76d78e13d8a693836b5b126d3f33ce720001624a11b6034855a34cab",
-          "nba_player_impact_2025.parquet": "48e7e6b6b1805525391c491374c0675d081864547d45f87101060eb75e1eaca9"
+          "nba_player_impact_2025.parquet": "b0ef6191ef84bd0505403bb89011387a066fa3fb947eac50c8d76485287067bd"
         },
         "cutoff": "2025-04-13",
         "game_ids": [
@@ -33311,7 +33311,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -33343,15 +33343,15 @@
         "Regular Season",
         "Playoffs"
       ],
-      "generated_at": "2026-12-23T22:02:21+00:00",
+      "generated_at": "2026-12-27T13:27:40+00:00",
       "rows": 812,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2026.parquet": "8e147fa9b57d1016df807eda83a082292d8d0fa47808785df105e9baf3884d05",
+          "nba_possessions_2026.parquet": "64eaea39767d4edbb0b57d7315719ce73e962261a7b1df2fdce0d8c487a7c330",
           "nba_schedule_2026.parquet": "a2bde9086d80d57bd00eef166264963f231a321ad381814d831833741828e3c3",
-          "nba_player_impact_2026.parquet": "fc7ecbd5035bad49734fec8519622530a7cdd376465ba4c0fbd9ac2d0b4fddae"
+          "nba_player_impact_2026.parquet": "446b8a8352f99c1c7b7436b86e167d264bd5c5b98a7a854b796ac3d23b056b88"
         },
         "cutoff": "2026-04-12",
         "game_ids": [
@@ -34591,7 +34591,7 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "290402ac283bf6fef9c361e57624fb7bbfa01f81",
+        "producer_revision": "b01611c43e6568ab75ec7e3c8b688f91a05f908c",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
@@ -35122,7 +35122,7 @@
       }
     }
   ],
-  "generated_at": "2026-12-27T09:00:46+00:00",
+  "generated_at": "2026-12-27T13:27:40+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -35229,53 +35229,53 @@
       },
       "1998": {
         "rs_rows": 439,
-        "r_rapm_adj": 0.8983726931338301,
-        "r_spm_rapm": 0.5608995283172308,
-        "r_rapm_yoy": 0.44213810663970987,
-        "r_darko_fwd": 0.42529933215196675,
+        "r_rapm_adj": 0.9017782934485269,
+        "r_spm_rapm": 0.558522797950309,
+        "r_rapm_yoy": 0.42768903985579143,
+        "r_darko_fwd": 0.41253786157858435,
         "n_fwd": 354,
         "immature": false
       },
       "1999": {
         "rs_rows": 440,
-        "r_rapm_adj": 0.8506640724028119,
-        "r_spm_rapm": 0.4513578470192509,
-        "r_rapm_yoy": 0.3246443407163534,
-        "r_darko_fwd": 0.30869288480290524,
-        "n_fwd": 357,
+        "r_rapm_adj": 0.8515863157926564,
+        "r_spm_rapm": 0.4476084255170837,
+        "r_rapm_yoy": 0.3415078789299241,
+        "r_darko_fwd": 0.3281052200019431,
+        "n_fwd": 358,
         "immature": false
       },
       "2000": {
-        "rs_rows": 438,
-        "r_rapm_adj": 0.9664388093472013,
-        "r_spm_rapm": 0.5589119996657336,
-        "r_rapm_yoy": 0.3635579578124792,
-        "r_darko_fwd": 0.3632133852281846,
+        "rs_rows": 439,
+        "r_rapm_adj": 0.9654426479532079,
+        "r_spm_rapm": 0.568443690450172,
+        "r_rapm_yoy": 0.38632757770552983,
+        "r_darko_fwd": 0.385323590489827,
         "n_fwd": 358,
         "immature": false
       },
       "2001": {
-        "rs_rows": 440,
-        "r_rapm_adj": 0.896408647412831,
-        "r_spm_rapm": 0.5747465421222806,
-        "r_rapm_yoy": 0.420129738962903,
-        "r_darko_fwd": 0.4196489154412537,
+        "rs_rows": 441,
+        "r_rapm_adj": 0.8960472217592704,
+        "r_spm_rapm": 0.5781315169016971,
+        "r_rapm_yoy": 0.4145604804714455,
+        "r_darko_fwd": 0.41725099469603105,
         "n_fwd": 357,
         "immature": false
       },
       "2002": {
-        "rs_rows": 439,
-        "r_rapm_adj": 0.901211308031216,
-        "r_spm_rapm": 0.5573591754592759,
-        "r_rapm_yoy": 0.4185830917254574,
-        "r_darko_fwd": 0.40860484454714174,
+        "rs_rows": 440,
+        "r_rapm_adj": 0.90682482518852,
+        "r_spm_rapm": 0.5601966467534816,
+        "r_rapm_yoy": 0.4231872602062463,
+        "r_darko_fwd": 0.4119746851898047,
         "n_fwd": 355,
         "immature": false
       },
       "2003": {
         "rs_rows": 428,
-        "r_rapm_adj": 0.9013290624977396,
-        "r_spm_rapm": 0.5548503301646996,
+        "r_rapm_adj": 0.896673419161193,
+        "r_spm_rapm": 0.5625348980311865,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -35292,197 +35292,197 @@
       },
       "2005": {
         "rs_rows": 464,
-        "r_rapm_adj": 0.9213331754529289,
-        "r_spm_rapm": 0.5636365646681594,
-        "r_rapm_yoy": 0.39315483148024594,
-        "r_darko_fwd": 0.3912411663090372,
+        "r_rapm_adj": 0.920224583839312,
+        "r_spm_rapm": 0.5519354673667934,
+        "r_rapm_yoy": 0.3979148437486913,
+        "r_darko_fwd": 0.3977916215994282,
         "n_fwd": 366,
         "immature": false
       },
       "2006": {
-        "rs_rows": 457,
-        "r_rapm_adj": 0.888409878961506,
-        "r_spm_rapm": 0.5683991267143328,
-        "r_rapm_yoy": 0.4056899771925871,
-        "r_darko_fwd": 0.3978419686348,
+        "rs_rows": 458,
+        "r_rapm_adj": 0.8910610460436545,
+        "r_spm_rapm": 0.569477454161126,
+        "r_rapm_yoy": 0.4039603311651798,
+        "r_darko_fwd": 0.39531284316344084,
         "n_fwd": 369,
         "immature": false
       },
       "2007": {
         "rs_rows": 458,
-        "r_rapm_adj": 0.8660060873230131,
-        "r_spm_rapm": 0.47252420379129856,
-        "r_rapm_yoy": 0.37768497306561394,
-        "r_darko_fwd": 0.3753620099367659,
+        "r_rapm_adj": 0.8757165136591442,
+        "r_spm_rapm": 0.47890843854736886,
+        "r_rapm_yoy": 0.3873704665922887,
+        "r_darko_fwd": 0.3841717656581393,
         "n_fwd": 371,
         "immature": false
       },
       "2008": {
         "rs_rows": 451,
-        "r_rapm_adj": 0.8960689155860784,
-        "r_spm_rapm": 0.5804599589270817,
-        "r_rapm_yoy": 0.37796963814165163,
-        "r_darko_fwd": 0.3677391303353653,
+        "r_rapm_adj": 0.8947105436630949,
+        "r_spm_rapm": 0.5816962702582336,
+        "r_rapm_yoy": 0.37458260348999334,
+        "r_darko_fwd": 0.3631481106774541,
         "n_fwd": 366,
         "immature": false
       },
       "2009": {
         "rs_rows": 445,
-        "r_rapm_adj": 0.8896024187956245,
-        "r_spm_rapm": 0.5343773866930792,
-        "r_rapm_yoy": 0.34296243913228924,
-        "r_darko_fwd": 0.33980581048644265,
+        "r_rapm_adj": 0.889747360657003,
+        "r_spm_rapm": 0.5309808996880648,
+        "r_rapm_yoy": 0.3181262398354568,
+        "r_darko_fwd": 0.3140238828389081,
         "n_fwd": 365,
         "immature": false
       },
       "2010": {
         "rs_rows": 441,
-        "r_rapm_adj": 0.8707024273517381,
-        "r_spm_rapm": 0.5465813033951258,
-        "r_rapm_yoy": 0.4036470353716424,
-        "r_darko_fwd": 0.3962158500417301,
+        "r_rapm_adj": 0.8722161646175977,
+        "r_spm_rapm": 0.5461564400944321,
+        "r_rapm_yoy": 0.4185383800971613,
+        "r_darko_fwd": 0.41085345634921344,
         "n_fwd": 371,
         "immature": false
       },
       "2011": {
         "rs_rows": 452,
-        "r_rapm_adj": 0.880456066223113,
-        "r_spm_rapm": 0.5616183637154776,
-        "r_rapm_yoy": 0.43644292701176146,
-        "r_darko_fwd": 0.439035249692557,
+        "r_rapm_adj": 0.8779951676588562,
+        "r_spm_rapm": 0.554046296441313,
+        "r_rapm_yoy": 0.4532521195230874,
+        "r_darko_fwd": 0.4580737231757241,
         "n_fwd": 379,
         "immature": false
       },
       "2012": {
         "rs_rows": 478,
-        "r_rapm_adj": 0.8717728631464774,
-        "r_spm_rapm": 0.5316637380196431,
-        "r_rapm_yoy": null,
-        "r_darko_fwd": null,
-        "n_fwd": 0,
+        "r_rapm_adj": 0.8775245165303699,
+        "r_spm_rapm": 0.5329335271545604,
+        "r_rapm_yoy": 0.3634871528556039,
+        "r_darko_fwd": 0.35205469275829343,
+        "n_fwd": 377,
         "immature": false
       },
       "2013": {
         "rs_rows": 469,
-        "r_rapm_adj": 0.8970554844931851,
-        "r_spm_rapm": 0.46540831920150677,
-        "r_rapm_yoy": 0.3294763489097259,
-        "r_darko_fwd": 0.32582567873304713,
+        "r_rapm_adj": 0.8943821264970101,
+        "r_spm_rapm": 0.4625024282105883,
+        "r_rapm_yoy": 0.32184346873850367,
+        "r_darko_fwd": 0.31827850734077706,
         "n_fwd": 384,
         "immature": false
       },
       "2014": {
-        "rs_rows": 481,
-        "r_rapm_adj": 0.9333042212422046,
-        "r_spm_rapm": 0.5064801102411125,
-        "r_rapm_yoy": 0.40110880458381143,
-        "r_darko_fwd": 0.399451682219006,
+        "rs_rows": 482,
+        "r_rapm_adj": 0.9342615874710758,
+        "r_spm_rapm": 0.5045977711947592,
+        "r_rapm_yoy": 0.405646244415752,
+        "r_darko_fwd": 0.4039079868965313,
         "n_fwd": 395,
         "immature": false
       },
       "2015": {
         "rs_rows": 492,
-        "r_rapm_adj": 0.9215170004791378,
-        "r_spm_rapm": 0.5957802327587288,
-        "r_rapm_yoy": 0.4420233368283052,
-        "r_darko_fwd": 0.439742860778594,
+        "r_rapm_adj": 0.925115419428792,
+        "r_spm_rapm": 0.5952251986467033,
+        "r_rapm_yoy": 0.4476696230772274,
+        "r_darko_fwd": 0.4449739441573896,
         "n_fwd": 396,
         "immature": false
       },
       "2016": {
         "rs_rows": 476,
-        "r_rapm_adj": 0.899648799486569,
-        "r_spm_rapm": 0.5746595968232734,
-        "r_rapm_yoy": 0.4061699540155662,
-        "r_darko_fwd": 0.3948348016692993,
+        "r_rapm_adj": 0.8991126802645406,
+        "r_spm_rapm": 0.5787756097192515,
+        "r_rapm_yoy": 0.4259212222486633,
+        "r_darko_fwd": 0.4146403866897839,
         "n_fwd": 386,
         "immature": false
       },
       "2017": {
         "rs_rows": 486,
-        "r_rapm_adj": 0.9033026523591532,
-        "r_spm_rapm": 0.5530190480249839,
-        "r_rapm_yoy": 0.34328301286003415,
-        "r_darko_fwd": 0.3442941106071969,
+        "r_rapm_adj": 0.9024015002431088,
+        "r_spm_rapm": 0.5641887258122731,
+        "r_rapm_yoy": 0.3524599417790813,
+        "r_darko_fwd": 0.35496503163781934,
         "n_fwd": 392,
         "immature": false
       },
       "2018": {
         "rs_rows": 540,
-        "r_rapm_adj": 0.8886416746429252,
-        "r_spm_rapm": 0.42429649483339554,
-        "r_rapm_yoy": 0.42046680133644543,
-        "r_darko_fwd": 0.4169224010881249,
+        "r_rapm_adj": 0.8857000178487316,
+        "r_spm_rapm": 0.434549082165792,
+        "r_rapm_yoy": 0.428065561823491,
+        "r_darko_fwd": 0.4241320264544812,
         "n_fwd": 412,
         "immature": false
       },
       "2019": {
         "rs_rows": 530,
-        "r_rapm_adj": 0.9296145116805551,
-        "r_spm_rapm": 0.5021018613201366,
-        "r_rapm_yoy": 0.3271398991479746,
-        "r_darko_fwd": 0.3177992317069168,
+        "r_rapm_adj": 0.9284186502517722,
+        "r_spm_rapm": 0.49253269871561683,
+        "r_rapm_yoy": 0.31749406686237674,
+        "r_darko_fwd": 0.308757724649215,
         "n_fwd": 400,
         "immature": false
       },
       "2020": {
         "rs_rows": 529,
-        "r_rapm_adj": 0.9017566405413857,
-        "r_spm_rapm": 0.4582218033962261,
-        "r_rapm_yoy": 0.2612287566072288,
-        "r_darko_fwd": 0.22898676904620768,
+        "r_rapm_adj": 0.9039188760347724,
+        "r_spm_rapm": 0.46444924276491123,
+        "r_rapm_yoy": 0.2787781567826998,
+        "r_darko_fwd": 0.24691525997794586,
         "n_fwd": 435,
         "immature": false
       },
       "2021": {
         "rs_rows": 540,
-        "r_rapm_adj": 0.9133862074789127,
-        "r_spm_rapm": 0.4727143459519776,
-        "r_rapm_yoy": 0.345323400193128,
-        "r_darko_fwd": 0.3434121572153593,
+        "r_rapm_adj": 0.9131725484938191,
+        "r_spm_rapm": 0.4762023276766438,
+        "r_rapm_yoy": 0.3460628668293836,
+        "r_darko_fwd": 0.342995922338073,
         "n_fwd": 450,
         "immature": false
       },
       "2022": {
         "rs_rows": 605,
-        "r_rapm_adj": 0.9171731793262993,
-        "r_spm_rapm": 0.4390781532860316,
-        "r_rapm_yoy": 0.377302424097515,
-        "r_darko_fwd": 0.3670458774852338,
+        "r_rapm_adj": 0.9125230143945603,
+        "r_spm_rapm": 0.442092183999165,
+        "r_rapm_yoy": 0.39457177550412903,
+        "r_darko_fwd": 0.3835134585584026,
         "n_fwd": 433,
         "immature": false
       },
       "2023": {
         "rs_rows": 539,
-        "r_rapm_adj": 0.9384759553179012,
-        "r_spm_rapm": 0.4741201080728676,
-        "r_rapm_yoy": 0.3684933502585265,
-        "r_darko_fwd": 0.35857763273493487,
+        "r_rapm_adj": 0.9394269804384803,
+        "r_spm_rapm": 0.475451818955452,
+        "r_rapm_yoy": 0.37110207770602643,
+        "r_darko_fwd": 0.3596745487414647,
         "n_fwd": 450,
         "immature": false
       },
       "2024": {
         "rs_rows": 572,
-        "r_rapm_adj": 0.8886998471221954,
-        "r_spm_rapm": 0.5228067316914999,
-        "r_rapm_yoy": 0.3586131094887665,
-        "r_darko_fwd": 0.3530336289967177,
+        "r_rapm_adj": 0.8913701070879221,
+        "r_spm_rapm": 0.5325802499141794,
+        "r_rapm_yoy": 0.36706330316681846,
+        "r_darko_fwd": 0.36042215525491667,
         "n_fwd": 447,
         "immature": false
       },
       "2025": {
         "rs_rows": 569,
-        "r_rapm_adj": 0.9113238173614626,
-        "r_spm_rapm": 0.48559046635376557,
-        "r_rapm_yoy": 0.35843140938342394,
-        "r_darko_fwd": 0.34487934355966526,
+        "r_rapm_adj": 0.9097057847886562,
+        "r_spm_rapm": 0.48787186693487017,
+        "r_rapm_yoy": 0.36584658015123195,
+        "r_darko_fwd": 0.35281495260716195,
         "n_fwd": 464,
         "immature": false
       },
       "2026": {
         "rs_rows": 582,
-        "r_rapm_adj": 0.9090667308255236,
-        "r_spm_rapm": 0.5119761319806553,
+        "r_rapm_adj": 0.9092282572379035,
+        "r_spm_rapm": 0.5100054055949745,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -35542,7 +35542,7 @@
       {
         "season": 1998,
         "gate": "mean_rapm",
-        "observed": 0.11533982687976738,
+        "observed": 0.11587929959044024,
         "band": [
           -1.0,
           1.0
@@ -35552,7 +35552,7 @@
       {
         "season": 1998,
         "gate": "sd_rapm",
-        "observed": 1.768498511229405,
+        "observed": 1.800182859864215,
         "band": [
           0.5,
           3.5
@@ -35562,7 +35562,7 @@
       {
         "season": 1998,
         "gate": "mean_adj_rapm",
-        "observed": 0.5222021557184404,
+        "observed": 0.522524997028759,
         "band": [
           -3.0,
           3.0
@@ -35572,7 +35572,57 @@
       {
         "season": 1998,
         "gate": "sd_adj_rapm",
-        "observed": 1.922065148870079,
+        "observed": 1.948559079455147,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 1998,
+        "gate": "war_per_game",
+        "observed": 0.7299693751577444,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 1999,
+        "gate": "mean_rapm",
+        "observed": 0.1555156330700278,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 1999,
+        "gate": "sd_rapm",
+        "observed": 1.552542870433375,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 1999,
+        "gate": "mean_adj_rapm",
+        "observed": 0.37349928591170684,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 1999,
+        "gate": "sd_adj_rapm",
+        "observed": 1.6652343536765868,
         "band": [
           1.0,
           3.0
@@ -35581,48 +35631,18 @@
       },
       {
         "season": 1999,
-        "gate": "mean_rapm",
-        "observed": 0.15804675254849934,
+        "gate": "war_per_game",
+        "observed": 0.7056424898926142,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 1999,
-        "gate": "sd_rapm",
-        "observed": 1.5545119983210822,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 1999,
-        "gate": "mean_adj_rapm",
-        "observed": 0.37459487637750727,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 1999,
-        "gate": "sd_adj_rapm",
-        "observed": 1.6461953273783587,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2000,
         "gate": "mean_rapm",
-        "observed": 0.08189316013637524,
+        "observed": 0.08513572978444232,
         "band": [
           -1.0,
           1.0
@@ -35632,7 +35652,7 @@
       {
         "season": 2000,
         "gate": "sd_rapm",
-        "observed": 1.7464980534548442,
+        "observed": 1.769532221752499,
         "band": [
           0.5,
           3.5
@@ -35642,7 +35662,7 @@
       {
         "season": 2000,
         "gate": "mean_adj_rapm",
-        "observed": 0.28879849917275974,
+        "observed": 0.29589392929501585,
         "band": [
           -3.0,
           3.0
@@ -35652,7 +35672,7 @@
       {
         "season": 2000,
         "gate": "sd_adj_rapm",
-        "observed": 1.6500841198515313,
+        "observed": 1.6679910324950418,
         "band": [
           1.0,
           3.0
@@ -35660,9 +35680,19 @@
         "status": "PASS"
       },
       {
+        "season": 2000,
+        "gate": "war_per_game",
+        "observed": 0.7281472711316587,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
         "season": 2001,
         "gate": "mean_rapm",
-        "observed": 0.15805847185930222,
+        "observed": 0.16128321638322124,
         "band": [
           -1.0,
           1.0
@@ -35672,7 +35702,7 @@
       {
         "season": 2001,
         "gate": "sd_rapm",
-        "observed": 1.7815121112834067,
+        "observed": 1.7791354726788928,
         "band": [
           0.5,
           3.5
@@ -35682,7 +35712,7 @@
       {
         "season": 2001,
         "gate": "mean_adj_rapm",
-        "observed": 0.5075203928837594,
+        "observed": 0.5121250187458046,
         "band": [
           -3.0,
           3.0
@@ -35692,7 +35722,7 @@
       {
         "season": 2001,
         "gate": "sd_adj_rapm",
-        "observed": 1.9286438214188024,
+        "observed": 1.9234334096343495,
         "band": [
           1.0,
           3.0
@@ -35700,9 +35730,19 @@
         "status": "PASS"
       },
       {
+        "season": 2001,
+        "gate": "war_per_game",
+        "observed": 0.7830767868882956,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
         "season": 2002,
         "gate": "mean_rapm",
-        "observed": 0.14393607285897425,
+        "observed": 0.15039118920588948,
         "band": [
           -1.0,
           1.0
@@ -35712,7 +35752,7 @@
       {
         "season": 2002,
         "gate": "sd_rapm",
-        "observed": 1.7540357798107393,
+        "observed": 1.7661475878545252,
         "band": [
           0.5,
           3.5
@@ -35722,7 +35762,7 @@
       {
         "season": 2002,
         "gate": "mean_adj_rapm",
-        "observed": 0.48951949234427694,
+        "observed": 0.4962966047049748,
         "band": [
           -3.0,
           3.0
@@ -35732,7 +35772,7 @@
       {
         "season": 2002,
         "gate": "sd_adj_rapm",
-        "observed": 1.9141957811220536,
+        "observed": 1.92412576136568,
         "band": [
           1.0,
           3.0
@@ -35740,9 +35780,19 @@
         "status": "PASS"
       },
       {
+        "season": 2002,
+        "gate": "war_per_game",
+        "observed": 0.7257679607443002,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
         "season": 2003,
         "gate": "mean_rapm",
-        "observed": 0.13025224586684334,
+        "observed": 0.12892037983679017,
         "band": [
           -1.0,
           1.0
@@ -35752,7 +35802,7 @@
       {
         "season": 2003,
         "gate": "sd_rapm",
-        "observed": 1.7802763018654246,
+        "observed": 1.7709563273940794,
         "band": [
           0.5,
           3.5
@@ -35762,7 +35812,7 @@
       {
         "season": 2003,
         "gate": "mean_adj_rapm",
-        "observed": 0.4969295743091059,
+        "observed": 0.51093815909199,
         "band": [
           -3.0,
           3.0
@@ -35772,10 +35822,20 @@
       {
         "season": 2003,
         "gate": "sd_adj_rapm",
-        "observed": 2.0217309913352386,
+        "observed": 2.0292737570618256,
         "band": [
           1.0,
           3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2003,
+        "gate": "war_per_game",
+        "observed": 0.7220304252727767,
+        "band": [
+          0.4,
+          1.0
         ],
         "status": "PASS"
       },
@@ -35822,7 +35882,7 @@
       {
         "season": 2005,
         "gate": "mean_rapm",
-        "observed": 0.17790057417783853,
+        "observed": 0.17866485638599133,
         "band": [
           -1.0,
           1.0
@@ -35832,7 +35892,7 @@
       {
         "season": 2005,
         "gate": "sd_rapm",
-        "observed": 1.7954925908682469,
+        "observed": 1.8025258787987617,
         "band": [
           0.5,
           3.5
@@ -35842,7 +35902,7 @@
       {
         "season": 2005,
         "gate": "mean_adj_rapm",
-        "observed": 0.4814605770057784,
+        "observed": 0.48607107407316424,
         "band": [
           -3.0,
           3.0
@@ -35852,7 +35912,57 @@
       {
         "season": 2005,
         "gate": "sd_adj_rapm",
-        "observed": 1.8733202302747858,
+        "observed": 1.871261450821168,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2005,
+        "gate": "war_per_game",
+        "observed": 0.8150003687854226,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2006,
+        "gate": "mean_rapm",
+        "observed": 0.14420620996302366,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2006,
+        "gate": "sd_rapm",
+        "observed": 1.7274523261780264,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2006,
+        "gate": "mean_adj_rapm",
+        "observed": 0.493921560229815,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2006,
+        "gate": "sd_adj_rapm",
+        "observed": 1.983949509696372,
         "band": [
           1.0,
           3.0
@@ -35861,48 +35971,18 @@
       },
       {
         "season": 2006,
-        "gate": "mean_rapm",
-        "observed": 0.14064306799483556,
+        "gate": "war_per_game",
+        "observed": 0.7549883171498893,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2006,
-        "gate": "sd_rapm",
-        "observed": 1.7329901249687056,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2006,
-        "gate": "mean_adj_rapm",
-        "observed": 0.49854883258219757,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2006,
-        "gate": "sd_adj_rapm",
-        "observed": 2.006057020392372,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2007,
         "gate": "mean_rapm",
-        "observed": 0.17499451238624872,
+        "observed": 0.17223558083025,
         "band": [
           -1.0,
           1.0
@@ -35912,7 +35992,7 @@
       {
         "season": 2007,
         "gate": "sd_rapm",
-        "observed": 1.7494603613976774,
+        "observed": 1.7708756140684272,
         "band": [
           0.5,
           3.5
@@ -35922,7 +36002,7 @@
       {
         "season": 2007,
         "gate": "mean_adj_rapm",
-        "observed": 0.4877078742302273,
+        "observed": 0.48222961150711086,
         "band": [
           -3.0,
           3.0
@@ -35932,7 +36012,57 @@
       {
         "season": 2007,
         "gate": "sd_adj_rapm",
-        "observed": 1.9345487412374223,
+        "observed": 1.9357541095687814,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2007,
+        "gate": "war_per_game",
+        "observed": 0.7211838894254067,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2008,
+        "gate": "mean_rapm",
+        "observed": 0.1294010486629502,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2008,
+        "gate": "sd_rapm",
+        "observed": 1.748581995015657,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2008,
+        "gate": "mean_adj_rapm",
+        "observed": 0.4513021315190754,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2008,
+        "gate": "sd_adj_rapm",
+        "observed": 1.9327557946624314,
         "band": [
           1.0,
           3.0
@@ -35941,48 +36071,18 @@
       },
       {
         "season": 2008,
-        "gate": "mean_rapm",
-        "observed": 0.1307810725511259,
+        "gate": "war_per_game",
+        "observed": 0.6633804004087928,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2008,
-        "gate": "sd_rapm",
-        "observed": 1.745147118625697,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2008,
-        "gate": "mean_adj_rapm",
-        "observed": 0.4486315676948765,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2008,
-        "gate": "sd_adj_rapm",
-        "observed": 1.9272437530447661,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2009,
         "gate": "mean_rapm",
-        "observed": 0.14933013108660315,
+        "observed": 0.14848319653321443,
         "band": [
           -1.0,
           1.0
@@ -35992,7 +36092,7 @@
       {
         "season": 2009,
         "gate": "sd_rapm",
-        "observed": 1.8681639827208625,
+        "observed": 1.864929711457834,
         "band": [
           0.5,
           3.5
@@ -36002,7 +36102,7 @@
       {
         "season": 2009,
         "gate": "mean_adj_rapm",
-        "observed": 0.43675321926360255,
+        "observed": 0.43183128063913173,
         "band": [
           -3.0,
           3.0
@@ -36012,7 +36112,57 @@
       {
         "season": 2009,
         "gate": "sd_adj_rapm",
-        "observed": 2.0100521697758675,
+        "observed": 2.002353773304359,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2009,
+        "gate": "war_per_game",
+        "observed": 0.7943862810897337,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2010,
+        "gate": "mean_rapm",
+        "observed": 0.1190195933332279,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2010,
+        "gate": "sd_rapm",
+        "observed": 1.6949618131551887,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2010,
+        "gate": "mean_adj_rapm",
+        "observed": 0.414817502170978,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2010,
+        "gate": "sd_adj_rapm",
+        "observed": 1.9314837176451891,
         "band": [
           1.0,
           3.0
@@ -36021,48 +36171,18 @@
       },
       {
         "season": 2010,
-        "gate": "mean_rapm",
-        "observed": 0.11886212619626724,
+        "gate": "war_per_game",
+        "observed": 0.7478697016967895,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2010,
-        "gate": "sd_rapm",
-        "observed": 1.6747097012468906,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2010,
-        "gate": "mean_adj_rapm",
-        "observed": 0.4134871327132107,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2010,
-        "gate": "sd_adj_rapm",
-        "observed": 1.9260594036039715,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2011,
         "gate": "mean_rapm",
-        "observed": 0.10780242526669448,
+        "observed": 0.10855004737900092,
         "band": [
           -1.0,
           1.0
@@ -36072,7 +36192,7 @@
       {
         "season": 2011,
         "gate": "sd_rapm",
-        "observed": 1.7861407544975276,
+        "observed": 1.801447539306635,
         "band": [
           0.5,
           3.5
@@ -36082,7 +36202,7 @@
       {
         "season": 2011,
         "gate": "mean_adj_rapm",
-        "observed": 0.40215044373389497,
+        "observed": 0.4015771855216367,
         "band": [
           -3.0,
           3.0
@@ -36092,7 +36212,57 @@
       {
         "season": 2011,
         "gate": "sd_adj_rapm",
-        "observed": 1.8949606154822585,
+        "observed": 1.8985704471022657,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2011,
+        "gate": "war_per_game",
+        "observed": 0.7354909813006586,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2012,
+        "gate": "mean_rapm",
+        "observed": 0.1745241899578418,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2012,
+        "gate": "sd_rapm",
+        "observed": 1.7663683061955497,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2012,
+        "gate": "mean_adj_rapm",
+        "observed": 0.45292283833957464,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2012,
+        "gate": "sd_adj_rapm",
+        "observed": 1.9424368669692178,
         "band": [
           1.0,
           3.0
@@ -36101,48 +36271,18 @@
       },
       {
         "season": 2012,
-        "gate": "mean_rapm",
-        "observed": 0.18064366639774215,
+        "gate": "war_per_game",
+        "observed": 0.6795873719780723,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2012,
-        "gate": "sd_rapm",
-        "observed": 1.7516855282239667,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2012,
-        "gate": "mean_adj_rapm",
-        "observed": 0.47138880399988176,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2012,
-        "gate": "sd_adj_rapm",
-        "observed": 1.9406104962265454,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2013,
         "gate": "mean_rapm",
-        "observed": 0.14270109951783663,
+        "observed": 0.14413085813700016,
         "band": [
           -1.0,
           1.0
@@ -36152,7 +36292,7 @@
       {
         "season": 2013,
         "gate": "sd_rapm",
-        "observed": 1.70563991416637,
+        "observed": 1.716471803024331,
         "band": [
           0.5,
           3.5
@@ -36162,7 +36302,7 @@
       {
         "season": 2013,
         "gate": "mean_adj_rapm",
-        "observed": 0.44353251691797646,
+        "observed": 0.4439570807460595,
         "band": [
           -3.0,
           3.0
@@ -36172,7 +36312,57 @@
       {
         "season": 2013,
         "gate": "sd_adj_rapm",
-        "observed": 1.741620633285899,
+        "observed": 1.7429424462431347,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2013,
+        "gate": "war_per_game",
+        "observed": 0.7172229437045162,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2014,
+        "gate": "mean_rapm",
+        "observed": 0.10574050763077035,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2014,
+        "gate": "sd_rapm",
+        "observed": 1.8438794209591072,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2014,
+        "gate": "mean_adj_rapm",
+        "observed": 0.43740026661529535,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2014,
+        "gate": "sd_adj_rapm",
+        "observed": 1.8604965075358548,
         "band": [
           1.0,
           3.0
@@ -36181,48 +36371,18 @@
       },
       {
         "season": 2014,
-        "gate": "mean_rapm",
-        "observed": 0.11346667427711618,
+        "gate": "war_per_game",
+        "observed": 0.7222409305150236,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2014,
-        "gate": "sd_rapm",
-        "observed": 1.8425509263769333,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2014,
-        "gate": "mean_adj_rapm",
-        "observed": 0.45837088477647336,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2014,
-        "gate": "sd_adj_rapm",
-        "observed": 1.8636451438860482,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2015,
         "gate": "mean_rapm",
-        "observed": 0.12106557129266722,
+        "observed": 0.13103997976903922,
         "band": [
           -1.0,
           1.0
@@ -36232,7 +36392,7 @@
       {
         "season": 2015,
         "gate": "sd_rapm",
-        "observed": 1.9177093540337355,
+        "observed": 1.9280272978171786,
         "band": [
           0.5,
           3.5
@@ -36242,7 +36402,7 @@
       {
         "season": 2015,
         "gate": "mean_adj_rapm",
-        "observed": 0.38602291616151657,
+        "observed": 0.3920771628472345,
         "band": [
           -3.0,
           3.0
@@ -36252,7 +36412,57 @@
       {
         "season": 2015,
         "gate": "sd_adj_rapm",
-        "observed": 2.018625965648774,
+        "observed": 2.014880358465901,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2015,
+        "gate": "war_per_game",
+        "observed": 0.7698384131009892,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2016,
+        "gate": "mean_rapm",
+        "observed": 0.13345832488086745,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2016,
+        "gate": "sd_rapm",
+        "observed": 1.83718115201556,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2016,
+        "gate": "mean_adj_rapm",
+        "observed": 0.4492403247484148,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2016,
+        "gate": "sd_adj_rapm",
+        "observed": 2.07464209246383,
         "band": [
           1.0,
           3.0
@@ -36261,48 +36471,18 @@
       },
       {
         "season": 2016,
-        "gate": "mean_rapm",
-        "observed": 0.12912431934299437,
+        "gate": "war_per_game",
+        "observed": 0.747553754413309,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2016,
-        "gate": "sd_rapm",
-        "observed": 1.8300779774590865,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2016,
-        "gate": "mean_adj_rapm",
-        "observed": 0.4407322125446233,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2016,
-        "gate": "sd_adj_rapm",
-        "observed": 2.0612166423166505,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2017,
         "gate": "mean_rapm",
-        "observed": 0.15704301493705436,
+        "observed": 0.1615494468115831,
         "band": [
           -1.0,
           1.0
@@ -36312,7 +36492,7 @@
       {
         "season": 2017,
         "gate": "sd_rapm",
-        "observed": 1.877399917040992,
+        "observed": 1.8800587329049727,
         "band": [
           0.5,
           3.5
@@ -36322,7 +36502,7 @@
       {
         "season": 2017,
         "gate": "mean_adj_rapm",
-        "observed": 0.4825613147981203,
+        "observed": 0.4886445794098962,
         "band": [
           -3.0,
           3.0
@@ -36332,7 +36512,57 @@
       {
         "season": 2017,
         "gate": "sd_adj_rapm",
-        "observed": 2.0345123384234407,
+        "observed": 2.0508679688098193,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2017,
+        "gate": "war_per_game",
+        "observed": 0.7253228535984831,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2018,
+        "gate": "mean_rapm",
+        "observed": 0.1377733438611727,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2018,
+        "gate": "sd_rapm",
+        "observed": 1.8676454179832227,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2018,
+        "gate": "mean_adj_rapm",
+        "observed": 0.41241239391360013,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2018,
+        "gate": "sd_adj_rapm",
+        "observed": 1.9519863668814037,
         "band": [
           1.0,
           3.0
@@ -36341,48 +36571,18 @@
       },
       {
         "season": 2018,
-        "gate": "mean_rapm",
-        "observed": 0.13682599025998893,
+        "gate": "war_per_game",
+        "observed": 0.7386457961323322,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2018,
-        "gate": "sd_rapm",
-        "observed": 1.8644224053052185,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2018,
-        "gate": "mean_adj_rapm",
-        "observed": 0.40404594981366065,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2018,
-        "gate": "sd_adj_rapm",
-        "observed": 1.9425226586724742,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2019,
         "gate": "mean_rapm",
-        "observed": 0.16817871869043846,
+        "observed": 0.17318382423267112,
         "band": [
           -1.0,
           1.0
@@ -36392,7 +36592,7 @@
       {
         "season": 2019,
         "gate": "sd_rapm",
-        "observed": 1.88915361720017,
+        "observed": 1.9055127934484515,
         "band": [
           0.5,
           3.5
@@ -36402,7 +36602,7 @@
       {
         "season": 2019,
         "gate": "mean_adj_rapm",
-        "observed": 0.4021480490316597,
+        "observed": 0.4117008439216331,
         "band": [
           -3.0,
           3.0
@@ -36412,7 +36612,57 @@
       {
         "season": 2019,
         "gate": "sd_adj_rapm",
-        "observed": 1.887417527658212,
+        "observed": 1.8988205095740363,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2019,
+        "gate": "war_per_game",
+        "observed": 0.7213151996533449,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2020,
+        "gate": "mean_rapm",
+        "observed": 0.08953153201804075,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2020,
+        "gate": "sd_rapm",
+        "observed": 1.6912612077365978,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2020,
+        "gate": "mean_adj_rapm",
+        "observed": 0.3232234523385109,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2020,
+        "gate": "sd_adj_rapm",
+        "observed": 1.768163163857486,
         "band": [
           1.0,
           3.0
@@ -36421,48 +36671,18 @@
       },
       {
         "season": 2020,
-        "gate": "mean_rapm",
-        "observed": 0.08727244121625499,
+        "gate": "war_per_game",
+        "observed": 0.7828498529151772,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2020,
-        "gate": "sd_rapm",
-        "observed": 1.683090897532111,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2020,
-        "gate": "mean_adj_rapm",
-        "observed": 0.3164913553550595,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2020,
-        "gate": "sd_adj_rapm",
-        "observed": 1.7639634896905683,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2021,
         "gate": "mean_rapm",
-        "observed": 0.14487602141903172,
+        "observed": 0.1531460699312375,
         "band": [
           -1.0,
           1.0
@@ -36472,7 +36692,7 @@
       {
         "season": 2021,
         "gate": "sd_rapm",
-        "observed": 1.7708757826922266,
+        "observed": 1.7852962671491872,
         "band": [
           0.5,
           3.5
@@ -36482,7 +36702,7 @@
       {
         "season": 2021,
         "gate": "mean_adj_rapm",
-        "observed": 0.41405497253044915,
+        "observed": 0.4218982943808509,
         "band": [
           -3.0,
           3.0
@@ -36492,7 +36712,57 @@
       {
         "season": 2021,
         "gate": "sd_adj_rapm",
-        "observed": 1.8214207238730789,
+        "observed": 1.8376930209242166,
+        "band": [
+          1.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2021,
+        "gate": "war_per_game",
+        "observed": 0.630550023102718,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2022,
+        "gate": "mean_rapm",
+        "observed": 0.19818901579089981,
+        "band": [
+          -1.0,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2022,
+        "gate": "sd_rapm",
+        "observed": 1.8576943355516737,
+        "band": [
+          0.5,
+          3.5
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2022,
+        "gate": "mean_adj_rapm",
+        "observed": 0.45434933262711985,
+        "band": [
+          -3.0,
+          3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2022,
+        "gate": "sd_adj_rapm",
+        "observed": 1.9051711418907349,
         "band": [
           1.0,
           3.0
@@ -36501,48 +36771,18 @@
       },
       {
         "season": 2022,
-        "gate": "mean_rapm",
-        "observed": 0.18959739084359953,
+        "gate": "war_per_game",
+        "observed": 0.6593189843572603,
         "band": [
-          -1.0,
+          0.4,
           1.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2022,
-        "gate": "sd_rapm",
-        "observed": 1.87414329548222,
-        "band": [
-          0.5,
-          3.5
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2022,
-        "gate": "mean_adj_rapm",
-        "observed": 0.4449032156401468,
-        "band": [
-          -3.0,
-          3.0
-        ],
-        "status": "PASS"
-      },
-      {
-        "season": 2022,
-        "gate": "sd_adj_rapm",
-        "observed": 1.9144796758504843,
-        "band": [
-          1.0,
-          3.0
         ],
         "status": "PASS"
       },
       {
         "season": 2023,
         "gate": "mean_rapm",
-        "observed": 0.1143736509602022,
+        "observed": 0.11550670761502192,
         "band": [
           -1.0,
           1.0
@@ -36552,7 +36792,7 @@
       {
         "season": 2023,
         "gate": "sd_rapm",
-        "observed": 1.8617324542702516,
+        "observed": 1.8654208572767221,
         "band": [
           0.5,
           3.5
@@ -36562,7 +36802,7 @@
       {
         "season": 2023,
         "gate": "mean_adj_rapm",
-        "observed": 0.447989441165189,
+        "observed": 0.4466955032079312,
         "band": [
           -3.0,
           3.0
@@ -36572,7 +36812,7 @@
       {
         "season": 2023,
         "gate": "sd_adj_rapm",
-        "observed": 1.8620766033508074,
+        "observed": 1.8581909413090234,
         "band": [
           1.0,
           3.0
@@ -36580,9 +36820,19 @@
         "status": "PASS"
       },
       {
+        "season": 2023,
+        "gate": "war_per_game",
+        "observed": 0.6854712552361081,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
         "season": 2024,
         "gate": "mean_rapm",
-        "observed": 0.14077044411228495,
+        "observed": 0.13615325271686268,
         "band": [
           -1.0,
           1.0
@@ -36592,7 +36842,7 @@
       {
         "season": 2024,
         "gate": "sd_rapm",
-        "observed": 1.904923153321364,
+        "observed": 1.9229401791701863,
         "band": [
           0.5,
           3.5
@@ -36602,7 +36852,7 @@
       {
         "season": 2024,
         "gate": "mean_adj_rapm",
-        "observed": 0.3777244889982757,
+        "observed": 0.37208244683351965,
         "band": [
           -3.0,
           3.0
@@ -36612,7 +36862,7 @@
       {
         "season": 2024,
         "gate": "sd_adj_rapm",
-        "observed": 1.9731312469402444,
+        "observed": 1.9799569928387877,
         "band": [
           1.0,
           3.0
@@ -36620,9 +36870,19 @@
         "status": "PASS"
       },
       {
+        "season": 2024,
+        "gate": "war_per_game",
+        "observed": 0.673376456042071,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
         "season": 2025,
         "gate": "mean_rapm",
-        "observed": 0.1156252503087127,
+        "observed": 0.11030520790150808,
         "band": [
           -1.0,
           1.0
@@ -36632,7 +36892,7 @@
       {
         "season": 2025,
         "gate": "sd_rapm",
-        "observed": 1.8843581579902708,
+        "observed": 1.8949316729028987,
         "band": [
           0.5,
           3.5
@@ -36642,7 +36902,7 @@
       {
         "season": 2025,
         "gate": "mean_adj_rapm",
-        "observed": 0.3923698034305127,
+        "observed": 0.3841582639373436,
         "band": [
           -3.0,
           3.0
@@ -36652,7 +36912,7 @@
       {
         "season": 2025,
         "gate": "sd_adj_rapm",
-        "observed": 1.8928820893665697,
+        "observed": 1.9087141731618735,
         "band": [
           1.0,
           3.0
@@ -36660,9 +36920,19 @@
         "status": "PASS"
       },
       {
+        "season": 2025,
+        "gate": "war_per_game",
+        "observed": 0.6107877604315048,
+        "band": [
+          0.4,
+          1.0
+        ],
+        "status": "PASS"
+      },
+      {
         "season": 2026,
         "gate": "mean_rapm",
-        "observed": 0.16506680937034876,
+        "observed": 0.1624000528198641,
         "band": [
           -1.0,
           1.0
@@ -36672,7 +36942,7 @@
       {
         "season": 2026,
         "gate": "sd_rapm",
-        "observed": 1.9784850763242043,
+        "observed": 1.9841354679153547,
         "band": [
           0.5,
           3.5
@@ -36682,7 +36952,7 @@
       {
         "season": 2026,
         "gate": "mean_adj_rapm",
-        "observed": 0.3839913536729861,
+        "observed": 0.374018595357056,
         "band": [
           -3.0,
           3.0
@@ -36692,10 +36962,20 @@
       {
         "season": 2026,
         "gate": "sd_adj_rapm",
-        "observed": 1.9959039206444509,
+        "observed": 2.0037331520000468,
         "band": [
           1.0,
           3.0
+        ],
+        "status": "PASS"
+      },
+      {
+        "season": 2026,
+        "gate": "war_per_game",
+        "observed": 0.6408397079870164,
+        "band": [
+          0.4,
+          1.0
         ],
         "status": "PASS"
       },
