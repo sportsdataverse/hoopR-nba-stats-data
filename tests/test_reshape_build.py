@@ -320,3 +320,28 @@ def test_team_files_of_another_season_are_refused(tmp_path: Path) -> None:
     root = _team_file_root(tmp_path, 2024)
     with pytest.raises(ValueError, match="season starting in 2024, not 2023"):
         build.build_season_dataset(root, BY_KEY["rosters"], 2024)
+
+
+def test_coaches_2000_come_from_the_committed_list(tmp_path: Path) -> None:
+    """The league answers 1999-2000 with the 2010-11 staffs (Larry Drew in Atlanta), so no capture is read."""
+    df = build.build(tmp_path, BY_KEY["coaches"], 2000)
+    now = build.build_season_dataset(_team_file_root(tmp_path, 2027), BY_KEY["coaches"], 2027)
+    assert set(df.columns) == set(now.columns)
+    assert {c: df.schema[c] for c in df.columns if c != "sort_sequence"} == {
+        c: now.schema[c] for c in df.columns if c != "sort_sequence"
+    }
+    assert (df.height, df["team_id"].n_unique(), df["coach_id"].null_count()) == (35, 29, 4)
+    assert df.filter(team_id=1610612737)["coach_name"].to_list() == ["Lenny Wilkens"]
+    assert df.filter(team_id=1610612763).select("coach_name", "coach_type").rows() == [
+        ("Brian Hill", "Head Coach"),
+        ("Lionel Hollins", "Interim Head Coach"),
+    ]
+
+
+def test_coaches_2000_records_are_each_teams_season() -> None:
+    """Every team's coaches add up to 82 games, and the league to as many wins as losses."""
+    pl = build.pl
+    runs = pl.read_csv(build.COACHES_2000)
+    assert (runs["wins"] + runs["losses"]).to_list() == runs["games"].to_list()
+    assert runs.group_by("team_id").agg(pl.sum("games"))["games"].unique().to_list() == [82]
+    assert runs["wins"].sum() == runs["losses"].sum() == 29 * 41

@@ -390,8 +390,41 @@ def build_game_rotations(
     )
 
 
+#: 1999-2000 head coaches. stats.nba.com answers that season with the 2010-11 staffs, so the raw captures can't be used.
+COACHES_2000 = Path(__file__).resolve().parents[1] / "data" / "coaches_2000.csv"
+
+
+def build_coaches_2000() -> pl.DataFrame:
+    """The 1999-2000 coaches from the committed list, in the shape of the league's coach list.
+
+    Head coaches only, like the 1996-97 to 1998-99 files. A team that changed coaches has one row
+    per coach, in the order they coached. ``coach_id`` is empty for four coaches the league's coach
+    lists never carry. Source and license: ``nba_data_build/data/README.md``.
+    """
+    interim = pl.col("interim") == True
+    return pl.read_csv(COACHES_2000).select(
+        "team_id",
+        pl.lit(2000).alias("season"),
+        "coach_id",
+        "first_name",
+        "last_name",
+        pl.concat_str("first_name", "last_name", separator=" ").alias("coach_name"),
+        # the league's own codes for the two titles
+        pl.when(interim).then(15).otherwise(1).cast(pl.Int64).alias("is_assistant"),
+        pl.when(interim)
+        .then(pl.lit("Interim Head Coach"))
+        .otherwise(pl.lit("Head Coach"))
+        .alias("coach_type"),
+        pl.lit(None).alias("sort_sequence"),
+        pl.lit(1, dtype=pl.Int64).alias("sub_sort_sequence"),
+        pl.lit(None, dtype=pl.Utf8).alias("season_type"),
+    )
+
+
 def build(root: str | Path, dataset: Dataset, season: int) -> pl.DataFrame:
     """Dispatch to the season- or game-level builder for ``dataset``."""
+    if dataset.key == "coaches" and season == 2000:
+        return build_coaches_2000()
     if dataset.key == "game_hustle":
         return build_game_hustle(root, dataset, season)
     if dataset.key == "game_rotations":
