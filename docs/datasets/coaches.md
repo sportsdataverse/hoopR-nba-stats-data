@@ -35,3 +35,8 @@ NBA Stats Coaches from hoopR data repository — `commonteamroster` (season-leve
 ## Coverage
 
 _Coverage is tracked per release asset on [`nba_stats_coaches`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_coaches)._
+
+**1999-2000 (END-year 2000) lists head coaches only, and comes from Wikipedia.** stats.nba.com answers that season with
+the 2010-11 staffs, so the file is built from
+[`coaches_2000.csv`](../../python/nba_data_build/data/README.md) and shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). A team that changed coaches has one row per coach.

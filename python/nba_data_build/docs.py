@@ -191,6 +191,12 @@ def column_table(dataset: str) -> str:
 #: structure. Keep them short and link the detail -- the full accounting lives in
 #: `docs/nba-v3-coverage.md`, not copied into every page.
 COVERAGE_NOTES: dict[str, str] = {
+    "coaches": """
+**1999-2000 (END-year 2000) lists head coaches only, and comes from Wikipedia.** stats.nba.com answers that season with
+the 2010-11 staffs, so the file is built from
+[`coaches_2000.csv`](../../python/nba_data_build/data/README.md) and shared under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). A team that changed coaches has one row per coach.
+""",
     "schedule_master": """
 **Every NBA season type is in the master** — preseason (`001`), regular season
 (`002`), All-Star (`003`), playoffs (`004`), play-in (`005`) and NBA Cup final

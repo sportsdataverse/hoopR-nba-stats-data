@@ -1,0 +1,36 @@
+team_id,coach_id,first_name,last_name,interim,games,wins,losses
+1610612737,1205,Lenny,Wilkens,false,82,28,54
+1610612738,,Rick,Pitino,false,82,35,47
+1610612739,1289,Randy,Wittman,false,82,32,50
+1610612741,1779,Tim,Floyd,false,82,17,65
+1610612742,1483,Don,Nelson,false,82,40,42
+1610612743,,Dan,Issel,false,82,35,47
+1610612744,1319,P.J.,Carlesimo,false,27,6,21
+1610612744,,Garry,St. Jean,false,55,13,42
+1610612745,,Rudy,Tomjanovich,false,82,34,48
+1610612746,1282,Chris,Ford,false,45,11,34
+1610612746,1284,Jim,Todd,true,37,4,33
+1610612747,1219,Phil,Jackson,false,82,67,15
+1610612748,836,Pat,Riley,false,82,52,30
+1610612749,1334,George,Karl,false,82,42,40
+1610612750,847,Flip,Saunders,false,82,50,32
+1610612751,1294,Don,Casey,false,82,31,51
+1610612752,1297,Jeff,Van Gundy,false,82,50,32
+1610612753,1941,Doc,Rivers,false,82,41,41
+1610612754,1449,Larry,Bird,false,82,56,26
+1610612755,1259,Larry,Brown,false,82,49,33
+1610612756,2625,Danny,Ainge,false,20,13,7
+1610612756,101,Scott,Skiles,false,62,40,22
+1610612757,1473,Mike,Dunleavy,false,82,59,23
+1610612758,1248,Rick,Adelman,false,82,44,38
+1610612759,873,Gregg,Popovich,false,82,53,29
+1610612760,1777,Paul,Westphal,false,82,45,37
+1610612761,1671,Butch,Carter,false,82,45,37
+1610612762,1345,Jerry,Sloan,false,82,55,27
+1610612763,1304,Brian,Hill,false,22,4,18
+1610612763,1353,Lionel,Hollins,true,60,18,42
+1610612764,1260,Gar,Heard,false,44,14,30
+1610612764,203007,Darrell,Walker,false,38,15,23
+1610612765,1243,Alvin,Gentry,false,58,28,30
+1610612765,1798,George,Irvine,true,24,14,10
+1610612766,1316,Paul,Silas,false,82,49,33
