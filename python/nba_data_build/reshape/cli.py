@@ -78,6 +78,7 @@ from .datasets import (
 from .injury_report import build_injury_report
 from .inside_the_game import build_game_report, build_inside_the_game
 from .io import write_release_formats
+from .official_nba import build_l2m, build_referee_assignments
 from .raw import _is_url
 
 _REPO = "sportsdataverse/sportsdataverse-data"
@@ -155,8 +156,8 @@ def build_dataset(
     (derived from pbp) so the season's pbp is bound once; ``_shots`` does the same
     for ``rolling_windows`` and ``metric_curves`` (derived from shots), which
     otherwise read the committed tree under ``base``. ``_box`` passes this run's
-    ``player_boxscores`` to ``injury_report`` (its person-id rosters), which
-    otherwise reads the committed season file.
+    ``player_boxscores`` to ``injury_report`` and ``l2m`` (their player ids), which
+    otherwise read the committed season file.
     """
     if dataset.key == "shots":
         pbp = _pbp if _pbp is not None else _build.build_pbp(root, season)
@@ -170,6 +171,10 @@ def build_dataset(
         return _build.build_metric_curves(shots)
     if dataset.key == "injury_report":
         return build_injury_report(root, season, base, _box)
+    if dataset.key == "l2m":
+        return build_l2m(root, season, base, _box)
+    if dataset.key == "referee_assignments":
+        return build_referee_assignments(root, season, base)
     if dataset.key == "player_boxscores":
         return _build.build_boxscores(root, season, team_level=False)
     if dataset.key == "team_boxscores":

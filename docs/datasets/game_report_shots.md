@@ -28,8 +28,8 @@ From nba.com's Inside the Game game reports (www.nba.com/inside-the-game/bluepri
 | `game_clock` | String | Game clock at the shot, "MM:SS" remaining in the period. |
 | `shot_clock` | Float64 | Shot clock at the shot, seconds. |
 | `shot_type` | String | game_report_shots: "2pt" or "3pt". |
-| `home_score` | Int64 | Home team's score after the shot. |
-| `away_score` | Int64 | Away team's score after the shot. |
+| `home_score` | Int64 | Home team's score after the shot; in `l2m`, the final score. |
+| `away_score` | Int64 | Away team's score after the shot; in `l2m`, the final score. |
 | `shot_made` | Boolean | True when the shot went in (`shot_result` "MADE"). |
 | `featured` | Boolean | game_report_shots: nba.com's featured flag on the shot (true on every shot of the 2026-27 reports seen so far). |
 | `shooter_player_id` | Int64 | stats.nba.com person id of the shooter (Int64). |

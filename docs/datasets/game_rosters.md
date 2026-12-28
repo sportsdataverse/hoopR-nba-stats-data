@@ -66,4 +66,4 @@ NBA Stats Game Rosters from hoopR data repository — `boxscoresummaryv2` (game-
 | 2024 | 1,313 | 1,396 |
 | 2025 | 1,301 | 1,400 |
 | 2026 | 1,305 | 1,400 |
-| 2027 | 324 | 330 |
+| 2027 | 472 | 478 |

@@ -32,7 +32,7 @@ NBA Stats Player Boxscores from hoopR data repository — `boxscoretraditionalv3
 | `name_i` | String |  |
 | `player_slug` | String |  |
 | `position` | String |  |
-| `comment` | String | Note the box score prints beside a player, such as a reason for not playing; empty otherwise. |
+| `comment` | String | Note the box score prints beside a player, such as a reason for not playing; empty otherwise. `l2m`: the league's explanation of its grade. |
 | `jersey_num` | String |  |
 | `minutes` | String | Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in `gravity` and `leverage`, per game. |
 | `field_goals_made` | Int64 |  |
@@ -92,4 +92,4 @@ NBA Stats Player Boxscores from hoopR data repository — `boxscoretraditionalv3
 | 2024 | 1,319 | 1,396 |
 | 2025 | 1,321 | 1,400 |
 | 2026 | 1,322 | 1,400 |
-| 2027 | 355 | 356 |
+| 2027 | 478 | 478 |

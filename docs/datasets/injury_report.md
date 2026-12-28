@@ -27,8 +27,8 @@ The NBA's official injury report -- every published version, one row per listing
 | `game_date` | Date | Game date as the source ships it (calendar date, US Eastern). |
 | `game_time` | String | Tip time as the injury report prints it ("07:30 (ET)", no AM/PM). |
 | `report_matchup` | String | Game as the injury report prints it, away@home tricodes ("CLE@ATL"). |
-| `away_team_abbr` | String | Away team tricode as the injury report prints it ("CLE"). |
-| `home_team_abbr` | String | Home team tricode as the injury report prints it ("ATL"). |
+| `away_team_abbr` | String | Away team tricode ("CLE"). |
+| `home_team_abbr` | String | Home team tricode ("ATL"). |
 | `team` | String | Team the listing belongs to, full name as the injury report prints it ("Cleveland Cavaliers"). |
 | `report_player_name` | String | Player as the injury report prints it, "Last, First" ("James, LeBron"); null on a team's "NOT YET SUBMITTED" row. |
 | `current_status` | String | Listed status in that version: Available, Probable, Questionable, Doubtful or Out (null on a "NOT YET SUBMITTED" row). |

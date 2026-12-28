@@ -72,6 +72,9 @@ create_release "nba_stats_team_strength"       "NBA Team Strength Data (derived 
 create_release "nba_stats_game_hustle"         "NBA Game Hustle Data (from stats.nba.com)"
 # Stage 32: when each player was on the floor.
 create_release "nba_stats_game_rotations"      "NBA Game Rotations Data (from stats.nba.com)"
+# Stages 33-34: the league's officiating site.
+create_release "nba_stats_l2m"                 "NBA Last Two Minute Reports Data (from official.nba.com)"
+create_release "nba_stats_referee_assignments" "NBA Referee Assignments Data (from official.nba.com)"
 # shooting_cli: shot locations, tracked shots and shot defense, slices stacked per season.
 create_release "nba_stats_shooting"            "NBA Shooting and Shot Defense Data (from stats.nba.com)"
 

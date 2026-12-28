@@ -84,4 +84,4 @@ NBA Stats Team Boxscores from hoopR data repository — `boxscoretraditionalv3` 
 | 2024 | 1,319 | 1,396 |
 | 2025 | 1,321 | 1,400 |
 | 2026 | 1,322 | 1,400 |
-| 2027 | 356 | 356 |
+| 2027 | 478 | 478 |
