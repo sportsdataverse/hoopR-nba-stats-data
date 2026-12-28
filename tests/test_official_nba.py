@@ -100,6 +100,19 @@ def test_no_box_score_leaves_the_player_ids_null(tmp_path: Path) -> None:
     assert out["committing_player_id"].null_count() == out.height
 
 
+def test_an_empty_box_score_of_this_run_falls_back_to_the_committed_one(
+    l2m: pl.DataFrame,
+) -> None:
+    assert build_l2m(RAW, 2026, BASE, pl.DataFrame()).equals(l2m)
+
+
+def test_a_report_of_another_season_stops_the_build(raw_copy: Path) -> None:
+    folder = raw_copy / "official_nba_l2m"
+    shutil.copy(folder / "2027" / "0022600433.json", folder / "2026")
+    with pytest.raises(ValueError, match="0022600433.json is a game of another season"):
+        build_l2m(raw_copy, 2026, BASE)
+
+
 def test_possession_ids_survive_the_feed_renaming_its_key() -> None:
     out = build_l2m(RAW, 2027, BASE)
     source = _payload("official_nba_l2m", 2027, "0022600433")["l2m"]

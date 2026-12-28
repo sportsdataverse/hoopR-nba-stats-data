@@ -1115,8 +1115,9 @@ call: >-
 committing: >-
   Who committed the foul or violation, or would have: a player, a team or a coach.
 committing_player_id: >-
-  stats.nba.com player id of `committing`, matched by full name to the game's box score.
-  Null for a team or a coach, and for a name the box score spells differently.
+  stats.nba.com player id of `committing`, matched by full name to the game's box score,
+  whatever the accents. Null for a team or a coach, for a name the box score spells another
+  way, and for a game whose box score is not saved yet.
 disadvantaged: >-
   Who was fouled or hurt by the play, or would have been: a player or a team.
 disadvantaged_player_id: >-

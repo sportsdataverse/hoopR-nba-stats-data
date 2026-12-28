@@ -643,14 +643,14 @@ RELEASE_NOTES["nba_stats_game_rotations"] = (
 )
 
 RELEASE_NOTES["nba_stats_l2m"] = (
-    "The NBA's Last Two Minute reports from official.nba.com: one row per play the league graded "
+    "The NBA's Last Two Minute reports from official.nba.com: one row per play the league reviewed "
     "in the last two minutes of the fourth quarter and of overtime, in the close games it reviews. "
     "`decision` is CC (correct call), CNC (correct non-call), IC (incorrect call) or INC (incorrect "
     "non-call), and null where the league gave no grade (`decision_raw` keeps its text). `play_num` "
     "is the row's place in the report. `committing` and `disadvantaged` are names as printed, a "
     "player's, a team's or a coach's; `committing_player_id` and `disadvantaged_player_id` are "
-    "matched by full name to the game's box score, and null for a team, a coach or a name spelled "
-    "differently (about 1 player in 370). `comment` is the league's own text. The source prints ? "
+    "matched by full name to the game's box score, whatever the accents, and null for a team, a coach, "
+    "a name spelled another way (about 1 player in 370) or a game whose box score is not saved yet. `comment` is the league's own text. The source prints ? "
     "for some accented letters and apostrophes (Jakob P?ltl). `game_id` is the "
     "zero-padded text id; player and team ids are stats.nba.com ids (Int64). The scores are the "
     "report's: 0022500392 says 119-114, the box score 119-116. Regular season, playoffs and play-in "

@@ -64,7 +64,7 @@ def _finish(df: pl.DataFrame, key: str, season: int) -> pl.DataFrame:
 def _player_ids(base: str | Path, season: int, box: pl.DataFrame | None) -> pl.DataFrame:
     """``game_id``, name key, ``person_id``: names that are one player in that game's box score."""
     cols = ["game_id", "person_id", "first_name", "family_name"]
-    if box is None:
+    if box is None or box.is_empty():  # nothing built this run: the committed season file
         path = Path(base) / "player_boxscores" / "parquet" / f"player_boxscores_{season}.parquet"
         if not path.is_file():
             return pl.DataFrame(schema={"game_id": pl.Utf8, "key": pl.Utf8, "person_id": pl.Int64})
@@ -87,7 +87,7 @@ def build_l2m(
     base: str | Path = "nba_stats",
     box: pl.DataFrame | None = None,
 ) -> pl.DataFrame:
-    """One row per graded play of the season's Last Two Minute reports.
+    """One row per play in the season's Last Two Minute reports.
 
     ``box`` is this run's ``player_boxscores``, else the committed season file; without
     either, or when a name is not one player of the game, the player id is null.
@@ -100,6 +100,8 @@ def build_l2m(
         out = parse_nba_l2m(payload)
         if out["game"]["game_id"].to_list() != [stem]:
             raise ValueError(f"{L2M_ENDPOINT}/{season}/{stem}.json holds another game's report")
+        if raw.game_season_of(stem) != season:
+            raise ValueError(f"{L2M_ENDPOINT}/{season}/{stem}.json is a game of another season")
         parts.append(
             out["calls"]
             .with_row_index("play_num", offset=1)
