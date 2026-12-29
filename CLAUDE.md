@@ -218,7 +218,8 @@ teams' result sets bound with `side`. Clocks are TENTHS of a second of game time
   either; a season that reaches 1,000 needs the git trees API.
 - The daily build is scheduled for 07:00 UTC, but GitHub started it between 7:52 AM and 12:41 PM ET on December 16 to 29,
   2026. The raw capture lands about 8:15 AM ET, so a game's crew is usually published the next morning, and a day later when
-  the build starts first. A report is posted the afternoon after its game, so it follows one morning after the crew.
+  the build starts first. A report is posted the afternoon after its game, so it usually
+  follows one morning after the crew; both can arrive in one build when an earlier one missed the crew.
 
 **`rolling_windows` is stage 17, derived from the committed `shots` tree** (F3b-T2,
 2026-10-01). sdv-py's `shot_events` + `rolling_windows`: every shooter's last 50 /
