@@ -216,7 +216,10 @@ teams' result sets bound with `side`. Clocks are TENTHS of a second of game time
 - **The feed spells the possession id `posId`** in 2026-27 (and in 0022400063), `posID` before; the build reads both.
 - **The season listing goes through the GitHub contents API**, which stops at 1,000 files. A season has under 500 of
   either; a season that reaches 1,000 needs the git trees API.
-- The daily build runs at 2 AM ET (3 in summer) and the raw capture at 8 AM, so a game's report and crew appear a day later.
+- The daily build is scheduled for 07:00 UTC, but GitHub started it between 7:52 AM and 12:41 PM ET on December 16 to 29,
+  2026. The raw capture lands about 8:15 AM ET, so a game's crew is usually published the next morning, and a day later when
+  the build starts first. A report is posted the afternoon after its game, so it usually
+  follows one morning after the crew; both can arrive in one build when an earlier one missed the crew.
 
 **`rolling_windows` is stage 17, derived from the committed `shots` tree** (F3b-T2,
 2026-10-01). sdv-py's `shot_events` + `rolling_windows`: every shooter's last 50 /
