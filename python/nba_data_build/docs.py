@@ -88,6 +88,8 @@ BUILDER = {
     "team_strength": "python/nba_stats_30_team_strength_creation.py",
     "game_hustle": "python/nba_stats_31_game_hustle_creation.py",
     "game_rotations": "python/nba_stats_32_game_rotations_creation.py",
+    "l2m": "python/nba_stats_33_l2m_creation.py",
+    "referee_assignments": "python/nba_stats_34_referee_assignments_creation.py",
     "schedule_master": "python/nba_stats_99_schedule_master_creation.py",
     "games_in_data_repo": "python/nba_stats_99_schedule_master_creation.py",
 }

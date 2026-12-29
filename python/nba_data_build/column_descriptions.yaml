@@ -452,9 +452,9 @@ game_time: >-
 report_matchup: >-
   Game as the injury report prints it, away@home tricodes ("CLE@ATL").
 away_team_abbr: >-
-  Away team tricode as the injury report prints it ("CLE").
+  Away team tricode ("CLE").
 home_team_abbr: >-
-  Home team tricode as the injury report prints it ("ATL").
+  Home team tricode ("ATL").
 team: >-
   Team the listing belongs to, full name as the injury report prints it
   ("Cleveland Cavaliers").
@@ -485,7 +485,8 @@ match_method: >-
 type: >-
   zone_defense only: "defense" = the team playing zone defense, "offense" = the
   team on offense against a zone. Each participating team appears once per type
-  (30 in the regular season, the playoff teams in the playoffs).
+  (30 in the regular season, the playoff teams in the playoffs). `l2m`: the kind of foul,
+  turnover or violation (SHOOTING, LOOSE BALL), the part of call_type after the colon.
 avg_shot_quality: >-
   Mean expected field-goal percentage of the player's shot attempts (nba.com's
   shot quality model), all attempts; `_2pt` / `_3pt` split by shot value and
@@ -609,9 +610,9 @@ shot_clock: >-
 shot_type: >-
   game_report_shots: "2pt" or "3pt".
 home_score: >-
-  Home team's score after the shot.
+  Home team's score after the shot; in `l2m`, the final score.
 away_score: >-
-  Away team's score after the shot.
+  Away team's score after the shot; in `l2m`, the final score.
 shot_made: >-
   True when the shot went in (`shot_result` "MADE").
 featured: >-
@@ -1045,7 +1046,7 @@ start_position: >-
   Position the player started the game at (F, C or G); empty for reserves.
 comment: >-
   Note the box score prints beside a player, such as a reason for not playing; empty
-  otherwise.
+  otherwise. `l2m`: the league's explanation of its grade.
 contested_shots: >-
   Opponent field-goal attempts the player contested.
 contested_shots_2_pt: >-
@@ -1097,3 +1098,51 @@ rotation_complete: >-
 minutes: >-
   Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in
   `gravity` and `leverage`, per game.
+# --- l2m, referee_assignments (official.nba.com, stages 33-34) ------------------
+play_num: >-
+  Place of the play in the game's report, from 1.
+period_name: >-
+  Period as the report prints it ("Q4"; "Q5" is the first overtime).
+pc_time: >-
+  Game clock at the play, as printed ("01:58.7").
+seconds_remaining: >-
+  Seconds left in the period at the play.
+call_type: >-
+  What was graded, as printed ("Foul: Loose Ball").
+call: >-
+  FOUL, TURNOVER, VIOLATION, STOPPAGE or INSTANT REPLAY: the part of call_type before
+  the colon.
+committing: >-
+  Who committed the foul or violation, or would have: a player, a team or a coach.
+committing_player_id: >-
+  stats.nba.com player id of `committing`, matched by full name to the game's box score,
+  whatever the accents. Null for a team or a coach, for a name the box score spells another
+  way, and for a game whose box score is not saved yet.
+disadvantaged: >-
+  Who was fouled or hurt by the play, or would have been: a player or a team.
+disadvantaged_player_id: >-
+  stats.nba.com player id of `disadvantaged`, matched the same way.
+decision: >-
+  The league's grade: CC (correct call), CNC (correct non-call), IC (incorrect call) or
+  INC (incorrect non-call). Null where it gave none.
+decision_raw: >-
+  The grade as printed, null when blank.
+difficulty: >-
+  How visible the play was, as printed ("Observable", "Undetectable").
+video_event_id: >-
+  The league's id for the clip of the play.
+pos_id: >-
+  Id of the possession in the report's own numbering.
+pos_start: >-
+  Game clock when that possession began.
+pos_end: >-
+  Game clock when that possession ended.
+pos_team_id: >-
+  stats.nba.com team id of the team in possession.
+l2m_comments: >-
+  The league's note on the whole report, repeated on each of its rows; null for most games.
+crew_position: >-
+  Place in the league's crew list, 1 to 4. The first is the crew chief by custom and the
+  fourth the alternate; the source does not name the roles.
+official_name: >-
+  The official's full name.

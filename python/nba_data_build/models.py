@@ -1224,6 +1224,60 @@ class GameRotations(NbaStatsDataset):
     rotation_complete: Optional[bool] = None
 
 
+class L2m(NbaStatsDataset):
+    """`l2m` -- Last Two Minute reports, one row per graded play."""
+
+    season: Optional[int] = None
+    season_type_id: Optional[str] = None
+    game_id: Optional[str] = None
+    game_date: Optional[date] = None
+    home_team_id: Optional[int] = None
+    away_team_id: Optional[int] = None
+    home_team_abbr: Optional[str] = None
+    away_team_abbr: Optional[str] = None
+    home_score: Optional[int] = None
+    away_score: Optional[int] = None
+    play_num: Optional[int] = None
+    period: Optional[int] = None
+    period_name: Optional[str] = None
+    pc_time: Optional[str] = None
+    seconds_remaining: Optional[float] = None
+    call_type: Optional[str] = None
+    call: Optional[str] = None
+    type: Optional[str] = None
+    committing: Optional[str] = None
+    committing_player_id: Optional[int] = None
+    disadvantaged: Optional[str] = None
+    disadvantaged_player_id: Optional[int] = None
+    decision: Optional[str] = None
+    decision_raw: Optional[str] = None
+    comment: Optional[str] = None
+    difficulty: Optional[str] = None
+    video_event_id: Optional[str] = None
+    pos_id: Optional[int] = None
+    pos_start: Optional[str] = None
+    pos_end: Optional[str] = None
+    pos_team_id: Optional[int] = None
+    l2m_comments: Optional[str] = None
+
+
+class RefereeAssignments(NbaStatsDataset):
+    """`referee_assignments` -- the announced crew, one row per official per game."""
+
+    season: Optional[int] = None
+    season_type_id: Optional[str] = None
+    game_id: Optional[str] = None
+    game_date: Optional[date] = None
+    home_team_id: Optional[int] = None
+    away_team_id: Optional[int] = None
+    home_team_abbr: Optional[str] = None
+    away_team_abbr: Optional[str] = None
+    crew_position: Optional[int] = None
+    official_id: Optional[int] = None
+    official_name: Optional[str] = None
+    jersey_num: Optional[str] = None
+
+
 class TeamStrength(NbaStatsDataset):
     """`team_strength` -- `sportsdataverse.nba.nba_team_strength` over the v3 possessions + schedule."""
 
@@ -1817,6 +1871,8 @@ MODELS: dict[str, type[NbaStatsDataset]] = {
     "team_strength": TeamStrength,
     "game_hustle": GameHustle,
     "game_rotations": GameRotations,
+    "l2m": L2m,
+    "referee_assignments": RefereeAssignments,
     "injury_report": InjuryReport,
     "shot_quality": ShotQuality,
     "gravity": Gravity,

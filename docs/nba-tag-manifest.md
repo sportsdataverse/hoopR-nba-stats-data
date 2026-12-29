@@ -104,6 +104,8 @@ here so the manifest keeps matching what this repo publishes.
 | `zone_defense` (stage 24) | `nba_stats_zone_defense` | `zonedefenseteamleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
 | `handle_scores` (stage 25) | `nba_stats_handle_scores` | `handlescore` (Inside the Game) | `nba_data_build.reshape` | — | — | 2026–present once captured |
 | `dunk_scores` (stage 26) | `nba_stats_dunk_scores` | `dunkscoreleaders` (Inside the Game) | `nba_data_build.reshape` | — | — | 2025–present once captured |
+| `l2m` (stage 33) | `nba_stats_l2m` | official.nba.com Last Two Minute reports (`official_nba_l2m`) | `nba_data_build.reshape` | — | — | 2019–present |
+| `referee_assignments` (stage 34) | `nba_stats_referee_assignments` | official.nba.com daily crews (`official_nba_referee_assignments`) | `nba_data_build.reshape` | — | — | 2016–present |
 
 The first three are season-level compiles on `raw_compile.py`: parquet only,
 asset names carrying the **START** year, no `Dataset` registry row. `game_matchups`

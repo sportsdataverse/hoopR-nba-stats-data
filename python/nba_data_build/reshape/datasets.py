@@ -376,6 +376,29 @@ DATASETS: tuple[Dataset, ...] = (
         level="game",
         season_floor=2016,  # 2015-16: earlier seasons answer empty for most games
     ),
+    # -- official.nba.com (stages 33-34, 2026-12-28) -------------------------------------
+    #
+    # Last Two Minute reports and referee crews, built by reshape/official_nba.py.
+    Dataset(
+        "l2m",
+        "official_nba_l2m",
+        None,
+        "l2m",
+        "nba_stats_l2m",
+        f"NBA Stats Last Two Minute Reports {_R}",
+        level="game",
+        season_floor=2019,  # earlier reports are PDFs
+    ),
+    Dataset(
+        "referee_assignments",
+        "official_nba_referee_assignments",
+        None,
+        "referee_assignments",
+        "nba_stats_referee_assignments",
+        f"NBA Stats Referee Assignments {_R}",
+        level="game",
+        season_floor=2016,  # the feed starts 2015-12-02
+    ),
 )
 
 #: Left out of a run that names no dataset (the daily compile). Publishing follows every
@@ -617,6 +640,36 @@ RELEASE_NOTES["nba_stats_game_rotations"] = (
     "of players, plus-minus for 97% to 99% depending on the season. No file for game 0022000832, "
     "and one team only for 0022600260. Span 2015-16-present (END-year seasons: 2016 = 2015-16); "
     "upstream answers empty for most earlier games."
+)
+
+RELEASE_NOTES["nba_stats_l2m"] = (
+    "The NBA's Last Two Minute reports from official.nba.com: one row per play the league reviewed "
+    "in the last two minutes of the fourth quarter and of overtime, in the close games it reviews. "
+    "`decision` is CC (correct call), CNC (correct non-call), IC (incorrect call) or INC (incorrect "
+    "non-call), and null where the league gave no grade (`decision_raw` keeps its text). `play_num` "
+    "is the row's place in the report. `committing` and `disadvantaged` are names as printed, a "
+    "player's, a team's or a coach's; `committing_player_id` and `disadvantaged_player_id` are "
+    "matched by full name to the game's box score, whatever the accents, and null for a team, a coach, "
+    "a name spelled another way (about 1 player in 370) or a game whose box score is not saved yet. `comment` is the league's own text. The source prints ? "
+    "for some accented letters and apostrophes (Jakob P?ltl). `game_id` is the "
+    "zero-padded text id; player and team ids are stats.nba.com ids (Int64). The scores are the "
+    "report's: 0022500392 says 119-114, the box score 119-116. Regular season, playoffs and play-in "
+    "(`season_type_id`). Span 2018-19-present (END-year seasons: 2019 = 2018-19); earlier reports "
+    "are PDFs and are not included."
+)
+
+RELEASE_NOTES["nba_stats_referee_assignments"] = (
+    "Referee crews from official.nba.com's daily assignments: one row per official per game, for "
+    "regular season, playoffs, play-in and NBA Cup final (`season_type_id`). `crew_position` is the "
+    "league's order; it does not name the roles, but the first is the crew chief by custom, and a "
+    "fourth is the alternate. A postponed game appears once, on the day it was played, and a game "
+    "that was called off does not appear. The crew is the one announced that morning, so a late "
+    "change can differ from `nba_stats_officials`, which has the officials of the box score. Match "
+    "officials between the two by `official_id` first and then by name: a few carry another id "
+    "there, most of them in 2015-16 and 2016-17, and a few another first name (Dan and Danny "
+    "Crawford). `jersey_num` is null in 2015-16. The 12 games of 2019-04-03 are missing, because the league's file for "
+    "that day holds the next day's crews. `game_id` is the zero-padded text id. Span "
+    "2015-12-02-present (END-year seasons: 2016 = 2015-16)."
 )
 
 BY_KEY: dict[str, Dataset] = {d.key: d for d in DATASETS}

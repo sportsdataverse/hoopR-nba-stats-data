@@ -206,6 +206,18 @@ teams' result sets bound with `side`. Clocks are TENTHS of a second of game time
   publishes its current season on the next run. Past seasons need a dispatch.
 - The lineup builds read the raw files themselves (`process/from_raw.py`), not this table.
 
+**official.nba.com is stages 33-34, `l2m` and `referee_assignments`** (2026-12-28, tags `nba_stats_l2m` and
+`nba_stats_referee_assignments`, floors 2019 and 2016). hoopR-nba-stats-raw stage 08 saves the league's JSON;
+`reshape/official_nba.py` builds both with sportsdataverse-py's parsers. Four things to keep:
+
+- **Take a crew only from the listing on the schedule master's date.** A postponed game is listed on both days and a
+  called-off one once. Without that, 24 games of 2021 carry the wrong crew. 2019-04-03 repeats the next day's file, so
+  its 12 games have none.
+- **The feed spells the possession id `posId`** in 2026-27 (and in 0022400063), `posID` before; the build reads both.
+- **The season listing goes through the GitHub contents API**, which stops at 1,000 files. A season has under 500 of
+  either; a season that reaches 1,000 needs the git trees API.
+- The daily build runs at 2 AM ET (3 in summer) and the raw capture at 8 AM, so a game's report and crew appear a day later.
+
 **`rolling_windows` is stage 17, derived from the committed `shots` tree** (F3b-T2,
 2026-10-01). sdv-py's `shot_events` + `rolling_windows`: every shooter's last 50 /
 200 field-goal (`fga`) and three-point (`fg3a`) attempts against the window before,
@@ -668,6 +680,8 @@ is a valid cadence but must be stated explicitly.
 | [`python/nba_stats_30_team_strength_creation.py`](python/nba_stats_30_team_strength_creation.py) | [`team_strength`](docs/datasets/team_strength.md) | [`nba_stats_team_strength`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_team_strength) | — |
 | [`python/nba_stats_31_game_hustle_creation.py`](python/nba_stats_31_game_hustle_creation.py) | [`game_hustle`](docs/datasets/game_hustle.md) | [`nba_stats_game_hustle`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_hustle) | — |
 | [`python/nba_stats_32_game_rotations_creation.py`](python/nba_stats_32_game_rotations_creation.py) | [`game_rotations`](docs/datasets/game_rotations.md) | [`nba_stats_game_rotations`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_game_rotations) | — |
+| [`python/nba_stats_33_l2m_creation.py`](python/nba_stats_33_l2m_creation.py) | [`l2m`](docs/datasets/l2m.md) | [`nba_stats_l2m`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_l2m) | — |
+| [`python/nba_stats_34_referee_assignments_creation.py`](python/nba_stats_34_referee_assignments_creation.py) | [`referee_assignments`](docs/datasets/referee_assignments.md) | [`nba_stats_referee_assignments`](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/nba_stats_referee_assignments) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`schedule_master`](docs/datasets/schedule_master.md) | `nba_stats/nba_stats_schedule_master.parquet` (committed) | — |
 | [`python/nba_stats_99_schedule_master_creation.py`](python/nba_stats_99_schedule_master_creation.py) | [`games_in_data_repo`](docs/datasets/games_in_data_repo.md) | `nba_stats/nba_stats_games_in_data_repo.parquet` (committed) | — |
 <!-- END GENERATED: datasets -->

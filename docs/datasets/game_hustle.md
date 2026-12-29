@@ -29,7 +29,7 @@ Hustle box score by game, from stats.nba.com `hustlestatsboxscore`: contested sh
 | `player_id` | Int64 | stats.nba.com person id of the player (Int64); joins rosters, boxscores, game logs and pbp (`person_id`). |
 | `player_name` | String | Player display name as the stats API ships it ("LeBron James"). |
 | `start_position` | String | Position the player started the game at (F, C or G); empty for reserves. |
-| `comment` | String | Note the box score prints beside a player, such as a reason for not playing; empty otherwise. |
+| `comment` | String | Note the box score prints beside a player, such as a reason for not playing; empty otherwise. `l2m`: the league's explanation of its grade. |
 | `minutes` | String | Minutes played: "MM:SS" text in the box scores and `game_hustle`; a number in `gravity` and `leverage`, per game. |
 | `pts` | Int64 | Points. |
 | `contested_shots` | Int64 | Opponent field-goal attempts the player contested. |

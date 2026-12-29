@@ -62,4 +62,4 @@ NBA Stats Officials from hoopR data repository — `boxscoresummaryv2` (game-lev
 | 2024 | 1,319 | 1,396 |
 | 2025 | 1,321 | 1,400 |
 | 2026 | 1,319 | 1,400 |
-| 2027 | 329 | 330 |
+| 2027 | 477 | 478 |
