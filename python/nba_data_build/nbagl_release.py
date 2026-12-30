@@ -1,0 +1,277 @@
+"""G League tables: check every staged game against its box score, then publish.
+
+``v3_backfill --league 20`` stages ``nbagl_{schedule,play_by_play,possessions,lineups}_{season}.parquet``
+and publishes nothing. This module reads those files and the raw store they came from:
+
+* ``check`` (the default) compares every finished game with its own box score and writes one row per
+  game to ``nbagl_checks.csv`` and one per season to ``nbagl_checks_seasons.csv``;
+* ``--execute`` does the same, and uploads the seasons that pass, each table in parquet, rds and
+  csv.gz, to the ``nbagl_stats_*`` tags of sportsdataverse-data.
+
+What is compared, per game:
+
+=================  ==============================================================================
+``score_ok``       the last score of the plays is the final score
+``points_ok``      the points of each team's possessions add up to the final score
+``lineups_ok``     every counted possession has ten different players
+``floor_off_s``    largest difference, over the players, between their seconds on the floor and
+                   their box score minutes. Null where time can't be compared: nearly every overtime
+                   since 2022-23 has no clock (sportsdataverse-py #2286)
+=================  ==============================================================================
+
+A season passes on :data:`GATES`. The limits are shares of games, because the league's own files
+contradict each other in a few; a game that fails is listed by id, never dropped or changed.
+
+Seasons are END years (2010 = 2009-10).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Optional, Union
+
+import polars as pl
+
+from .publish import upload_artifacts
+from .scrape.raw_store import raw_path
+from .v3_backfill import FAMILIES, read_summary, season_paths
+from .v3_formats import derive_formats
+
+LEAGUE = "20"
+REPO = "sportsdataverse/sportsdataverse-data"
+
+#: Family -> release tag, named as the NBA's are.
+TAGS = {
+    "schedule": "nbagl_stats_schedules",
+    "play_by_play": "nbagl_stats_pbp",
+    "possessions": "nbagl_stats_possessions",
+    "lineups": "nbagl_stats_lineups",
+}
+
+#: Seconds a player's floor time may differ from the box score, which has whole seconds.
+FLOOR_TOLERANCE_S = 2.0
+
+#: Smallest share of a season's games that must pass each comparison.
+GATES = {"score_ok": 0.99, "points_ok": 0.99, "lineups_ok": 0.99, "floor_ok": 0.95}
+
+#: Largest share of a season's finished games that may go unchecked: not built, or no box score.
+MAX_UNCHECKED = 0.01
+
+_OFF = [f"off_player_{i}" for i in range(1, 6)]
+_DEF = [f"def_player_{i}" for i in range(1, 6)]
+_COURT = [f"{side}_player_{i}" for side in ("home", "away") for i in range(1, 6)]
+
+
+def _seconds(minutes: Any) -> Optional[float]:
+    """``"43:40"`` -> 2620.0; blank or unreadable -> None."""
+    try:
+        whole, seconds = str(minutes).split(":")
+        return 60.0 * int(whole) + float(seconds)
+    except ValueError:
+        return None
+
+
+def box_of(raw_root: Union[str, Path], game_id: str) -> Optional[dict[str, Any]]:
+    """The game's final score and player seconds from its captured box score, None when it has none."""
+    try:
+        payload = json.loads(raw_path(raw_root, "boxv3", game_id).read_text(encoding="utf-8"))
+        box = payload["boxScoreTraditional"]
+        points, seconds = {}, {}
+        for side in ("homeTeam", "awayTeam"):
+            team = box[side]
+            points[int(team["teamId"])] = int(team["statistics"]["points"])
+            for player in team["players"]:
+                played = _seconds(player["statistics"].get("minutes"))
+                if played:
+                    seconds[int(player["personId"])] = played
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return None
+    home = int(box["homeTeam"]["teamId"])
+    return {"points": points, "seconds": seconds, "home": home} if len(points) == 2 else None
+
+
+def floor_seconds(pbp: pl.DataFrame, lineups: pl.DataFrame) -> Optional[dict[int, float]]:
+    """Seconds each player was on the floor: the time from one play to the next goes to the later play's ten.
+
+    None when a play has no time, because then the total can't be the box score's.
+    """
+    if pbp["seconds_remaining"].null_count():
+        return None
+    plays = (
+        pbp.select("order_index", "period", "seconds_remaining")
+        .join(lineups.select("order_index", *_COURT), on="order_index", how="inner")
+        .sort("order_index")
+        .with_columns(
+            gone=pl.col("seconds_remaining").shift(1).over("period") - pl.col("seconds_remaining")
+        )
+    )
+    long = (
+        plays.select("gone", *_COURT)
+        .unpivot(index="gone", on=_COURT, variable_name="slot", value_name="player")
+        .drop_nulls(["gone", "player"])
+        .group_by("player")
+        .agg(pl.col("gone").sum())
+    )
+    return {int(p): float(s) for p, s in long.iter_rows()}
+
+
+def check_game(
+    box: dict[str, Any], pbp: pl.DataFrame, poss: pl.DataFrame, lineups: pl.DataFrame
+) -> dict[str, Any]:
+    """One game's comparisons (see the module docstring)."""
+    home = box["home"]
+    away = next(t for t in box["points"] if t != home)
+    last = pbp.sort("order_index").select(
+        pl.col("score_home").cast(pl.Int64, strict=False).drop_nulls().max().alias("home"),
+        pl.col("score_away").cast(pl.Int64, strict=False).drop_nulls().max().alias("away"),
+    )
+    totals = dict(poss.group_by("offense_team_id").agg(pl.col("points").sum()).iter_rows())
+    counted = poss.filter(pl.col("count_as_possession") == True)  # noqa: E712
+    ten = counted.select(pl.concat_list(*_OFF, *_DEF).list.drop_nulls().list.n_unique())
+    floor = floor_seconds(pbp, lineups)
+    off = None
+    if floor is not None and box["seconds"]:
+        players = set(floor) | set(box["seconds"])
+        off = max(abs(floor.get(p, 0.0) - box["seconds"].get(p, 0.0)) for p in players)
+    return {
+        "periods": pbp["period"].max(),
+        "score_ok": (last["home"].item(), last["away"].item())
+        == (box["points"][home], box["points"][away]),
+        "points_ok": all(totals.get(t, 0) == p for t, p in box["points"].items()),
+        "lineups_ok": counted.height > 0 and bool((ten.to_series() == 10).all()),
+        "floor_off_s": off,
+        "lineup_source": poss["lineup_source"].first(),
+    }
+
+
+_CHECK_SCHEMA: dict[str, Any] = {
+    "game_id": pl.Utf8,
+    "season": pl.Int64,
+    "season_type": pl.Utf8,
+    "status": pl.Utf8,
+    "periods": pl.Int64,
+    "score_ok": pl.Boolean,
+    "points_ok": pl.Boolean,
+    "lineups_ok": pl.Boolean,
+    "floor_off_s": pl.Float64,
+    "lineup_source": pl.Utf8,
+}
+
+
+def check_season(
+    raw_root: Union[str, Path], staging: Union[str, Path], season: int
+) -> pl.DataFrame:
+    """One row per finished game of the season: its comparisons, or why it has none."""
+    paths = season_paths(staging, season, LEAGUE)
+    schedule = pl.read_parquet(paths["schedule"]).filter(pl.col("home_pts").is_not_null())
+    frames = {f: pl.read_parquet(paths[f]) for f in FAMILIES if f != "schedule"}
+    games = {
+        f: {k[0]: g for k, g in df.partition_by("game_id", as_dict=True).items()}
+        for f, df in frames.items()
+    }
+    rows = []
+    for game_id, season_type in schedule.select("game_id", "season_type").iter_rows():
+        row: dict[str, Any] = {"game_id": game_id, "season": season, "season_type": season_type}
+        parts = [games[f].get(game_id) for f in ("play_by_play", "possessions", "lineups")]
+        box = box_of(raw_root, game_id)
+        if any(p is None for p in parts):
+            row["status"] = "not built"
+        elif box is None:
+            row["status"] = "no box score"
+        else:
+            row |= {"status": "checked", **check_game(box, *parts)}
+        rows.append({c: row.get(c) for c in _CHECK_SCHEMA})
+    return pl.DataFrame(rows, schema=_CHECK_SCHEMA)
+
+
+def summarize(checks: pl.DataFrame) -> pl.DataFrame:
+    """Shares per season, and ``passes``: every gate met, and nearly every finished game checked."""
+    checked = pl.col("status") == "checked"
+    timed = checked & pl.col("floor_off_s").is_not_null()
+    out = checks.group_by("season").agg(
+        games=pl.len(),
+        checked=checked.sum(),
+        not_built=(pl.col("status") == "not built").sum(),
+        no_box=(pl.col("status") == "no box score").sum(),
+        overtime=(pl.col("periods") > 4).sum(),
+        score_ok=pl.col("score_ok").filter(checked).mean(),
+        points_ok=pl.col("points_ok").filter(checked).mean(),
+        lineups_ok=pl.col("lineups_ok").filter(checked).mean(),
+        floor_games=timed.sum(),
+        floor_ok=(pl.col("floor_off_s") <= FLOOR_TOLERANCE_S).filter(timed).mean(),
+        floor_worst_s=pl.col("floor_off_s").filter(timed).max(),
+    )
+    met = [pl.col(c).fill_null(0.0) >= limit for c, limit in GATES.items()]
+    unchecked = pl.col("not_built") + pl.col("no_box")
+    return out.with_columns(
+        passes=pl.all_horizontal(*met) & (unchecked <= MAX_UNCHECKED * pl.col("games"))
+    ).sort("season")
+
+
+def publish(staging: Union[str, Path], seasons: list[int], *, dry_run: bool) -> int:
+    """Upload the four tables of *seasons* in three formats; the number of files that failed."""
+    out_dir = Path(staging) / "_release_build"
+    failed = 0
+    for family, tag in TAGS.items():
+        folder = out_dir / tag
+        folder.mkdir(parents=True, exist_ok=True)
+        for season in seasons:
+            source = season_paths(staging, season, LEAGUE)[family]
+            copy = folder / source.name
+            copy.write_bytes(source.read_bytes())
+            derive_formats(copy, folder, dataset=f"NBA G League {family} from NBA.com", force=True)
+        result = upload_artifacts(
+            folder,
+            tag,
+            REPO,
+            seasons=seasons,
+            exts=("parquet", "rds", "csv.gz"),
+            notes=f"NBA G League {family.replace('_', '-')} from NBA.com, one file per season (END year).",
+            dry_run=dry_run,
+        )
+        failed += len(result["failed"])  # type: ignore[arg-type]
+        print(f"{tag}: {len(result['files'])} file(s)" + (" (dry run)" if dry_run else ""))  # type: ignore[arg-type]
+    return failed
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("-s", "--start-season", type=int, default=2010, help="first END-year season")
+    ap.add_argument("-e", "--end-season", type=int, default=2026, help="last END-year season")
+    ap.add_argument("--raw-root", required=True, help="hoopR-nba-stats-raw checkout")
+    ap.add_argument("--staging", required=True, help="staging directory of v3_backfill")
+    ap.add_argument("--execute", action="store_true", help="upload the seasons that pass")
+    args = ap.parse_args(argv)
+
+    parts = []
+    for season in range(args.start_season, args.end_season + 1):
+        if read_summary(args.staging, season, LEAGUE) is None:
+            print(f"season {season}: not staged")
+            continue
+        parts.append(check_season(args.raw_root, args.staging, season))
+    if not parts:
+        print("nothing staged")
+        return 2
+    checks = pl.concat(parts)
+    seasons = summarize(checks)
+    checks.write_csv(Path(args.staging) / "nbagl_checks.csv")
+    seasons.write_csv(Path(args.staging) / "nbagl_checks_seasons.csv")
+    with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_width_chars=200):
+        print(seasons)
+
+    good = seasons.filter(pl.col("passes") == True)["season"].to_list()  # noqa: E712
+    held = [s for s in seasons["season"].to_list() if s not in good]
+    if held:
+        print(f"held back, a check failed: {held}")
+    if not args.execute:
+        print(f"would publish: {good} (--execute uploads them)")
+        return 1 if held else 0
+    failed = publish(args.staging, good, dry_run=False) if good else 0
+    return 1 if failed or held else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

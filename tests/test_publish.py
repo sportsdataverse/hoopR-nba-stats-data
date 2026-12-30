@@ -7,6 +7,7 @@ from nba_data_build.publish import plan_uploads, published_seasons, upload_artif
 #: release metadata sidecars -- asserted separately, not a data asset
 SIDECARS = ("timestamp.", "package_function.")
 
+
 def _mk(tmp_path):
     d = tmp_path / "rapm"
     d.mkdir()
@@ -38,8 +39,7 @@ def test_upload_creates_release_when_missing_then_uploads(tmp_path):
     uploads = [
         c
         for c in calls
-        if c[:2] == ["release", "upload"]
-        and not Path(c[3]).name.startswith(SIDECARS)
+        if c[:2] == ["release", "upload"] and not Path(c[3]).name.startswith(SIDECARS)
     ]
     assert len(uploads) == 2 and all("--clobber" in c for c in uploads)
     assert res["uploaded"] == 2
@@ -123,9 +123,7 @@ def test_plan_uploads_three_exts_season_scoped(tmp_path):
     for s in (2024, 2025):
         for ext in ("parquet", "rds", "csv"):
             (d / f"x_{s}.{ext}").write_bytes(b"x")
-    got = sorted(
-        p.name for p in plan_uploads(d, [2025], exts=("parquet", "rds", "csv"))
-    )
+    got = sorted(p.name for p in plan_uploads(d, [2025], exts=("parquet", "rds", "csv")))
     assert got == ["x_2025.csv", "x_2025.parquet", "x_2025.rds"], "3 exts, 2025 only"
 
 
@@ -277,8 +275,9 @@ def test_partial_upload_is_repaired_when_the_release_parquet_is_rebuilt(tmp_path
     assert data == ["m_2026.csv", "m_2026.rds", "m_2026.parquet"]
 
 
-def test_first_failure_stops_the_stem(tmp_path):
-    for ext in ("parquet", "rds", "csv"):
+@pytest.mark.parametrize("csv", ["csv", "csv.gz"])
+def test_first_failure_stops_the_stem(tmp_path, csv):
+    for ext in ("parquet", "rds", csv):
         (tmp_path / f"m_2026.{ext}").write_bytes(b"x")
     calls = []
 
@@ -286,15 +285,15 @@ def test_first_failure_stops_the_stem(tmp_path):
         calls.append(args)
         if args[0] == "api":
             return ""
-        if args[3].endswith(".csv"):
+        if args[3].endswith(csv):
             raise subprocess.CalledProcessError(1, args, stderr="boom")
         return ""
 
     res = upload_artifacts(
-        tmp_path, tag="t", repo="r/r", exts=("parquet", "rds", "csv"), runner=runner
+        tmp_path, tag="t", repo="r/r", exts=("parquet", "rds", csv), runner=runner
     )
-    assert sorted(res["failed"]) == ["m_2026.csv", "m_2026.parquet", "m_2026.rds"]
-    assert [Path(c[3]).name for c in calls if c[:2] == ["release", "upload"]] == ["m_2026.csv"]
+    assert sorted(res["failed"]) == [f"m_2026.{csv}", "m_2026.parquet", "m_2026.rds"]
+    assert [Path(c[3]).name for c in calls if c[:2] == ["release", "upload"]] == [f"m_2026.{csv}"]
 
 
 @pytest.mark.parametrize("deletable", [True, False])
