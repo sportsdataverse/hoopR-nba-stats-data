@@ -57,6 +57,9 @@ FLOOR_TOLERANCE_S = 2.0
 #: Smallest share of a season's games that must pass each comparison.
 GATES = {"score_ok": 0.99, "points_ok": 0.99, "lineups_ok": 0.99, "floor_ok": 0.95}
 
+#: Largest share of a season's finished games that may go unchecked: not built, or no box score.
+MAX_UNCHECKED = 0.01
+
 _OFF = [f"off_player_{i}" for i in range(1, 6)]
 _DEF = [f"def_player_{i}" for i in range(1, 6)]
 _COURT = [f"{side}_player_{i}" for side in ("home", "away") for i in range(1, 6)]
@@ -185,7 +188,7 @@ def check_season(
 
 
 def summarize(checks: pl.DataFrame) -> pl.DataFrame:
-    """Shares per season, and ``passes``: every gate met and every finished game built."""
+    """Shares per season, and ``passes``: every gate met, and nearly every finished game checked."""
     checked = pl.col("status") == "checked"
     timed = checked & pl.col("floor_off_s").is_not_null()
     out = checks.group_by("season").agg(
@@ -202,8 +205,9 @@ def summarize(checks: pl.DataFrame) -> pl.DataFrame:
         floor_worst_s=pl.col("floor_off_s").filter(timed).max(),
     )
     met = [pl.col(c).fill_null(0.0) >= limit for c, limit in GATES.items()]
+    unchecked = pl.col("not_built") + pl.col("no_box")
     return out.with_columns(
-        passes=pl.all_horizontal(*met) & (pl.col("not_built") <= 0.01 * pl.col("games"))
+        passes=pl.all_horizontal(*met) & (unchecked <= MAX_UNCHECKED * pl.col("games"))
     ).sort("season")
 
 

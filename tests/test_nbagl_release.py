@@ -71,14 +71,25 @@ def test_floor_time_is_unknown_when_a_play_has_no_clock(built: tuple[Path, Path]
     assert row["floor_off_s"] is None and row["points_ok"]
 
 
-def test_a_finished_game_that_was_not_built_holds_the_season_back(built: tuple[Path, Path]) -> None:
+@pytest.mark.parametrize("status", ["not built", "no box score"])
+def test_games_that_could_not_be_checked_hold_the_season_back(
+    built: tuple[Path, Path], status: str
+) -> None:
     checks = rel.check_season(*built, 2025)
-    missing = checks.with_columns(game_id=pl.lit("2022400004"), status=pl.lit("not built")).select(
-        pl.col("game_id", "season", "season_type", "status"),
+    blank = checks.select(
+        pl.col("game_id", "season", "season_type"),
+        pl.lit(status).alias("status"),
         *(pl.lit(None, checks.schema[c]).alias(c) for c in checks.columns[4:]),
     )
-    season = rel.summarize(pl.concat([checks, missing]))
-    assert season["not_built"].to_list() == [1] and season["passes"].to_list() == [False]
+    for good, passes in ((99, True), (98, False)):  # 1 of 100 may go unchecked, 1 of 99 may not
+        season = rel.summarize(pl.concat([*[checks] * good, blank]))
+        assert season["passes"].to_list() == [passes]
+
+
+def test_a_game_without_a_box_score_is_named(built: tuple[Path, Path], tmp_path: Path) -> None:
+    _root, staging = built
+    row = rel.check_season(tmp_path, staging, 2025).row(0, named=True)
+    assert (row["status"], row["score_ok"]) == ("no box score", None)
 
 
 def test_nothing_is_uploaded_without_execute(

@@ -54,7 +54,9 @@ def _gh_runner(args: list[str]) -> str:
     except subprocess.CalledProcessError as exc:
         if args[0] == "release" and "release not found" in (exc.stderr or "").lower():
             exc.stderr = _why_not_found(args)
-        print(f"gh {' '.join(args[:3])}: {exc.stderr}", file=sys.stderr)  # the traceback leaves it out
+        print(
+            f"gh {' '.join(args[:3])}: {exc.stderr}", file=sys.stderr
+        )  # the traceback leaves it out
         raise
 
 
@@ -129,6 +131,11 @@ def _sha256(path: Path) -> str:
         return "sha256:" + hashlib.file_digest(fh, "sha256").hexdigest()
 
 
+def _extension(path: Path) -> str:
+    """The file's extension, with ``.csv.gz`` as one."""
+    return ".csv.gz" if path.name.endswith(".csv.gz") else path.suffix
+
+
 #: Release sidecar metadata: the loader a consumer reads each tag through.
 #: R's sportsdataverse_save() writes this as package_function.txt/.json beside
 #: every published asset; this repo's hand-rolled `gh release upload` dropped it
@@ -156,6 +163,7 @@ PKG_FUNCTION: dict[str, str] = {
     "nba_stats_team_boxscores": "sportsdataverse.nba.load_nba_stats_team_boxscores()",
     "nba_stats_team_season_stats": "sportsdataverse.nba.load_nba_stats_team_season_stats()",
 }
+
 
 def plan_uploads(
     artifacts_dir: Path,
@@ -188,9 +196,7 @@ def plan_uploads(
     return [f for f in files if f.name.endswith(suffixes)]
 
 
-def published_seasons(
-    tag: str, repo: str, *, runner: Optional[Runner] = None
-) -> set[int]:
+def published_seasons(tag: str, repo: str, *, runner: Optional[Runner] = None) -> set[int]:
     """Season end-years already on the release, parsed from `_{season}.parquet` asset names.
 
     Returns an empty set if the release does not exist.
@@ -219,11 +225,7 @@ def published_seasons(
         if "release not found" in stderr:
             return set()
         raise
-    return {
-        int(m.group(1))
-        for line in (out or "").splitlines()
-        if (m := _SEASON_RE.search(line))
-    }
+    return {int(m.group(1)) for line in (out or "").splitlines() if (m := _SEASON_RE.search(line))}
 
 
 def upload_artifacts(
@@ -300,15 +302,16 @@ def upload_artifacts(
     # over that rds. Identical csv bytes mean the same values but not the same
     # dtypes (an Int32 -> Float64 change can keep the csv bytes), so that rds can
     # differ in type; close it (track rds by its source digest) if that matters.
-    order = {".csv": 0, ".rds": 1, ".parquet": 2}
+    order = {".csv": 0, ".csv.gz": 0, ".rds": 1, ".parquet": 2}
     by_stem: dict[str, list[Path]] = {}
     for f in files:
-        by_stem.setdefault(f.name[: -len(f.suffix)] if f.suffix else f.name, []).append(f)
+        ext = _extension(f)
+        by_stem.setdefault(f.name[: -len(ext)] if ext else f.name, []).append(f)
     uploaded: list[str] = []
     failed: list[str] = []
     skipped: list[str] = []
     for group in by_stem.values():
-        group.sort(key=lambda f: order.get(f.suffix, 1))
+        group.sort(key=lambda f: order.get(_extension(f), 1))
         pq = group[-1] if group[-1].suffix == ".parquet" else None
         if pq is not None and all(
             f.name in remote and (f.suffix == ".rds" or remote[f.name] == _sha256(f)) for f in group
