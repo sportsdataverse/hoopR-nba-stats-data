@@ -20,8 +20,11 @@ What is compared, per game:
                    (sportsdataverse-py #2286, #2292)
 ``untimed_off``    in such a game, the number of players who are on the floor in the part without a clock
                    and shouldn't be, or the reverse. A player belongs there when his box score minutes
-                   exceed his seconds on the floor in the timed part; one with more seconds there
-                   than minutes in the box score counts too. Null in every other game
+                   exceed his seconds on the floor in the timed part. One who came or went in a
+                   substitution there may have none left: he was on for a moment, a free throw say.
+                   One with more seconds in the timed part than minutes in the box score counts too.
+                   Null in every other game, and where the box score has no minutes for that part,
+                   which leaves the game unchecked
 =================  ==============================================================================
 
 A season passes on :data:`GATES`. The limits are shares of games, because the league's own files
@@ -34,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -68,7 +72,8 @@ GATES = {
     "untimed_ok": 0.95,
 }
 
-#: Largest share of a season's finished games that may go unchecked: not built, or no box score.
+#: Largest share of a season's finished games that may go unchecked: not built, no box score, or no minutes in
+#: the box score for a part without a clock.
 MAX_UNCHECKED = 0.01
 
 _OFF = [f"off_player_{i}" for i in range(1, 6)]
@@ -90,7 +95,7 @@ def box_of(raw_root: Union[str, Path], game_id: str) -> Optional[dict[str, Any]]
     try:
         payload = json.loads(raw_path(raw_root, "boxv3", game_id).read_text(encoding="utf-8"))
         box = payload["boxScoreTraditional"]
-        points, seconds = {}, {}
+        points, seconds, names = {}, {}, {}
         for side in ("homeTeam", "awayTeam"):
             team = box[side]
             points[int(team["teamId"])] = int(team["statistics"]["points"])
@@ -98,10 +103,13 @@ def box_of(raw_root: Union[str, Path], game_id: str) -> Optional[dict[str, Any]]
                 played = _seconds(player["statistics"].get("minutes"))
                 if played:
                     seconds[int(player["personId"])] = played
+                    names[int(player["personId"])] = (player.get("familyName") or "").lower()
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
         return None
     home = int(box["homeTeam"]["teamId"])
-    return {"points": points, "seconds": seconds, "home": home} if len(points) == 2 else None
+    if len(points) != 2:
+        return None
+    return {"points": points, "seconds": seconds, "names": names, "home": home}
 
 
 def floor_seconds(pbp: pl.DataFrame, lineups: pl.DataFrame) -> dict[int, float]:
@@ -139,6 +147,18 @@ def untimed_players(pbp: pl.DataFrame, lineups: pl.DataFrame) -> set[int]:
     return {p for column in seats.iter_columns() for p in column.drop_nulls().to_list()}
 
 
+def substituted(box: dict[str, Any], pbp: pl.DataFrame) -> set[int]:
+    """The players a substitution of a period without a clock takes off, or names as coming on."""
+    subs = pbp.filter(pl.col("seconds_remaining").is_null(), pl.col("event_type") == "substitution")
+    coming = {
+        m.group(1).lower()
+        for text in subs["description"].drop_nulls()
+        if (m := re.match(r"SUB:\s*(?:\S\.\s+)?(.+?)\s+FOR\s", text))
+    }
+    named = {p for p, name in box["names"].items() if name in coming}
+    return named | set(subs["person_id"].drop_nulls().to_list())
+
+
 def check_game(
     box: dict[str, Any], pbp: pl.DataFrame, poss: pl.DataFrame, lineups: pl.DataFrame
 ) -> dict[str, Any]:
@@ -159,7 +179,10 @@ def check_game(
     if box["seconds"] and pbp["seconds_remaining"].null_count():
         still_owed = {p for p, seconds in left.items() if seconds > FLOOR_TOLERANCE_S}
         too_long = {p for p, seconds in left.items() if seconds < -FLOOR_TOLERANCE_S}
-        untimed_off = len((still_owed ^ untimed_players(pbp, lineups)) | too_long)
+        on = untimed_players(pbp, lineups)
+        if still_owed:
+            idle = on - still_owed - substituted(box, pbp)
+            untimed_off = len((still_owed - on) | idle | too_long)
     elif box["seconds"]:
         off = max(abs(seconds) for seconds in left.values())
     return {
@@ -170,6 +193,9 @@ def check_game(
         "lineups_ok": counted.height > 0 and bool((ten.to_series() == 10).all()),
         "floor_off_s": off,
         "untimed_off": untimed_off,
+        "short_box": bool(box["seconds"])
+        and pbp["seconds_remaining"].null_count() > 0
+        and untimed_off is None,
         "lineup_source": poss["lineup_source"].first(),
     }
 
@@ -185,6 +211,7 @@ _CHECK_SCHEMA: dict[str, Any] = {
     "lineups_ok": pl.Boolean,
     "floor_off_s": pl.Float64,
     "untimed_off": pl.Int64,
+    "short_box": pl.Boolean,
     "lineup_source": pl.Utf8,
 }
 
@@ -225,6 +252,7 @@ def summarize(checks: pl.DataFrame) -> pl.DataFrame:
         checked=checked.sum(),
         not_built=(pl.col("status") == "not built").sum(),
         no_box=(pl.col("status") == "no box score").sum(),
+        short_box=(pl.col("short_box") == True).sum(),  # noqa: E712
         overtime=(pl.col("periods") > 4).sum(),
         score_ok=pl.col("score_ok").filter(checked).mean(),
         points_ok=pl.col("points_ok").filter(checked).mean(),
@@ -242,7 +270,7 @@ def summarize(checks: pl.DataFrame) -> pl.DataFrame:
         else (pl.col("untimed_games") == 0) | (pl.col(c) >= limit)
         for c, limit in GATES.items()
     ]
-    unchecked = pl.col("not_built") + pl.col("no_box")
+    unchecked = pl.col("not_built") + pl.col("no_box") + pl.col("short_box")
     return out.with_columns(
         passes=pl.all_horizontal(*met) & (unchecked <= MAX_UNCHECKED * pl.col("games"))
     ).sort("season")
