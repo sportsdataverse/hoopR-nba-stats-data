@@ -80,7 +80,8 @@ python scripts/export_box_prior_models.py <OUT> --next 2027   # rewrite models/b
 #   SEASONS / GATE_SEASONS through it, rerun `panel` and `prior` into <OUT>, then --next the new season. Skip the extension
 #   and the rewrite drops the completed season's record and trains the new prior without it (exit 0 either way).
 bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resumable)
-PYTHONPATH=python python -m nba_data_build.v3_backfill --league 20 -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw>   # G League schedule, plays, possessions, lineups -> v3_staging/nbagl_*; has no publish path
+PYTHONPATH=python python -m nba_data_build.v3_backfill --league 20 -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw>   # G League schedule, plays, possessions, lineups -> v3_staging/nbagl_*; publishes nothing
+PYTHONPATH=python python -m nba_data_build.nbagl_release -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw> --staging v3_staging   # checks every game against its box score; --execute uploads the seasons that pass to nbagl_stats_*
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
 #   Rebuilding finished NBA seasons: .github/workflows/nba_v3_rebuild.yml (by hand, dry run by default). It uploads the play-by-play,
 #   possessions and lineups only when every season built, passed the gate and equals ops/v3_rebuild_fingerprints.json, the reviewed test

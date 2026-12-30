@@ -1,0 +1,114 @@
+"""The G League check and publish step, on the committed real game (2022400003)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+from nba_data_build import nbagl_release as rel
+from nba_data_build import v3_backfill as vb
+
+from tests.test_v3_backfill import _GL_GAME, _gleague_store
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    tmp = tmp_path_factory.mktemp("gleague")
+    root, staging = _gleague_store(tmp / "raw"), tmp / "staging"
+    args = ["--league", "20", "-s", "2025", "-e", "2025", "--raw-root", str(root)]
+    assert vb.main([*args, "--staging", str(staging), "--cache-dir", str(tmp / "cache")]) == 0
+    return root, staging
+
+
+def test_the_real_game_matches_its_box_score(built: tuple[Path, Path]) -> None:
+    row = rel.check_season(*built, 2025).row(0, named=True)
+    assert (row["game_id"], row["status"], row["periods"]) == (_GL_GAME, "checked", 4)
+    assert row["score_ok"] and row["points_ok"] and row["lineups_ok"]
+    assert row["floor_off_s"] < 1.0  # every player's seconds on the floor, against the box score
+    assert rel.summarize(rel.check_season(*built, 2025))["passes"].to_list() == [True]
+
+
+def _game(built: tuple[Path, Path]) -> tuple[dict, pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    root, staging = built
+    paths = vb.season_paths(staging, 2025, "20")
+    box = rel.box_of(root, _GL_GAME)
+    assert box is not None
+    return box, *(pl.read_parquet(paths[f]) for f in ("play_by_play", "possessions", "lineups"))  # type: ignore[return-value]
+
+
+def test_each_comparison_notices_its_own_fault(built: tuple[Path, Path]) -> None:
+    box, pbp, poss, lineups = _game(built)
+    first = pl.int_range(pl.len()) == 0
+
+    scored = poss.with_row_index().filter(pl.col("points") > 0)["index"][0]
+    fewer = poss.with_columns(
+        points=pl.col("points") - (pl.int_range(pl.len()) == scored).cast(pl.Int64)
+    )
+    assert not rel.check_game(box, pbp, fewer, lineups)["points_ok"]
+
+    twice = poss.with_columns(
+        off_player_1=pl.when(first).then(pl.col("off_player_2")).otherwise(pl.col("off_player_1"))
+    )
+    empty = poss.with_columns(def_player_5=pl.when(~first).then(pl.col("def_player_5")))
+    for bad in (twice, empty):
+        assert not rel.check_game(box, pbp, bad, lineups)["lineups_ok"]
+
+    cut = pbp.sort("order_index").head(pbp.height // 2)
+    assert not rel.check_game(box, cut, poss, lineups)["score_ok"]
+
+    player = next(iter(box["seconds"]))
+    longer = box | {"seconds": box["seconds"] | {player: box["seconds"][player] + 60.0}}
+    assert rel.check_game(longer, pbp, poss, lineups)["floor_off_s"] > 59.0
+
+
+def test_floor_time_is_unknown_when_a_play_has_no_clock(built: tuple[Path, Path]) -> None:
+    box, pbp, poss, lineups = _game(built)
+    blind = pbp.with_columns(
+        seconds_remaining=pl.when(pl.col("period") < 4).then(pl.col("seconds_remaining"))
+    )
+    row = rel.check_game(box, blind, poss, lineups)
+    assert row["floor_off_s"] is None and row["points_ok"]
+
+
+def test_a_finished_game_that_was_not_built_holds_the_season_back(built: tuple[Path, Path]) -> None:
+    checks = rel.check_season(*built, 2025)
+    missing = checks.with_columns(game_id=pl.lit("2022400004"), status=pl.lit("not built")).select(
+        pl.col("game_id", "season", "season_type", "status"),
+        *(pl.lit(None, checks.schema[c]).alias(c) for c in checks.columns[4:]),
+    )
+    season = rel.summarize(pl.concat([checks, missing]))
+    assert season["not_built"].to_list() == [1] and season["passes"].to_list() == [False]
+
+
+def test_nothing_is_uploaded_without_execute(
+    built: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, staging = built
+    calls: list[tuple[str, list[int], bool]] = []
+
+    def _upload(folder: Path, tag: str, repo: str, *, seasons, exts, notes, dry_run):  # noqa: ANN001
+        calls.append((tag, list(seasons), dry_run))
+        files = sorted(p.name for p in folder.iterdir())
+        return {"uploaded": len(files), "failed": [], "files": files}
+
+    monkeypatch.setattr(rel, "upload_artifacts", _upload)
+    args = ["-s", "2025", "-e", "2025", "--raw-root", str(root), "--staging", str(staging)]
+    assert rel.main(args) == 0 and calls == []
+    assert "would publish: [2025]" in capsys.readouterr().out
+
+    assert rel.main([*args, "--execute"]) == 0
+    assert calls == [(tag, [2025], False) for tag in rel.TAGS.values()]
+    for family, tag in rel.TAGS.items():
+        names = {p.name for p in (staging / "_release_build" / tag).iterdir()}
+        assert names == {f"nbagl_{family}_2025.{e}" for e in ("parquet", "rds", "csv.gz")}
+
+
+def test_a_season_that_fails_is_never_uploaded(
+    built: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, staging = built
+    monkeypatch.setattr(rel, "publish", lambda *a, **k: pytest.fail("uploaded a failed season"))
+    monkeypatch.setitem(rel.GATES, "score_ok", 1.1)
+    args = ["-s", "2025", "-e", "2025", "--raw-root", str(root), "--staging", str(staging)]
+    assert rel.main([*args, "--execute"]) == 1

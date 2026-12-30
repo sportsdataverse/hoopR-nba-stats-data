@@ -13,7 +13,8 @@ Builds the four v3 families -- ``schedule`` / ``play_by_play`` / ``possessions``
 ``--league 20`` builds the G League the same way, as ``nbagl_*_{season}.parquet``, from
 hoopR-nba-stats-raw's ``nbagl_stats/json`` store. Its games come from ``scheduleleaguev2``
 alone (``leaguegamelog`` leaves out the cup), without the preseason and all-star games that
-store never captures. Nothing publishes these files: the gate and the cutover know only ``nba_*``.
+store never captures. The gate and the cutover know only ``nba_*``: :mod:`.nbagl_release` checks
+these files against the box scores and publishes them.
 
 The committed tree is untouched until the section-9.3 gate (:mod:`.v3_gate`)
 passes; the cutover move + tag swap (D26d) is a separate operator decision.
