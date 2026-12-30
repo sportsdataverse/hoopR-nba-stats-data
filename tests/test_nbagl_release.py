@@ -62,13 +62,92 @@ def test_each_comparison_notices_its_own_fault(built: tuple[Path, Path]) -> None
     assert rel.check_game(longer, pbp, poss, lineups)["floor_off_s"] > 59.0
 
 
-def test_floor_time_is_unknown_when_a_play_has_no_clock(built: tuple[Path, Path]) -> None:
+def test_a_period_without_a_clock_is_checked_by_who_played_in_it(built: tuple[Path, Path]) -> None:
     box, pbp, poss, lineups = _game(built)
+    assert rel.check_game(box, pbp, poss, lineups)["untimed_off"] is None
     blind = pbp.with_columns(
         seconds_remaining=pl.when(pl.col("period") < 4).then(pl.col("seconds_remaining"))
     )
     row = rel.check_game(box, blind, poss, lineups)
     assert row["floor_off_s"] is None and row["points_ok"]
+    assert row["untimed_off"] == 0  # the real fourth quarter: everyone in it has minutes left
+
+    fourth = pl.col("period") == 4
+    seated = set(lineups.filter(fourth).select(rel._COURT).to_numpy().ravel().tolist())
+    bench = next(p for p in box["seconds"] if p not in seated)
+    starter = lineups.filter(fourth)["home_player_1"][0]
+    wrong = lineups.with_columns(
+        pl.when(fourth, pl.col(c) == starter).then(bench).otherwise(pl.col(c)).alias(c)
+        for c in rel._COURT
+    )
+    assert rel.check_game(box, blind, poss, wrong)[
+        "lineups_ok"
+    ]  # ten different players all the same
+    assert rel.check_game(box, blind, poss, wrong)["untimed_off"] == 2  # one on, one off
+
+    # the same swap in the first quarter: he owes nothing later, but was on the floor too long
+    first = lineups.filter(pl.col("period") == 1)["home_player_1"][0]
+    early = lineups.with_columns(
+        pl.when(pl.col("period") == 1, pl.col(c) == first).then(bench).otherwise(pl.col(c)).alias(c)
+        for c in rel._COURT
+    )
+    assert rel.floor_seconds(blind, early)[bench] > box["seconds"][bench] + rel.FLOOR_TOLERANCE_S
+    assert rel.check_game(box, blind, poss, early)["untimed_off"] > 0
+
+
+def _fourth_quarter_blind(pbp: pl.DataFrame) -> pl.DataFrame:
+    return pbp.with_columns(
+        seconds_remaining=pl.when(pl.col("period") < 4).then(pl.col("seconds_remaining"))
+    )
+
+
+def test_a_moment_on_the_floor_needs_a_substitution(built: tuple[Path, Path]) -> None:
+    """A player with no minutes left is right on the floor only if a substitution there names him."""
+    box, pbp, poss, lineups = _game(built)
+    blind = _fourth_quarter_blind(pbp)
+    subs = blind.filter(pl.col("period") == 4, pl.col("event_type") == "substitution")
+    timed = rel.floor_seconds(blind, lineups)
+    came = rel.substituted(box, blind)
+    assert set(subs["person_id"].to_list()) < came  # and those who only came on
+    assert came <= rel.untimed_players(blind, lineups)
+
+    def without_minutes_left(player: int) -> dict:
+        return box | {"seconds": box["seconds"] | {player: timed.get(player, 0.0)}}
+
+    named = subs["person_id"][0]
+    assert rel.check_game(without_minutes_left(named), blind, poss, lineups)["untimed_off"] == 0
+    whole = next(p for p in rel.untimed_players(blind, lineups) if p not in came)
+    assert rel.check_game(without_minutes_left(whole), blind, poss, lineups)["untimed_off"] == 1
+
+
+def test_a_box_score_without_the_untimed_part_leaves_the_game_unchecked(
+    built: tuple[Path, Path],
+) -> None:
+    box, pbp, poss, lineups = _game(built)
+    blind = _fourth_quarter_blind(pbp)
+    short = box | {"seconds": rel.floor_seconds(blind, lineups)}
+    row = rel.check_game(short, blind, poss, lineups)
+    assert (row["untimed_off"], row["short_box"]) == (None, True)
+
+    checks = rel.check_season(*built, 2025)
+    assert checks["short_box"].to_list() == [False]
+    unknown = checks.with_columns(floor_off_s=pl.lit(None, pl.Float64), short_box=pl.lit(True))
+    for good, passes in ((99, True), (98, False)):  # it counts as unchecked, never as passed
+        season = rel.summarize(pl.concat([*[checks] * good, unknown]))
+        assert season["passes"].to_list() == [passes]
+
+
+def test_wrong_players_in_periods_without_a_clock_hold_the_season_back(
+    built: tuple[Path, Path],
+) -> None:
+    checks = rel.check_season(*built, 2025)
+    clockless = checks.with_columns(
+        floor_off_s=pl.lit(None, pl.Float64), untimed_off=pl.lit(0, pl.Int64)
+    )
+    wrong = clockless.with_columns(untimed_off=pl.lit(2, pl.Int64))
+    for good, passes in ((19, True), (18, False)):  # 1 of 20 may be off, 1 of 19 may not
+        season = rel.summarize(pl.concat([checks, *[clockless] * good, wrong]))
+        assert season["passes"].to_list() == [passes]
 
 
 @pytest.mark.parametrize("status", ["not built", "no box score"])
