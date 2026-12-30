@@ -85,6 +85,15 @@ def test_a_period_without_a_clock_is_checked_by_who_played_in_it(built: tuple[Pa
     ]  # ten different players all the same
     assert rel.check_game(box, blind, poss, wrong)["untimed_off"] == 2  # one on, one off
 
+    # the same swap in the first quarter: he owes nothing later, but was on the floor too long
+    first = lineups.filter(pl.col("period") == 1)["home_player_1"][0]
+    early = lineups.with_columns(
+        pl.when(pl.col("period") == 1, pl.col(c) == first).then(bench).otherwise(pl.col(c)).alias(c)
+        for c in rel._COURT
+    )
+    assert rel.floor_seconds(blind, early)[bench] > box["seconds"][bench] + rel.FLOOR_TOLERANCE_S
+    assert rel.check_game(box, blind, poss, early)["untimed_off"] > 0
+
 
 def test_wrong_players_in_periods_without_a_clock_hold_the_season_back(
     built: tuple[Path, Path],

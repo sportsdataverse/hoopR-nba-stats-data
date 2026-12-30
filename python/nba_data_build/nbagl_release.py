@@ -20,7 +20,8 @@ What is compared, per game:
                    (sportsdataverse-py #2286, #2292)
 ``untimed_off``    in such a game, the number of players who are on the floor in the part without a clock
                    and shouldn't be, or the reverse. A player belongs there when his box score minutes
-                   exceed his seconds on the floor in the timed part. Null in every other game
+                   exceed his seconds on the floor in the timed part; one with more seconds there
+                   than minutes in the box score counts too. Null in every other game
 =================  ==============================================================================
 
 A season passes on :data:`GATES`. The limits are shares of games, because the league's own files
@@ -157,7 +158,8 @@ def check_game(
     }
     if box["seconds"] and pbp["seconds_remaining"].null_count():
         still_owed = {p for p, seconds in left.items() if seconds > FLOOR_TOLERANCE_S}
-        untimed_off = len(still_owed ^ untimed_players(pbp, lineups))
+        too_long = {p for p, seconds in left.items() if seconds < -FLOOR_TOLERANCE_S}
+        untimed_off = len((still_owed ^ untimed_players(pbp, lineups)) | too_long)
     elif box["seconds"]:
         off = max(abs(seconds) for seconds in left.values())
     return {
