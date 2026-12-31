@@ -69,7 +69,7 @@ from sportsdataverse.nba import (
     train_spm,
 )
 from sportsdataverse.nba.nba_possessions import _http_get_json, _is_url_root, _resolve_store_root
-from sportsdataverse.nba.nba_rapm import nba_rapm
+from sportsdataverse.nba.nba_rapm import RAPM_PENALTY, nba_rapm
 from sportsdataverse.nba.nba_stats import (
     nba_stats_leaguedashplayerbiostats,
     nba_stats_leaguegamelog,
@@ -100,6 +100,21 @@ WAR_NOTE = (
 )
 
 _BOBAN_COLS = ["boban_filtered_skill", "boban_projected_rating", "boban_projected_sd"]
+
+#: The ridge penalty behind BOBAN's input: plain RAPM's, on the possessions of both ends. Without it the
+#: filter reads RAPM as unshrunken and returns the season's own RAPM (``boban_repair``).
+BOBAN_PENALTY = 2 * RAPM_PENALTY["00"]
+
+#: The model card's text on BOBAN.
+DARKO_NOTE = (
+    "sportsdataverse.nba.nba_darko on a SEASON-GRANULAR panel: one row per player-season whose rating is the "
+    "possession-weighted blend of Regular Season + Playoffs plain RAPM (DARKO's aging curve and process "
+    "variance are per-season quantities, so playoffs enter as a blend, not a second time step). RAPM is a "
+    "ridge rating, so the filter is told the penalty it was fitted at; files published before 2026-12-31 did "
+    "not, and their boban_filtered_skill is close to the season's own RAPM. The variances are fitted on the "
+    "seasons up to the one rated. DARKO projects the NEXT season, so both season_type rows carry the same "
+    "projection; boban_* (renamed from darko_*) columns are null until the panel spans >= 2 seasons"
+)
 
 #: Season END year of the first published season: the only one with no earlier season to learn from.
 FIRST_SEASON = 1997
@@ -248,6 +263,16 @@ def carry_forward(impact: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     return out[0], out[1]
 
 
+def boban_columns(darko: pl.DataFrame, season: int) -> pl.DataFrame:
+    """``player_id`` and the published BOBAN columns of the players whose last panel season is ``season``."""
+    return darko.filter(pl.col("last_season") == season).select(
+        "player_id",
+        pl.col("filtered_skill").alias("boban_filtered_skill"),
+        pl.col("projected_rating").alias("boban_projected_rating"),
+        pl.col("projected_sd").alias("boban_projected_sd"),
+    )
+
+
 def blank_boban_seasons(out_dir: Path, seasons: Sequence[int]) -> list[int]:
     """The built seasons after :data:`FIRST_SEASON` whose file has no BOBAN value at all."""
     return [
@@ -325,15 +350,7 @@ def _write_model_card(
             ),
             "bpm": "sportsdataverse.nba.nba_bpm (BPM 2.0, season granularity)",
             "war": WAR_NOTE.format(replacement_level=replacement_level),
-            "darko": (
-                "sportsdataverse.nba.nba_darko on a SEASON-GRANULAR panel: one "
-                "row per player-season whose rating is the possession-weighted "
-                "blend of Regular Season + Playoffs (DARKO's aging curve and "
-                "process variance are per-season quantities, so playoffs enter "
-                "as a blend, not a second time step). DARKO projects the NEXT "
-                "season, so both season_type rows carry the same projection; "
-                "boban_* (renamed from darko_*) columns are null until the panel spans >= 2 seasons"
-            ),
+            "darko": DARKO_NOTE,
             "box_prior_v2": (
                 "BB-D38, Regular Season rows only (null on Playoffs rows): o_box_prior / "
                 "d_box_prior / box_prior = sportsdataverse.nba.nba_box_prior.apply_box_prior "
@@ -1217,14 +1234,9 @@ def build_nba_player_impact(
         age_frames.append(ages_s.with_columns(pl.lit(season, dtype=pl.Int64).alias("season")))
         panel = pl.concat(panel_frames)
         if panel["season"].n_unique() >= 2:
-            darko = nba_darko(panel, pl.concat(age_frames))
+            darko = nba_darko(panel, pl.concat(age_frames), rating_penalty=BOBAN_PENALTY)
             # last_season join stays START-year to match the panel above.
-            darko_season = darko.filter(pl.col("last_season") == season).select(
-                "player_id",
-                pl.col("filtered_skill").alias("boban_filtered_skill"),
-                pl.col("projected_rating").alias("boban_projected_rating"),
-                pl.col("projected_sd").alias("boban_projected_sd"),
-            )
+            darko_season = boban_columns(darko, season)
         else:
             darko_season = None
 
