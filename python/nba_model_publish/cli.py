@@ -538,6 +538,7 @@ def main(argv=None) -> int:
     if args.cmd == "impact":
         from sportsdataverse.nba.nba_stats import nba_stats_leaguegamelog
 
+        from .boban_joint import released_possessions
         from .builders import (
             FIRST_SEASON,
             _store_backed,
@@ -547,6 +548,7 @@ def main(argv=None) -> int:
         )
 
         history, compile_season = None, None
+        past_possessions = released_possessions(args.repo)
         captured = None
         if min(args.seasons) > FIRST_SEASON and not args.no_history:
             history = published_history(min(args.seasons), repo=args.repo, tag=gates.TAG)
@@ -586,6 +588,7 @@ def main(argv=None) -> int:
             # No proxy and no --no-proxy: a store miss must fail, not go live.
             allow_live=provider is not None or args.no_proxy,
             history=history,
+            past_possessions=past_possessions,
             compile_season=compile_season,
         )
         total_rows = sum(b["rows"] for b in built)

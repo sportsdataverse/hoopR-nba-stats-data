@@ -94,7 +94,7 @@ def _adj(players: list[int]) -> pl.DataFrame:
 def stubbed(monkeypatch):
     """Stub the full model seam; record adj-RAPM priors + compile order."""
     players = [1, 2, 3]
-    seen: dict = {"priors": [], "compile_order": [], "darko_panels": []}
+    seen: dict = {"priors": [], "compile_order": [], "rated": []}
 
     monkeypatch.setattr(
         B,
@@ -155,21 +155,23 @@ def stubbed(monkeypatch):
         ),
     )
 
-    def fake_darko(panel, ages, **kw):
-        seen["darko_panels"].append(panel)
-        last = int(panel["season"].max())
-        return pl.DataFrame(
+    def fake_rate(poss, box_prior, ages, season, belief):
+        seen["rated"].append(
+            {"poss": poss, "box_prior": box_prior, "ages": ages, "season": season, "belief": belief}
+        )
+        columns = pl.DataFrame(
             {
                 "player_id": pl.Series(players, dtype=pl.Int64),
-                "last_season": pl.Series([last] * len(players), dtype=pl.Int64),
-                "forecast_season": pl.Series([last + 1] * len(players), dtype=pl.Int64),
-                "filtered_skill": [1.0] * len(players),
-                "projected_rating": [1.2] * len(players),
-                "projected_sd": [0.3] * len(players),
+                "boban_filtered_skill": [1.0] * len(players),
+                "boban_projected_rating": [1.2] * len(players),
+                "boban_projected_sd": [0.3] * len(players),
             }
         )
+        # A belief that names every season it has seen.
+        now = pl.DataFrame({"season": [season]})
+        return columns, now if belief is None else pl.concat([belief, now])
 
-    monkeypatch.setattr(B, "nba_darko", fake_darko)
+    monkeypatch.setattr(B, "rate", fake_rate)
     # No box prior models: the BB-D38 columns stay null (tests/test_prior_informed.py covers them).
     monkeypatch.setattr(B, "load_box_prior_models", lambda *a, **kw: {})
     return seen
@@ -239,40 +241,65 @@ def test_prior_threads_forward(stubbed, tmp_path):
     assert stubbed["priors"][1] == {1: (2.0, 1.0), 2: (2.0, 1.0), 3: (2.0, 1.0)}
 
 
-def test_darko_null_until_two_seasons(stubbed, tmp_path):
-    # Unpinned (both season_types, the default): nothing else asserts
-    # darko-null-until-two-seasons under the default configuration, so this
-    # coverage would be lost if pinned to Regular-Season-only.
+def test_boban_is_null_in_the_first_season_only(stubbed, tmp_path):
     results = B.build_nba_player_impact([2023, 2024], tmp_path)
     first = pl.read_parquet(results[0]["path"])
     second = pl.read_parquet(results[1]["path"])
     assert first["boban_projected_rating"].null_count() == first.height
     assert second["boban_projected_rating"].null_count() == 0
-    # the darko panel spans both seasons by the second iteration
-    assert stubbed["darko_panels"][0]["season"].n_unique() == 2
+
+
+def test_boban_carries_one_belief_through_the_seasons(stubbed, tmp_path):
+    """One step per season, not per season_type: a playoff step would age everybody twice."""
+    B.build_nba_player_impact([2022, 2023, 2024], tmp_path)
+    rated = stubbed["rated"]
+    assert [r["season"] for r in rated] == [2022, 2023, 2024]
+    assert rated[0]["belief"] is None
+    assert rated[2]["belief"]["season"].to_list() == [2022, 2023]
+    # End years throughout, and no age of a later season.
+    assert sorted(rated[1]["ages"]["season"].unique().to_list()) == [2022, 2023]
+    # The regular season's possessions, not the playoffs'.
+    assert [r["poss"]["game_id"].to_list() for r in rated] == [["002022"], ["002023"], ["002024"]]
 
 
 def test_a_season_seeded_from_published_files_equals_the_full_build(stubbed, tmp_path):
     """The nightly builds one season: the earlier ones' files must stand in for building them."""
     chain = B.build_nba_player_impact([2022, 2023, 2024], tmp_path / "chain")
     past = {r["season"]: pl.read_parquet(r["path"]) for r in chain[:2]}
-    want = {"prior": stubbed["priors"][-2:], "panel": stubbed["darko_panels"][-1]}
+    want = {"prior": stubbed["priors"][-2:], "rated": list(stubbed["rated"])}
     stubbed["compile_order"].clear()
+    stubbed["rated"].clear()
 
-    seeded = B.build_nba_player_impact([2024], tmp_path / "seeded", history=past)
+    seeded = B.build_nba_player_impact(
+        [2024], tmp_path / "seeded", history=past, past_possessions=_poss
+    )
 
     assert [r["season"] for r in seeded] == [2024]
     assert set(stubbed["compile_order"]) == {2024}  # the history is read, not rebuilt
     assert stubbed["priors"][-2:] == want["prior"]
     assert stubbed["priors"][-2] != {}
-    assert stubbed["darko_panels"][-1].equals(want["panel"])
+    assert len(stubbed["rated"]) == len(want["rated"]) == 3
+    for got, full in zip(stubbed["rated"], want["rated"]):
+        assert got["season"] == full["season"]
+        assert got["poss"].equals(full["poss"])
+        assert got["ages"].equals(full["ages"])
+        assert (got["belief"] is None) == (full["belief"] is None)
+        assert got["belief"] is None or got["belief"].equals(full["belief"])
     assert pl.read_parquet(seeded[0]["path"]).equals(pl.read_parquet(chain[2]["path"]))
+
+
+def test_history_without_its_possessions_is_refused(stubbed, tmp_path):
+    past = pl.read_parquet(B.build_nba_player_impact([2023], tmp_path)[0]["path"])
+    with pytest.raises(ValueError, match="history needs past_possessions"):
+        B.build_nba_player_impact([2024], tmp_path, history={2023: past})
 
 
 def test_history_must_reach_the_first_season_built(stubbed, tmp_path):
     past = pl.read_parquet(B.build_nba_player_impact([2022], tmp_path)[0]["path"])
     with pytest.raises(ValueError, match="history ends in 2022, the build starts in 2024"):
-        B.build_nba_player_impact([2024], tmp_path, history={2022: past})
+        B.build_nba_player_impact(
+            [2024], tmp_path, history={2022: past}, past_possessions=_poss
+        )
 
 
 def test_carry_forward_weights_the_playoffs_by_minutes_and_possessions():
@@ -290,7 +317,7 @@ def test_carry_forward_weights_the_playoffs_by_minutes_and_possessions():
 
 
 def test_published_history_reads_every_earlier_season_and_a_gap_raises():
-    cols = {c: [1] for c in [*B._CARRY_COLS, "war"]}
+    cols = {c: [1] for c in [*B._HISTORY_COLS, "war"]}
     asked = []
 
     def read(repo, tag, name):
@@ -300,7 +327,7 @@ def test_published_history_reads_every_earlier_season_and_a_gap_raises():
     got = B.published_history(2000, repo="o/r", tag="t", read=read)
     assert asked == [("o/r", "t", f"nba_player_impact_{s}") for s in (1997, 1998, 1999)]
     assert list(got) == [1997, 1998, 1999]
-    assert got[1997].columns == B._CARRY_COLS
+    assert got[1997].columns == B._HISTORY_COLS
 
     def gap(repo, tag, name):
         raise OSError(name)
@@ -515,28 +542,10 @@ def test_blend_by_poss_player_in_po_frame_only():
 
 
 # ---------------------------------------------------------------------------
-# season_types: RS fits, PO reuses; DARKO panel stays season-granular; the
+# season_types: RS fits, PO reuses; BOBAN takes one step a season; the
 # forward carry is the possession-weighted blend. See
 # docs/superpowers/specs/2026-07-17-nba-player-impact-playoffs-design.md.
 # ---------------------------------------------------------------------------
-
-
-def _darko(panel: pl.DataFrame) -> pl.DataFrame:
-    """Same shape as the ``stubbed`` fixture's fake_darko, callable standalone
-    so tests that replace ``nba_darko`` entirely can still produce a valid frame."""
-    players = panel["player_id"].unique().to_list()
-    n = len(players)
-    last = int(panel["season"].max())
-    return pl.DataFrame(
-        {
-            "player_id": pl.Series(players, dtype=pl.Int64),
-            "last_season": pl.Series([last] * n, dtype=pl.Int64),
-            "forecast_season": pl.Series([last + 1] * n, dtype=pl.Int64),
-            "filtered_skill": [1.0] * n,
-            "projected_rating": [1.2] * n,
-            "projected_sd": [0.3] * n,
-        }
-    )
 
 
 def test_impact_emits_a_row_per_season_type(tmp_path, stubbed):
@@ -920,57 +929,7 @@ def test_box_logs_is_called_once_per_season_type_with_the_right_string(
     ]
 
 
-def test_darko_panel_stays_one_row_per_player_season(tmp_path, monkeypatch, stubbed):
-    """DARKO's aging curve and process variance are per-season quantities -- a
-    playoff time step would double-apply aging and mis-scale the filter."""
-    panels = []
-    monkeypatch.setattr(
-        B,
-        "nba_darko",
-        lambda panel, ages, **kw: (panels.append(panel), _darko(panel))[1],
-    )
-    B.build_nba_player_impact([2023, 2024], tmp_path)
-    last = panels[-1]
-    assert last.select("player_id", "season").is_duplicated().sum() == 0
-    assert "season_type" not in last.columns
-
-
-def test_darko_panel_and_last_season_join_stay_start_year_under_the_end_year_flip(
-    tmp_path, monkeypatch, stubbed
-):
-    """DARKO-safety invariant of the end-year output flip: the panel tag
-    (``panel_frames``/``age_frames``) and the ``last_season == season`` join
-    must stay in the START-year domain even though the outward-facing
-    ``season`` column and filename are now end-year. If either were
-    accidentally relabeled to ``season_end`` this test fails two ways: the
-    captured panel's ``season`` values would be end-year, and/or the fixed
-    player's ``boban_projected_rating`` would no longer match a pinned
-    start-year build (the join would silently miss and null out instead)."""
-    panels = []
-    monkeypatch.setattr(
-        B,
-        "nba_darko",
-        lambda panel, ages, **kw: (panels.append(panel.clone()), _darko(panel))[1],
-    )
-    out = B.build_nba_player_impact([2023, 2024], tmp_path)
-    last_panel = panels[-1]
-
-    # Internal panel domain is START-year: input (end-year) seasons 2023, 2024
-    # drive internal start-year seasons 2022, 2023 -- NOT the end-year output
-    # seasons 2023, 2024 that the parquet/results carry (they now coincide
-    # with the input, which is the point of this task's end-year-input flip).
-    assert sorted(last_panel["season"].unique().to_list()) == [2022, 2023]
-
-    # The projection itself (driven by the last_season == season join, still
-    # start-year) must be unchanged vs. a pinned start-year build's value --
-    # the flip only relabels the OUTPUT season column/filename, it must not
-    # perturb the panel or the join, and it must not go null from a missed join.
-    df = pl.read_parquet(out[-1]["path"])
-    row = df.filter(pl.col("player_id") == 1).row(0, named=True)
-    assert row["boban_projected_rating"] == pytest.approx(1.2)
-
-
-def test_both_season_type_rows_carry_the_same_darko_projection(tmp_path, stubbed):
+def test_both_season_type_rows_carry_the_same_boban(tmp_path, stubbed):
     out = B.build_nba_player_impact([2023, 2024], tmp_path)
     df = pl.read_parquet(out[-1]["path"])
     per_player = df.group_by("player_id").agg(
@@ -1027,9 +986,9 @@ def test_forward_prior_is_the_blend_not_the_playoff_estimate(tmp_path, monkeypat
 
     B.build_nba_player_impact([2023, 2024], tmp_path)
 
-    # blended twice per season: the DARKO panel row and the forward SPM carry.
+    # blended twice per season: RAPM and the forward SPM carry.
     kinds = [(vc[0], wc) for vc, wc, _ in blends]
-    assert ("rating", "weight") in kinds  # the DARKO panel blend ran
+    assert ("rating", "weight") in kinds  # the RAPM blend ran
     assert ("ospm", "min") in kinds  # the SPM-carry blend ran
     assert len(blends) >= 2
 
@@ -1235,7 +1194,7 @@ def test_league_averages_written_beside_each_season_in_three_formats(
             "player_impact_playoffs",
             "player_impact_regular_season",
         }
-        # BOBAN needs two seasons of panel: null (so unqualified) in the first one.
+        # BOBAN is null (so unqualified) in the first season.
         assert set(avg["metric"].unique().to_list()) == metrics
         assert avg["season"].unique().to_list() == [season]
         rs = avg.filter(

@@ -8,8 +8,6 @@ from pathlib import Path
 import polars as pl
 import pytest
 from nba_model_publish import boban_repair as br
-from nba_model_publish import builders as B
-from sportsdataverse.nba.nba_rapm import RAPM_PENALTY
 
 FIXTURES = Path(__file__).parent / "fixtures" / "boban_repair"
 SEASONS = [1997, 1998, 1999]
@@ -17,6 +15,10 @@ SEASONS = [1997, 1998, 1999]
 
 def ages_of(season):
     return pl.read_parquet(FIXTURES / "ages.parquet").filter(pl.col("season") == season).drop("season")
+
+
+def possessions_of(season):
+    return pl.read_parquet(FIXTURES / f"possessions_{season}.parquet")
 
 
 @pytest.fixture
@@ -42,10 +44,6 @@ def _out(tmp_path, name="out"):
     return out
 
 
-def test_the_penalty_is_the_one_plain_rapm_was_fitted_at_on_both_ends():
-    assert B.BOBAN_PENALTY == 2 * RAPM_PENALTY[br.LEAGUE_ID]
-
-
 def test_the_published_boban_was_the_seasons_own_rapm(published):
     impact = pl.read_parquet(published / f"{br.TAG}_1999.parquet")
     only_regular = impact.filter(pl.len().over("player_id") == 1).drop_nulls("boban_filtered_skill")
@@ -55,7 +53,7 @@ def test_the_published_boban_was_the_seasons_own_rapm(published):
 
 def test_repair_changes_boban_and_nothing_else(published, tmp_path):
     out = _out(tmp_path)
-    assert br.repair(SEASONS, published, out, ages_of) == [1998, 1999]
+    assert br.repair(SEASONS, published, out, ages_of, possessions_of) == [1998, 1999]
     for season in (1998, 1999):
         name = f"{br.TAG}_{season}.parquet"
         old, new = pl.read_parquet(published / name), pl.read_parquet(out / name)
@@ -63,7 +61,10 @@ def test_repair_changes_boban_and_nothing_else(published, tmp_path):
         rest = [c for c in old.columns if not c.startswith("boban_")]
         assert new.select(rest).equals(old.select(rest))
         assert not new["boban_filtered_skill"].equals(old["boban_filtered_skill"])
-        assert new["boban_filtered_skill"].null_count() == old["boban_filtered_skill"].null_count()
+        games = possessions_of(season)
+        played = {i for c in games.columns if "_player_" in c for i in games[c].drop_nulls()}
+        blank = set(new.filter(pl.col("boban_filtered_skill").is_null())["player_id"])
+        assert not blank & played
         averages = f"{br.TAG}_league_averages_{season}.parquet"
         a, b = pl.read_parquet(published / averages), pl.read_parquet(out / averages)
         others = ~pl.col("metric").str.starts_with("boban_")
@@ -74,20 +75,20 @@ def test_repair_changes_boban_and_nothing_else(published, tmp_path):
 
 def test_a_repaired_file_is_left_alone(published, tmp_path):
     out = _out(tmp_path)
-    br.repair(SEASONS, published, out, ages_of)
+    br.repair(SEASONS, published, out, ages_of, possessions_of)
     for path in out.glob("*.parquet"):
         shutil.copy(path, published)
     again = _out(tmp_path, "again")
-    assert br.repair(SEASONS, published, again, ages_of) == []
+    assert br.repair(SEASONS, published, again, ages_of, possessions_of) == []
     assert not list(again.iterdir())
 
 
 def test_averages_left_behind_by_a_cut_off_run_are_finished(published, tmp_path):
     out = _out(tmp_path)
-    br.repair(SEASONS, published, out, ages_of)
+    br.repair(SEASONS, published, out, ages_of, possessions_of)
     shutil.copy(out / f"{br.TAG}_1999.parquet", published)
     again = _out(tmp_path, "again")
-    assert br.repair(SEASONS, published, again, ages_of) == [1998, 1999]
+    assert br.repair(SEASONS, published, again, ages_of, possessions_of) == [1998, 1999]
     assert not (again / f"{br.TAG}_1999.parquet").exists()
     assert (again / f"{br.TAG}_league_averages_1999.parquet").is_file()
 
@@ -96,11 +97,11 @@ def test_numbers_that_are_neither_stop_the_run(published, tmp_path):
     path = published / f"{br.TAG}_1999.parquet"
     pl.read_parquet(path).with_columns(pl.col("boban_filtered_skill") + 0.5).write_parquet(path)
     with pytest.raises(ValueError, match="neither"):
-        br.repair(SEASONS, published, _out(tmp_path), ages_of)
+        br.repair(SEASONS, published, _out(tmp_path), ages_of, possessions_of)
 
 
 def test_a_file_the_card_does_not_describe_stops_the_run(published, tmp_path):
     path = published / f"{br.TAG}_1998.parquet"
     pl.read_parquet(path).write_parquet(path, compression="uncompressed")
     with pytest.raises(ValueError, match="model card"):
-        br.repair(SEASONS, published, _out(tmp_path), ages_of)
+        br.repair(SEASONS, published, _out(tmp_path), ages_of, possessions_of)

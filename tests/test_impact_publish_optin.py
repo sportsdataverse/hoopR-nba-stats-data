@@ -195,6 +195,8 @@ def test_a_build_after_1997_is_seeded_from_the_release(
     impact_run()
     history = cli._build_kwargs_for_tests["history"]
     assert history == {2023: {"repo": cli._REPO_DEFAULT, "tag": "nba_player_impact"}}
+    # BOBAN also needs those seasons' lineups.
+    assert callable(cli._build_kwargs_for_tests["past_possessions"])
     impact_run("--no-history")
     assert cli._build_kwargs_for_tests["history"] is None
 

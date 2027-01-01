@@ -1,9 +1,10 @@
 name: NBA BOBAN repair (one time, by hand)
 
 # Replaces the BOBAN columns of the published nba_player_impact files, which until 2027-01-05 held each
-# season's own RAPM, and changes nothing else. Each season is checked first, one that is already right is
-# skipped, and the publish floors run on every season (python/nba_model_publish/boban_repair.py). Merge the
-# builder's fix first, or the next build writes the old numbers again. Delete this file once it has run.
+# season's own RAPM, with the joint filter's (python/nba_model_publish/boban_joint.py), and changes nothing
+# else. Each season is checked first, one that is already right is skipped, and the publish floors run on
+# every season (python/nba_model_publish/boban_repair.py). Merge the builder's change first, or the next
+# build writes the old numbers again. Delete this file once it has run.
 
 on:
   workflow_dispatch:
