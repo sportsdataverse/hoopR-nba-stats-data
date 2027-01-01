@@ -2,7 +2,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from nba_data_build import publish
 from nba_data_build.publish import plan_uploads, published_seasons, upload_artifacts
 
 #: release metadata sidecars -- asserted separately, not a data asset
@@ -379,43 +378,30 @@ def test_a_rate_limit_whose_ids_hold_404_is_not_a_missing_release(monkeypatch):
         mod._release_digests("t", "o/r", mod._gh_runner)
 
 
-_UPLOAD = ["release", "upload", "t", "f.csv", "--repo", "o/r", "--clobber"]
-
-
 @pytest.mark.parametrize(
-    "args, error, tries",
+    "errors, tries, lands",
     [
-        (_UPLOAD, "HTTP 500 (https://api.github.com/repos/o/r/releases/assets/977485192)", 3),
-        (_UPLOAD, "gh: API rate limit exceeded for user ID 1. (HTTP 403)", 1),
-        (["release", "create", "t", "--repo", "o/r"], "HTTP 502", 1),
+        (["HTTP 500"] * 3, 3, False),
+        (["HTTP 502", None], 2, True),
+        (["gh: API rate limit exceeded for user ID 1. (HTTP 403)"], 1, False),
     ],
 )
-def test_only_an_uploads_server_error_is_repeated(monkeypatch, args, error, tries):
+def test_only_a_server_error_repeats_an_upload(tmp_path, monkeypatch, errors, tries, lands):
     """--clobber deletes first: on 2026-12-31 one 500 left a WNBA file off its release."""
-    asked, slept = [], []
+    from nba_data_build import publish
 
-    def run(cmd, **_kwargs):
-        asked.append(cmd)
-        raise subprocess.CalledProcessError(1, cmd, "", error)
-
-    monkeypatch.setattr(publish.subprocess, "run", run)
+    (tmp_path / "m_2026.rds").write_bytes(b"x")
+    answers, asked, slept = iter(errors), [], []
     monkeypatch.setattr(publish.time, "sleep", slept.append)
-    with pytest.raises(subprocess.CalledProcessError):
-        publish._gh_runner(args)
-    assert len(asked) == tries
+
+    def runner(args):
+        if args[:2] == ["release", "upload"] and args[3].endswith("m_2026.rds"):
+            asked.append(args)
+            if error := next(answers):
+                raise subprocess.CalledProcessError(1, args, stderr=error)
+        return ""
+
+    res = upload_artifacts(tmp_path, tag="t", repo="r/r", exts=("rds",), runner=runner)
+    assert res["failed"] == ([] if lands else ["m_2026.rds"])
+    assert asked == [asked[0]] * tries
     assert slept == list(publish._UPLOAD_RETRY_WAITS)[: tries - 1]
-
-
-def test_an_upload_that_lands_on_the_second_try_counts(monkeypatch):
-    answers = iter(["HTTP 502", None])
-
-    def run(cmd, **_kwargs):
-        error = next(answers)
-        if error:
-            raise subprocess.CalledProcessError(1, cmd, "", error)
-        return subprocess.CompletedProcess(cmd, 0, None, "")
-
-    monkeypatch.setattr(publish.subprocess, "run", run)
-    monkeypatch.setattr(publish.time, "sleep", lambda s: None)
-    publish._gh_runner(_UPLOAD)
-    assert next(answers, "spent") == "spent"
