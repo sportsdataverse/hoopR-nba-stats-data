@@ -538,9 +538,10 @@ is a valid cadence but must be stated explicitly.
   read `nba_*` only, so it cannot be published by accident. Games come from `scheduleleaguev2`
   alone; id digit 5 is the cup there, not a play-in. A game without a usable `gamerotation` takes
   its lineups from the starters and substitutions (`lineup_source` `"pbp"`), because its
-  per-period boxes are never captured. Known gap: sportsdataverse-py times every overtime at 5:00,
-  but the G League's was 3:00, then 2:00, and has had no clock since 2022-23. Check overtime
-  lineups against the box score minutes before publishing any season.
+  per-period boxes are never captured. Overtimes were 3:00, then 2:00, and nearly all have had no
+  clock since 2022-23; `nbagl_release` checks all of them against the box score minutes. In 62
+  games of 2013 and 2015 (END years) the box score leaves one player's minutes blank: the check
+  then compares him with what the others leave of the team's own minutes.
 
 - `scripts/run_v3_cutover.sh` — Program V (design §9, D26d) cutover publisher:
   moves the staged v3 parquets onto the **production** release tags. **A DRY RUN
