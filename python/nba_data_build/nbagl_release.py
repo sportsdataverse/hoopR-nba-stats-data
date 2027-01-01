@@ -65,9 +65,9 @@ TAGS = {
 #: Seconds a player's floor time may differ from the box score, which has whole seconds.
 FLOOR_TOLERANCE_S = 2.0
 
-#: Seconds that must be left of a team's minutes before they count as a player's whose own are blank. Rounding each
-#: player to whole seconds leaves less.
-BLANK_MINUTES_S = 10.0
+#: Seconds that must be left of a team's minutes before they count as a player's whose own are blank. The team's are
+#: in whole minutes, so up to a minute can be left with every player accounted for (25 s in 2042300121).
+BLANK_MINUTES_S = 60.0
 
 #: Smallest share of a season's games that must pass each comparison.
 GATES = {
@@ -100,17 +100,21 @@ def box_of(raw_root: Union[str, Path], game_id: str) -> Optional[dict[str, Any]]
     """The game's final score and player seconds from its captured box score, None when it has none.
 
     ``unassigned`` holds, per team, the team's own minutes less its players': what a blank entry leaves.
+    ``timed`` holds the players whose minutes can be read, ``0:00`` included.
     """
     try:
         payload = json.loads(raw_path(raw_root, "boxv3", game_id).read_text(encoding="utf-8"))
         box = payload["boxScoreTraditional"]
         points, seconds, names, unassigned = {}, {}, {}, {}
+        timed = set()
         for side in ("homeTeam", "awayTeam"):
             team = box[side]
             points[int(team["teamId"])] = int(team["statistics"]["points"])
             left = _seconds(team["statistics"].get("minutes"))
             for player in team["players"]:
                 played = _seconds(player["statistics"].get("minutes"))
+                if played is not None:
+                    timed.add(int(player["personId"]))
                 if played:
                     seconds[int(player["personId"])] = played
                     names[int(player["personId"])] = (player.get("familyName") or "").lower()
@@ -127,6 +131,7 @@ def box_of(raw_root: Union[str, Path], game_id: str) -> Optional[dict[str, Any]]
         "names": names,
         "home": home,
         "unassigned": unassigned,
+        "timed": timed,
     }
 
 
@@ -142,7 +147,7 @@ def fill_blank_minutes(box: dict[str, Any], lineups: pl.DataFrame) -> dict[int, 
         team = next(t for t in box["points"] if (t == box["home"]) == (side == "home"))
         seats = lineups.select(f"{side}_player_{i}" for i in range(1, 6))
         on = {p for column in seats.iter_columns() for p in column.drop_nulls().to_list()}
-        blank = on - set(box["seconds"])
+        blank = on - box["timed"]
         if len(blank) == 1 and box["unassigned"][team] > BLANK_MINUTES_S:
             seconds[blank.pop()] = box["unassigned"][team]
     return seconds

@@ -63,7 +63,7 @@ def test_each_comparison_notices_its_own_fault(built: tuple[Path, Path]) -> None
     assert rel.check_game(longer, pbp, poss, lineups)["floor_off_s"] > 59.0
 
 
-def _blank(tmp_path: Path, *players: int) -> dict:
+def _blank(tmp_path: Path, *players: int, minutes: str = "") -> dict:
     """The real box score with the minutes of *players* left blank, as the league does in 2012-13 and 2014-15."""
     root = _gleague_store(tmp_path / "raw")
     path = rel.raw_path(root, "boxv3", _GL_GAME)
@@ -71,7 +71,7 @@ def _blank(tmp_path: Path, *players: int) -> dict:
     for side in ("homeTeam", "awayTeam"):
         for player in payload["boxScoreTraditional"][side]["players"]:
             if player["personId"] in players:
-                player["statistics"]["minutes"] = ""
+                player["statistics"]["minutes"] = minutes
     path.write_text(json.dumps(payload), encoding="utf-8")
     box = rel.box_of(root, _GL_GAME)
     assert box is not None and not set(players) & set(box["seconds"])
@@ -96,11 +96,15 @@ def test_blank_minutes_are_read_from_the_teams_own(
     short = blank | {"unassigned": {t: s + 60.0 for t, s in blank["unassigned"].items()}}
     assert rel.check_game(short, pbp, poss, lineups)["floor_off_s"] > 55.0
 
+    # 0:00 is not blank: he was on for a moment (2042300121)
+    zero = _blank(tmp_path / "zero", one, minutes="0:00")
+    assert one not in rel.fill_blank_minutes(zero, lineups)
+
     # two blank players can't be told apart, and one whose team has no minutes left never played
     both = _blank(tmp_path / "two", one, two)
     assert rel.fill_blank_minutes(both, lineups) == both["seconds"]
     assert rel.check_game(both, pbp, poss, lineups)["floor_off_s"] > rel.FLOOR_TOLERANCE_S
-    extra = box | {"seconds": {p: s for p, s in box["seconds"].items() if p != one}}
+    extra = blank | {"unassigned": box["unassigned"]}
     assert rel.check_game(extra, pbp, poss, lineups)["floor_off_s"] > rel.FLOOR_TOLERANCE_S
 
 
