@@ -86,16 +86,13 @@ def test_a_repaired_file_is_left_alone(published, tmp_path):
 
 
 def test_ranks_left_on_the_old_samples_are_finished(published, tmp_path):
-    """BOBAN published without the new ranks: a later run changes the ranks alone."""
+    """BOBAN published without the new ranks or its card: a later run changes the ranks alone."""
     out = _out(tmp_path)
     br.repair(SEASONS, published, out, ages_of, possessions_of)
     path = published / f"{br.TAG}_1999.parquet"
     old, new = pl.read_parquet(path), pl.read_parquet(out / path.name)
     half = new.with_columns(old[c] for c in RANK_COLS)
     half.write_parquet(path)
-    card = json.loads((published / br.CARD_NAME).read_text())
-    card["seasons"][2]["alignment"]["sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    (published / br.CARD_NAME).write_text(json.dumps(card))
     again = _out(tmp_path, "again")
     assert br.repair(SEASONS, published, again, ages_of, possessions_of) == [1998, 1999]
     assert pl.read_parquet(again / path.name).equals(new)

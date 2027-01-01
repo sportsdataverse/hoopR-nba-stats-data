@@ -129,8 +129,8 @@ def repair(seasons: list[int], published: Path, out: Path, ages_of: Ages, posses
                 raise ValueError(f"{season}: BOBAN is neither the old filter's nor the new one ({was:.3f})")
         fixed = ranked(impact if right else replaced(impact, new), impact)
         finished = fixed.equals(impact)
-        if not finished:
-            # An interrupted repair leaves a right file beside the old card. Any other mismatch is not ours.
+        if not right:
+            # An interrupted repair leaves the new BOBAN beside the old card. Any other mismatch is not ours.
             sha = rows[season].get("alignment", {}).get("sha256", {}).get(path.name)
             if sha and f"sha256:{sha}" != _sha256(path):
                 raise ValueError(f"{season}: the file is not the one the model card describes")
