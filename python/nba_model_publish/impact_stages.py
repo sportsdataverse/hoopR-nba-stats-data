@@ -291,7 +291,7 @@ def run_darko(seasons, *, engines_dir=DEFAULT_ENGINES_DIR, raw_store_dir=None) -
     if panel["season"].n_unique() < 2:
         print("[darko] < 2 panel seasons — Kalman filter needs a sequence; nothing written")
         return 0
-    darko = B.nba_darko(panel, pl.concat(age_frames))
+    darko = B.nba_darko(panel, pl.concat(age_frames), rating_penalty=B.BOBAN_PENALTY)
     out = _year_dir(engines_dir, years[-1]) / "darko.parquet"
     darko.write_parquet(out)
     print(f"[darko] panel {panel['season'].n_unique()} seasons -> {out} ({darko.height:,} rows)")
