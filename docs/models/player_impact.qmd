@@ -69,6 +69,13 @@ apply a season of aging twice. Files published before January 5, 2027 held a
 Kalman filter of plain RAPM that returned the season's own RAPM; what the
 evaluation below says about the projection was written about those files.
 
+Each rating has a rank and a percentile among the players of its season and
+season type with enough possessions (`<metric>_n`). SPM, BPM and adjusted RAPM
+use the sample at which that rating is half signal
+(`python/nba_model_publish/impact_ranks.py`: 1,100 possessions for SPM, 1,400
+for BPM, 3,400 for adjusted RAPM); files published before January 5, 2027
+asked 3,100 of all three.
+
 The substrate is the committed `hoopR-nba-stats-raw` store (per-game
 playbyplay / rotation / boxscore payloads plus season-level captures), read
 offline through the raw-store backend — `readonly` means OFFLINE: a store

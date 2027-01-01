@@ -59,8 +59,6 @@ from sportsdataverse.nba import (
     nba_bpm,
     nba_player_ages,
     nba_player_identity,
-    nba_player_impact_context,
-    nba_player_impact_league_averages,
     nba_player_positions,
     nba_raw_store_season_frame,
     nba_spm,
@@ -76,6 +74,7 @@ from sportsdataverse.nba.nba_stats import (
 )
 
 from .boban_joint import BOBAN_COLS, BOBAN_NOTE, Possessions, rate
+from .impact_ranks import impact_context, impact_league_averages
 from .prior_informed import (
     D38_COLUMNS,
     _release_parquet,
@@ -1221,7 +1220,7 @@ def build_nba_player_impact(
             boban = boban.with_columns(pl.lit(None, dtype=pl.Float64).alias(c) for c in BOBAN_COLS)
         impact = pl.concat([_join_on_player(f, boban, "boban") for f in frames], how="vertical")
         # <metric>_n / _rank / _pct per (season, season_type), gated on each metric's sample.
-        impact = nba_player_impact_context(impact, league_id="00")
+        impact = impact_context(impact)
         # Appended last so every earlier column keeps its place and bytes.
         joined = impact.join(d38, on=["player_id", "season_type"], how="left")
         assert joined.height == impact.height, "BB-D38 join changed the row count"
@@ -1247,7 +1246,7 @@ def build_nba_player_impact(
         )
         # League-average rows (one per season type and metric), same three formats and tag:
         # the ``_{season}`` suffix puts them in the season-scoped upload set.
-        averages = nba_player_impact_league_averages(impact, league_id="00")
+        averages = impact_league_averages(impact)
         avg_stem = out_dir / f"nba_player_impact_league_averages_{season_end}"
         averages.write_parquet(avg_stem.with_suffix(".parquet"))
         averages.write_csv(avg_stem.with_suffix(".csv"))

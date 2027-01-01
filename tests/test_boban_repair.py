@@ -8,6 +8,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from nba_model_publish import boban_repair as br
+from nba_model_publish.impact_ranks import MIN_N, RANK_COLS
 
 FIXTURES = Path(__file__).parent / "fixtures" / "boban_repair"
 SEASONS = [1997, 1998, 1999]
@@ -51,23 +52,24 @@ def test_the_published_boban_was_the_seasons_own_rapm(published):
     assert gap.quantile(0.9) < 0.01
 
 
-def test_repair_changes_boban_and_nothing_else(published, tmp_path):
+def test_repair_changes_boban_and_the_ranks_and_nothing_else(published, tmp_path):
     out = _out(tmp_path)
     assert br.repair(SEASONS, published, out, ages_of, possessions_of) == [1998, 1999]
     for season in (1998, 1999):
         name = f"{br.TAG}_{season}.parquet"
         old, new = pl.read_parquet(published / name), pl.read_parquet(out / name)
         assert old.schema == new.schema
-        rest = [c for c in old.columns if not c.startswith("boban_")]
+        rest = [c for c in old.columns if not c.startswith("boban_") and c not in RANK_COLS]
         assert new.select(rest).equals(old.select(rest))
         assert not new["boban_filtered_skill"].equals(old["boban_filtered_skill"])
+        assert new["bpm_rank"].count() > old["bpm_rank"].count()
         games = possessions_of(season)
         played = {i for c in games.columns if "_player_" in c for i in games[c].drop_nulls()}
         blank = set(new.filter(pl.col("boban_filtered_skill").is_null())["player_id"])
         assert not blank & played
         averages = f"{br.TAG}_league_averages_{season}.parquet"
         a, b = pl.read_parquet(published / averages), pl.read_parquet(out / averages)
-        others = ~pl.col("metric").str.starts_with("boban_")
+        others = ~(pl.col("metric").str.starts_with("boban_") | pl.col("metric").is_in(list(MIN_N)))
         assert br.same(a.filter(others), b.filter(others))
         assert not br.same(a, b)
         assert (out / name).with_suffix(".rds").is_file() and (out / name).with_suffix(".csv").is_file()
@@ -81,6 +83,22 @@ def test_a_repaired_file_is_left_alone(published, tmp_path):
     again = _out(tmp_path, "again")
     assert br.repair(SEASONS, published, again, ages_of, possessions_of) == []
     assert not list(again.iterdir())
+
+
+def test_ranks_left_on_the_old_samples_are_finished(published, tmp_path):
+    """BOBAN published without the new ranks: a later run changes the ranks alone."""
+    out = _out(tmp_path)
+    br.repair(SEASONS, published, out, ages_of, possessions_of)
+    path = published / f"{br.TAG}_1999.parquet"
+    old, new = pl.read_parquet(path), pl.read_parquet(out / path.name)
+    half = new.with_columns(old[c] for c in RANK_COLS)
+    half.write_parquet(path)
+    card = json.loads((published / br.CARD_NAME).read_text())
+    card["seasons"][2]["alignment"]["sha256"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (published / br.CARD_NAME).write_text(json.dumps(card))
+    again = _out(tmp_path, "again")
+    assert br.repair(SEASONS, published, again, ages_of, possessions_of) == [1998, 1999]
+    assert pl.read_parquet(again / path.name).equals(new)
 
 
 def test_averages_left_behind_by_a_cut_off_run_are_finished(published, tmp_path):

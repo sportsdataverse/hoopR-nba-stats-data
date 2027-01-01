@@ -1,13 +1,17 @@
-"""One-time repair: BOBAN in the published ``nba_player_impact`` files (ACC-2026-0426).
+"""One-time repair: BOBAN and the rank minimums in the published ``nba_player_impact`` files (ACC-2026-0426).
 
 Until 2027-01-05 BOBAN filtered each player's seasons of plain RAPM, reading RAPM as skill plus noise that
 shrinks with playing time. RAPM is a ridge rating, already pulled toward zero for players with few possessions,
 so the fit gave earlier seasons no weight and BOBAN came back as the season's own RAPM: 99.7% of 12,150
 player-seasons within 0.01. It is now the joint filter of :mod:`~nba_model_publish.boban_joint`.
 
-Refitting the seasons would move every other column too, so this changes the three BOBAN columns, their sample
-sizes, ranks and percentiles, their rows in the league-averages file and the card, and nothing else. A season's
-BOBAN uses the released possessions and published box priors up to it and no later ones, as the build does.
+The ranks and percentiles of SPM, BPM and adjusted RAPM move to those ratings' own minimum samples in the same
+publish (:mod:`~nba_model_publish.impact_ranks`), and so do their league averages.
+
+Refitting the seasons would move every other column too, so this changes the three BOBAN columns with their sample
+sizes, ranks and percentiles, the ranks and percentiles of SPM, BPM and adjusted RAPM, the rows of both in the
+league-averages file, and the card, and nothing else. A season's BOBAN uses the released possessions and published
+box priors up to it and no later ones, as the build does.
 
 Each season is checked before anything is written: the published BOBAN has to be what the old filter gives from
 the same published ratings and ages. A file that already holds the new numbers is left alone and anything
@@ -29,14 +33,11 @@ from typing import Callable
 import polars as pl
 from nba_data_build.publish import _gh_runner, _release_digests, _sha256, upload_artifacts
 from sportsdataverse.nba import nba_darko, nba_player_ages
-from sportsdataverse.nba.nba_player_impact import (
-    nba_player_impact_context,
-    nba_player_impact_league_averages,
-)
 
-from .boban_joint import BOBAN_COLS, BOBAN_NOTE, LEAGUE_ID, Possessions, rate, released_possessions
+from .boban_joint import BOBAN_COLS, BOBAN_NOTE, Possessions, rate, released_possessions
 from .builders import CARD_NAME, FIRST_SEASON, _season_str, _store_only, carry_forward
 from .gates import check_publish_floors
+from .impact_ranks import MIN_N, RANK_COLS, impact_context, impact_league_averages
 from .release_inputs import fetch
 from .war_halving import _write
 
@@ -88,13 +89,17 @@ def same(a: pl.DataFrame, b: pl.DataFrame) -> bool:
 
 
 def replaced(impact: pl.DataFrame, columns: pl.DataFrame) -> pl.DataFrame:
-    """``impact`` with the BOBAN columns of ``columns`` and their context, every other column as it was."""
-    order = impact.columns
+    """``impact`` with the BOBAN columns of ``columns``, every other column as it was."""
     joined = impact.drop(BOBAN_COLS).join(columns, on="player_id", how="left", maintain_order="left")
-    fixed = nba_player_impact_context(joined.select(order), league_id=LEAGUE_ID).select(order)
-    others = [c for c in order if not c.startswith("boban_")]
+    return joined.select(impact.columns)
+
+
+def ranked(table: pl.DataFrame, impact: pl.DataFrame) -> pl.DataFrame:
+    """``table`` with its ranks made again; only BOBAN's and the :data:`RANK_COLS` may differ from ``impact``."""
+    fixed = impact_context(table).select(impact.columns)
+    others = [c for c in impact.columns if not c.startswith("boban_") and c not in RANK_COLS]
     if not fixed.select(others).equals(impact.select(others)):
-        raise ValueError("a column other than BOBAN's changed")
+        raise ValueError("a column other than BOBAN's and the re-ranked ratings' changed")
     return fixed
 
 
@@ -122,25 +127,29 @@ def repair(seasons: list[int], published: Path, out: Path, ages_of: Ages, posses
             was = gap(impact, old_boban(pl.concat(panels), panel_ages, season))
             if was > TOLERANCE:
                 raise ValueError(f"{season}: BOBAN is neither the old filter's nor the new one ({was:.3f})")
+        fixed = ranked(impact if right else replaced(impact, new), impact)
+        finished = fixed.equals(impact)
+        if not finished:
             # An interrupted repair leaves a right file beside the old card. Any other mismatch is not ours.
             sha = rows[season].get("alignment", {}).get("sha256", {}).get(path.name)
             if sha and f"sha256:{sha}" != _sha256(path):
                 raise ValueError(f"{season}: the file is not the one the model card describes")
         averages_path = published / f"{TAG}_league_averages_{season}.parquet"
         averages = pl.read_parquet(averages_path)
-        fixed = impact if right else replaced(impact, new)
-        fixed_averages = nba_player_impact_league_averages(fixed, league_id=LEAGUE_ID)
-        others = ~pl.col("metric").str.starts_with("boban_")
+        fixed_averages = impact_league_averages(fixed)
+        others = ~(pl.col("metric").str.starts_with("boban_") | pl.col("metric").is_in(list(MIN_N)))
         if not same(fixed_averages.filter(others), averages.filter(others)):
-            raise ValueError(f"{season}: a league average other than BOBAN's changed")
-        if right and same(fixed_averages, averages):
+            raise ValueError(f"{season}: a league average other than BOBAN's and the re-ranked ratings' changed")
+        if finished and same(fixed_averages, averages):
             print(f"{season}: already right", flush=True)
             continue
-        if not right:
+        if not finished:
             _write(fixed, out / path.stem)
         _write(fixed_averages, out / averages_path.stem)
         moved = (fixed["boban_filtered_skill"] - impact["boban_filtered_skill"]).abs().mean()
+        ranks = " ".join(f"{m} {impact[f'{m}_rank'].count()}->{fixed[f'{m}_rank'].count()}" for m in MIN_N)
         print(f"{season}: {fixed.height} rows, BOBAN moves {moved or 0.0:.2f} points on average", flush=True)
+        print(f"{season}: players ranked {ranks}", flush=True)
         done.append(season)
     return done
 
