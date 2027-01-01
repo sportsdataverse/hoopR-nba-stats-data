@@ -6,6 +6,7 @@ import hashlib
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
@@ -45,19 +46,33 @@ def _why_not_found(args: list[str]) -> str:
     return why or "gh failed without a reason"
 
 
+#: Waits (seconds) before each repeat of a ``gh release upload`` that GitHub answered with a 5xx.
+_UPLOAD_RETRY_WAITS = (5, 20)
+
+
 def _gh_runner(args: list[str]) -> str:
-    """Run `gh <args>`, returning stdout. Raises on non-zero, with the real reason in ``stderr``."""
-    try:
-        return subprocess.run(
-            ["gh", *args], check=True, capture_output=True, text=True, timeout=_GH_TIMEOUT
-        ).stdout
-    except subprocess.CalledProcessError as exc:
-        if args[0] == "release" and "release not found" in (exc.stderr or "").lower():
-            exc.stderr = _why_not_found(args)
-        print(
-            f"gh {' '.join(args[:3])}: {exc.stderr}", file=sys.stderr
-        )  # the traceback leaves it out
-        raise
+    """Run `gh <args>`, returning stdout. Raises on non-zero, with the real reason in ``stderr``.
+
+    A ``release upload`` that got a 5xx is repeated: ``--clobber`` deletes the old asset first, so a
+    failure in between leaves the file missing for users (wnba_player_impact_2021.csv, 2026-12-31),
+    and a repeat of a half-landed one is safe. A 4xx, a spent request limit included, fails the same
+    way each time.
+    """
+    waits = _UPLOAD_RETRY_WAITS if args[:2] == ["release", "upload"] else ()
+    for wait in (*waits, None):
+        try:
+            return subprocess.run(
+                ["gh", *args], check=True, capture_output=True, text=True, timeout=_GH_TIMEOUT
+            ).stdout
+        except subprocess.CalledProcessError as exc:
+            if args[0] == "release" and "release not found" in (exc.stderr or "").lower():
+                exc.stderr = _why_not_found(args)
+            # the traceback leaves stderr out
+            print(f"gh {' '.join(args[:3])}: {exc.stderr}", file=sys.stderr)
+            if wait is None or not re.search(r"HTTP 5\d\d", exc.stderr or ""):
+                raise
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def _release_digests(tag: str, repo: str, run: Runner) -> Optional[dict[str, str]]:
