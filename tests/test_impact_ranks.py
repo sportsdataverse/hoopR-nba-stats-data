@@ -42,6 +42,9 @@ def test_a_rating_is_ranked_exactly_from_its_own_minimum(impact):
         assert got.filter(enough != pl.col(f"{m}_pct").is_not_null()).is_empty(), m
         ranked = got.drop_nulls(f"{m}_rank")
         assert ranked[f"{m}_rank"].equals(ranked[m].rank("average", descending=True).alias(f"{m}_rank"))
+        n = ranked.height
+        pct = 100 * (n + 1 - ranked[f"{m}_rank"]) / (n + 1)
+        assert ranked[f"{m}_pct"].to_list() == pytest.approx(pct.to_list()), m
 
 
 def test_only_the_ranks_of_those_ratings_move(impact):
@@ -57,11 +60,17 @@ def test_only_the_ranks_of_those_ratings_move(impact):
 def test_the_averages_describe_the_ranked_players(impact):
     table = ir.impact_context(impact)
     got = ir.impact_league_averages(table)
+    seen = set()
     for row in got.filter(pl.col("metric").is_in(list(ir.MIN_N))).iter_rows(named=True):
         kind = row["category"].removeprefix("player_impact_").replace("_", " ").title()
         m = row["metric"]
         group = table.filter((pl.col("season_type") == kind) & (pl.col(f"{m}_n") >= ir.MIN_N[m]))[m]
         assert (row["n"], row["mean"]) == (group.count(), pytest.approx(group.mean()))
+        seen.add((kind, m))
+    for kind in table["season_type"].unique():
+        for m, least in ir.MIN_N.items():
+            group = table.filter((pl.col("season_type") == kind) & (pl.col(f"{m}_n") >= least))[m]
+            assert ((kind, m) in seen) == (group.count() > 0), (kind, m)
     theirs = nba_player_impact_league_averages(impact, league_id="00")
     rest = ~pl.col("metric").is_in(list(ir.MIN_N))
     assert got.schema == theirs.schema
