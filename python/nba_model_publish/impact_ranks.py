@@ -46,9 +46,10 @@ def impact_context(impact: pl.DataFrame) -> pl.DataFrame:
 
 
 def impact_league_averages(impact: pl.DataFrame) -> pl.DataFrame:
-    """``nba_player_impact_league_averages`` over the players :func:`impact_context` ranks.
+    """``nba_player_impact_league_averages`` over the players who reach :data:`MIN_N`.
 
-    Takes a table that has its ``<m>_n`` columns already.
+    Takes a table that has its ``<m>_n`` columns already. Like the package's, a group too small to rank
+    (``MIN_COHORT_PLAYERS``) still gets its averages.
     """
     kept = nba_player_impact_league_averages(impact, league_id=LEAGUE_ID).filter(
         ~pl.col("metric").is_in(list(MIN_N))
