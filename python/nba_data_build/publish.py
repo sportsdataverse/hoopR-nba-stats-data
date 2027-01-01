@@ -6,6 +6,7 @@ import hashlib
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
@@ -114,16 +115,32 @@ def _clear_unfinished(tag: str, repo: str, name: str, run: Runner) -> bool:
     return bool(ids)
 
 
-def _upload(path: Path, tag: str, repo: str, run: Runner, attempts: int = 3) -> None:
-    """Upload one asset, again only after clearing a half-uploaded copy of it."""
-    for attempt in range(1, attempts + 1):
+#: Waits (seconds) before an upload that GitHub answered with a 5xx is repeated.
+_UPLOAD_RETRY_WAITS = (5, 20)
+
+
+def _upload(path: Path, tag: str, repo: str, run: Runner) -> None:
+    """Upload one asset, up to three times: after clearing a half-uploaded copy of it, or after a 5xx.
+
+    ``--clobber`` deletes the old asset first, so a failure in between leaves the file missing for
+    users (wnba_player_impact_2021.csv, 2026-12-31). Any other error, a spent request limit
+    included, is final.
+    """
+    for wait in (*_UPLOAD_RETRY_WAITS, None):
         try:
             run(["release", "upload", tag, str(path), "--repo", repo, "--clobber"])
             return
-        except subprocess.CalledProcessError:
-            if attempt == attempts or not _clear_unfinished(tag, repo, path.name, run):
+        except subprocess.CalledProcessError as exc:
+            if wait is None:
                 raise
-            print(f"{path.name}: cleared a half-uploaded asset, uploading again", file=sys.stderr)
+            if _clear_unfinished(tag, repo, path.name, run):
+                print(
+                    f"{path.name}: cleared a half-uploaded asset, uploading again", file=sys.stderr
+                )
+                continue
+            if not re.search(r"HTTP 5\d\d", exc.stderr or ""):
+                raise
+            time.sleep(wait)
 
 
 def _sha256(path: Path) -> str:

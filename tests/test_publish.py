@@ -376,3 +376,32 @@ def test_a_rate_limit_whose_ids_hold_404_is_not_a_missing_release(monkeypatch):
     monkeypatch.setattr(mod.subprocess, "run", run)
     with pytest.raises((RuntimeError, subprocess.CalledProcessError)):
         mod._release_digests("t", "o/r", mod._gh_runner)
+
+
+@pytest.mark.parametrize(
+    "errors, tries, lands",
+    [
+        (["HTTP 500"] * 3, 3, False),
+        (["HTTP 502", None], 2, True),
+        (["gh: API rate limit exceeded for user ID 1. (HTTP 403)"], 1, False),
+    ],
+)
+def test_only_a_server_error_repeats_an_upload(tmp_path, monkeypatch, errors, tries, lands):
+    """--clobber deletes first: on 2026-12-31 one 500 left a WNBA file off its release."""
+    from nba_data_build import publish
+
+    (tmp_path / "m_2026.rds").write_bytes(b"x")
+    answers, asked, slept = iter(errors), [], []
+    monkeypatch.setattr(publish.time, "sleep", slept.append)
+
+    def runner(args):
+        if args[:2] == ["release", "upload"] and args[3].endswith("m_2026.rds"):
+            asked.append(args)
+            if error := next(answers):
+                raise subprocess.CalledProcessError(1, args, stderr=error)
+        return ""
+
+    res = upload_artifacts(tmp_path, tag="t", repo="r/r", exts=("rds",), runner=runner)
+    assert res["failed"] == ([] if lands else ["m_2026.rds"])
+    assert asked == [asked[0]] * tries
+    assert slept == list(publish._UPLOAD_RETRY_WAITS)[: tries - 1]
