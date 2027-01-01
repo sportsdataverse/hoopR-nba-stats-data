@@ -1,18 +1,13 @@
-name: NBA WAR repair (one time, by hand)
+name: NBA BOBAN repair (one time, by hand)
 
-# Halves `war` in the published nba_player_impact files, which counted every possession twice until
-# 2026-12-25, and changes nothing else. Each season is checked against the team game logs first, and one
-# that is already right is skipped (python/nba_model_publish/war_halving.py). Merge the builder's fix
-# first, or the next build writes the doubled number again. Delete this file once it has run.
+# Replaces the BOBAN columns of the published nba_player_impact files, which until 2027-01-05 held each
+# season's own RAPM, and changes nothing else. Each season is checked first, one that is already right is
+# skipped, and the publish floors run on every season (python/nba_model_publish/boban_repair.py). Merge the
+# builder's fix first, or the next build writes the old numbers again. Delete this file once it has run.
 
 on:
   workflow_dispatch:
     inputs:
-      seasons:
-        description: 'Season or inclusive range, END years'
-        required: false
-        type: string
-        default: '1997:2027'
       dry_run:
         description: 'Build and check only; list the uploads'
         required: false
@@ -30,9 +25,8 @@ permissions:
 jobs:
   repair:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
-      SEASONS: ${{ inputs.seasons }}
       DRY_RUN: ${{ inputs.dry_run }}
     steps:
       # Only main commits what it publishes, so a real run elsewhere would leave the repository's copy behind.
@@ -66,16 +60,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SDV_GH_TOKEN }}
         run: |
-          uv run --no-sync python -m nba_model_publish.war_halving --seasons "$SEASONS" --out ../out/war \
+          uv run --no-sync python -m nba_model_publish.boban_repair --out ../out/boban \
             "$(if [ "$DRY_RUN" = "false" ]; then echo --publish; else echo --dry-run; fi)"
+
+      # The files a dry run would upload, to look at before the real one.
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.DRY_RUN != 'false' }}
+        with:
+          name: boban-repair
+          path: out/boban/tree
+          retention-days: 14
 
       - name: Commit the published files
         if: ${{ env.DRY_RUN == 'false' && github.ref == 'refs/heads/main' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Every season asked for, repaired by this run or by one that stopped before its commit.
-          cp out/war/tree/*.parquet nba_stats/player_impact/parquet/
-          cp out/war/tree/*_card.json nba_stats/player_impact/
+          # Every season, repaired by this run or by one that stopped before its commit.
+          cp out/boban/tree/*.parquet nba_stats/player_impact/parquet/
+          cp out/boban/tree/*_card.json nba_stats/player_impact/
           source scripts/_commit.sh
-          sdv_commit_push "NBA Player Impact Update (Start: ${SEASONS%%:*} End: ${SEASONS##*:})" nba_stats/player_impact
+          sdv_commit_push "NBA Player Impact Update (Start: 1998 End: 2027)" nba_stats/player_impact
