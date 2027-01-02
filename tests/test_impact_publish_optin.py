@@ -191,14 +191,16 @@ def test_dry_run_wins_over_publish(impact_run: Callable[..., list[bool]]) -> Non
 def test_a_build_after_1997_is_seeded_from_the_release(
     impact_run: Callable[..., list[bool]],
 ) -> None:
-    """Without the history BOBAN is null and adj-RAPM has no prior: 2026 and 2027 shipped that way."""
+    """Without the history adj-RAPM has no prior: 2026 and 2027 shipped that way."""
     impact_run()
     history = cli._build_kwargs_for_tests["history"]
     assert history == {2023: {"repo": cli._REPO_DEFAULT, "tag": "nba_player_impact"}}
-    # BOBAN also needs those seasons' lineups.
-    assert callable(cli._build_kwargs_for_tests["past_possessions"])
+    assert callable(cli._build_kwargs_for_tests["boban"])
     impact_run("--no-history")
     assert cli._build_kwargs_for_tests["history"] is None
+    for flag in ("--publish", "--dry-run"):
+        with pytest.raises(SystemExit, match="adj-RAPM has no prior in 2024"):
+            impact_run("--no-history", flag)
 
 
 def test_an_empty_boban_season_is_not_published(

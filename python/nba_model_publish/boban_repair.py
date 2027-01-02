@@ -3,15 +3,15 @@
 Until 2027-01-05 BOBAN filtered each player's seasons of plain RAPM, reading RAPM as skill plus noise that
 shrinks with playing time. RAPM is a ridge rating, already pulled toward zero for players with few possessions,
 so the fit gave earlier seasons no weight and BOBAN came back as the season's own RAPM: 99.7% of 12,150
-player-seasons within 0.01. It is now the joint filter of :mod:`~nba_model_publish.boban_joint`.
+player-seasons within 0.01. It is now the rating of :mod:`~nba_model_publish.boban`.
 
 The ranks and percentiles of SPM, BPM and adjusted RAPM move to those ratings' own minimum samples in the same
 publish (:mod:`~nba_model_publish.impact_ranks`), and so do their league averages.
 
 Refitting the seasons would move every other column too, so this changes the three BOBAN columns with their sample
 sizes, ranks and percentiles, the ranks and percentiles of SPM, BPM and adjusted RAPM, the rows of both in the
-league-averages file, and the card, and nothing else. A season's BOBAN uses the released possessions and published
-box priors up to it and no later ones, as the build does.
+league-averages file, and the card, and nothing else. A finished season's BOBAN comes from ``boban/history.parquet``
+and the season under way is rated from the released files, as the build does.
 
 Each season is checked before anything is written: the published BOBAN has to be what the old filter gives from
 the same published ratings and ages. A file that already holds the new numbers is left alone and anything
@@ -34,7 +34,7 @@ import polars as pl
 from nba_data_build.publish import _gh_runner, _release_digests, _sha256, upload_artifacts
 from sportsdataverse.nba import nba_darko, nba_player_ages
 
-from .boban_joint import BOBAN_COLS, BOBAN_NOTE, Possessions, rate, released_possessions
+from .boban import BOBAN_COLS, BOBAN_NOTE, Rated, source
 from .builders import CARD_NAME, FIRST_SEASON, _season_str, _store_only, carry_forward
 from .gates import check_publish_floors
 from .impact_ranks import MIN_N, RANK_COLS, impact_context, impact_league_averages
@@ -103,11 +103,10 @@ def ranked(table: pl.DataFrame, impact: pl.DataFrame) -> pl.DataFrame:
     return fixed
 
 
-def repair(seasons: list[int], published: Path, out: Path, ages_of: Ages, possessions_of: Possessions) -> list[int]:
+def repair(seasons: list[int], published: Path, out: Path, ages_of: Ages, boban: Rated) -> list[int]:
     """Write the season and league-averages files that need the repair; the seasons with a repaired file."""
     card = json.loads((published / CARD_NAME).read_text(encoding="utf-8"))
     rows = {int(row["season"]): row for row in card["seasons"]}
-    belief = None
     panels: list[pl.DataFrame] = []
     ages: list[pl.DataFrame] = []
     done = []
@@ -118,10 +117,9 @@ def repair(seasons: list[int], published: Path, out: Path, ages_of: Ages, posses
         panels.append(carry_forward(impact)[1].with_columns(tag))
         ages.append(ages_of(season).with_columns(tag))
         panel_ages = pl.concat(ages)
-        box_prior = impact.filter(pl.col("season_type") == "Regular Season")
-        new, belief = rate(possessions_of(season), box_prior, panel_ages, season, belief)
         if season == FIRST_SEASON or season not in seasons:
             continue
+        new = boban(season, impact.filter(pl.col("season_type") == "Regular Season"))
         right = gap(impact, new) <= TOLERANCE
         if not right:
             was = gap(impact, old_boban(pl.concat(panels), panel_ages, season))
@@ -199,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     fetch(args.repo, TAG, names, args.out / "published")
     out = args.out / "files"
     out.mkdir(parents=True, exist_ok=True)
-    done = repair(seasons, published, out, store_ages(args.raw_store_dir), released_possessions(args.repo))
+    done = repair(seasons, published, out, store_ages(args.raw_store_dir), source(args.raw_store_dir, args.repo))
     # What the release holds afterwards, for the repository's copy: also the seasons that were already right.
     tree = args.out / "tree"
     tree.mkdir()

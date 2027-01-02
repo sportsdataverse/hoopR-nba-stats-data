@@ -155,11 +155,9 @@ def stubbed(monkeypatch):
         ),
     )
 
-    def fake_rate(poss, box_prior, ages, season, belief):
-        seen["rated"].append(
-            {"poss": poss, "box_prior": box_prior, "ages": ages, "season": season, "belief": belief}
-        )
-        columns = pl.DataFrame(
+    def fake_boban(season, box_prior):
+        seen["rated"].append({"season": season, "box_prior": box_prior})
+        return pl.DataFrame(
             {
                 "player_id": pl.Series(players, dtype=pl.Int64),
                 "boban_filtered_skill": [1.0] * len(players),
@@ -167,11 +165,8 @@ def stubbed(monkeypatch):
                 "boban_projected_sd": [0.3] * len(players),
             }
         )
-        # A belief that names every season it has seen.
-        now = pl.DataFrame({"season": [season]})
-        return columns, now if belief is None else pl.concat([belief, now])
 
-    monkeypatch.setattr(B, "rate", fake_rate)
+    monkeypatch.setattr(B, "source", lambda *a, **kw: fake_boban)
     # No box prior models: the BB-D38 columns stay null (tests/test_prior_informed.py covers them).
     monkeypatch.setattr(B, "load_box_prior_models", lambda *a, **kw: {})
     return seen
@@ -242,64 +237,39 @@ def test_prior_threads_forward(stubbed, tmp_path):
 
 
 def test_boban_is_null_in_the_first_season_only(stubbed, tmp_path):
-    results = B.build_nba_player_impact([2023, 2024], tmp_path)
+    results = B.build_nba_player_impact([1997, 1998], tmp_path)
     first = pl.read_parquet(results[0]["path"])
     second = pl.read_parquet(results[1]["path"])
     assert first["boban_projected_rating"].null_count() == first.height
     assert second["boban_projected_rating"].null_count() == 0
-
-
-def test_boban_carries_one_belief_through_the_seasons(stubbed, tmp_path):
-    """One step per season, not per season_type: a playoff step would age everybody twice."""
-    B.build_nba_player_impact([2022, 2023, 2024], tmp_path)
-    rated = stubbed["rated"]
-    assert [r["season"] for r in rated] == [2022, 2023, 2024]
-    assert rated[0]["belief"] is None
-    assert rated[2]["belief"]["season"].to_list() == [2022, 2023]
-    # End years throughout, and no age of a later season.
-    assert sorted(rated[1]["ages"]["season"].unique().to_list()) == [2022, 2023]
-    # The regular season's possessions, not the playoffs'.
-    assert [r["poss"]["game_id"].to_list() for r in rated] == [["002022"], ["002023"], ["002024"]]
+    # Asked once a season, not once per season type, and never for the first one.
+    assert [r["season"] for r in stubbed["rated"]] == [1998]
 
 
 def test_a_season_seeded_from_published_files_equals_the_full_build(stubbed, tmp_path):
     """The nightly builds one season: the earlier ones' files must stand in for building them."""
     chain = B.build_nba_player_impact([2022, 2023, 2024], tmp_path / "chain")
     past = {r["season"]: pl.read_parquet(r["path"]) for r in chain[:2]}
-    want = {"prior": stubbed["priors"][-2:], "rated": list(stubbed["rated"])}
+    want = {"prior": stubbed["priors"][-2:], "rated": stubbed["rated"][-1]}
     stubbed["compile_order"].clear()
     stubbed["rated"].clear()
 
-    seeded = B.build_nba_player_impact(
-        [2024], tmp_path / "seeded", history=past, past_possessions=_poss
-    )
+    seeded = B.build_nba_player_impact([2024], tmp_path / "seeded", history=past)
 
     assert [r["season"] for r in seeded] == [2024]
     assert set(stubbed["compile_order"]) == {2024}  # the history is read, not rebuilt
     assert stubbed["priors"][-2:] == want["prior"]
     assert stubbed["priors"][-2] != {}
-    assert len(stubbed["rated"]) == len(want["rated"]) == 3
-    for got, full in zip(stubbed["rated"], want["rated"]):
-        assert got["season"] == full["season"]
-        assert got["poss"].equals(full["poss"])
-        assert got["ages"].equals(full["ages"])
-        assert (got["belief"] is None) == (full["belief"] is None)
-        assert got["belief"] is None or got["belief"].equals(full["belief"])
+    (got,) = stubbed["rated"]
+    assert got["season"] == 2024
+    assert got["box_prior"].equals(want["rated"]["box_prior"])
     assert pl.read_parquet(seeded[0]["path"]).equals(pl.read_parquet(chain[2]["path"]))
-
-
-def test_history_without_its_possessions_is_refused(stubbed, tmp_path):
-    past = pl.read_parquet(B.build_nba_player_impact([2023], tmp_path)[0]["path"])
-    with pytest.raises(ValueError, match="history needs past_possessions"):
-        B.build_nba_player_impact([2024], tmp_path, history={2023: past})
 
 
 def test_history_must_reach_the_first_season_built(stubbed, tmp_path):
     past = pl.read_parquet(B.build_nba_player_impact([2022], tmp_path)[0]["path"])
     with pytest.raises(ValueError, match="history ends in 2022, the build starts in 2024"):
-        B.build_nba_player_impact(
-            [2024], tmp_path, history={2022: past}, past_possessions=_poss
-        )
+        B.build_nba_player_impact([2024], tmp_path, history={2022: past})
 
 
 def test_carry_forward_weights_the_playoffs_by_minutes_and_possessions():
@@ -1182,9 +1152,9 @@ def test_league_averages_written_beside_each_season_in_three_formats(
 
     monkeypatch.setattr(B, "nba_rapm", lambda poss, **kw: _big(_rapm([1, 2, 3])))
     monkeypatch.setattr(B, "nba_adj_rapm", lambda poss, prior, **kw: _big(_adj([1, 2, 3])))
-    B.build_nba_player_impact([2023, 2024], tmp_path)
+    B.build_nba_player_impact([1997, 1998], tmp_path)
     boban = {m for m in IMPACT_RANKED if m.startswith("boban_")}
-    for season, metrics in ((2023, set(IMPACT_RANKED) - boban), (2024, set(IMPACT_RANKED))):
+    for season, metrics in ((1997, set(IMPACT_RANKED) - boban), (1998, set(IMPACT_RANKED))):
         stem = tmp_path / f"nba_player_impact_league_averages_{season}"
         for ext in ("parquet", "csv", "rds"):
             assert stem.with_suffix(f".{ext}").is_file()

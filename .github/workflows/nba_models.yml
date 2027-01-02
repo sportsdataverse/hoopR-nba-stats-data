@@ -79,6 +79,7 @@ jobs:
           ref: ${{ github.ref }}
           sparse-checkout: |
             python
+            boban
             models
             scripts
             nba_stats/player_impact

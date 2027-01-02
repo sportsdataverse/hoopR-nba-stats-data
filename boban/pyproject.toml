@@ -1,0 +1,17 @@
+# The environment of rate.py alone. The versions are exact because a pack holds fitted scikit-learn models, which load
+# only in the version that saved them. Move them together with a new pack (README.md).
+[project]
+name = "boban"
+version = "0"
+requires-python = "==3.13.*"
+dependencies = [
+    "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@b5b5284c332304160628019bc6c3ae0e9dae65d7",
+    "numpy==2.5.0",
+    "polars==2.2.0",
+    "requests>=2.32",
+    "scikit-learn==1.9.0",
+    "scipy==1.18.0",
+]
+
+[tool.uv]
+package = false

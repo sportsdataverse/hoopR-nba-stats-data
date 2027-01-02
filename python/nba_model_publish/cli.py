@@ -254,7 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-history",
         action="store_true",
         help="Do not seed a build that starts after 1997 from the published earlier seasons. The first "
-        "season built then has no adj-RAPM prior and null BOBAN columns, and cannot be published.",
+        "season built then has no adj-RAPM prior, and the build cannot be published.",
     )
     imp.add_argument("--tag", default="nba_player_impact", help="GitHub release tag.")
     imp.add_argument(
@@ -538,7 +538,7 @@ def main(argv=None) -> int:
     if args.cmd == "impact":
         from sportsdataverse.nba.nba_stats import nba_stats_leaguegamelog
 
-        from .boban_joint import released_possessions
+        from .boban import source
         from .builders import (
             FIRST_SEASON,
             _store_backed,
@@ -548,7 +548,6 @@ def main(argv=None) -> int:
         )
 
         history, compile_season = None, None
-        past_possessions = released_possessions(args.repo)
         captured = None
         if min(args.seasons) > FIRST_SEASON and not args.no_history:
             history = published_history(min(args.seasons), repo=args.repo, tag=gates.TAG)
@@ -588,7 +587,7 @@ def main(argv=None) -> int:
             # No proxy and no --no-proxy: a store miss must fail, not go live.
             allow_live=provider is not None or args.no_proxy,
             history=history,
-            past_possessions=past_possessions,
+            boban=source(args.raw_store_dir, args.repo),
             compile_season=compile_season,
         )
         total_rows = sum(b["rows"] for b in built)
@@ -611,11 +610,16 @@ def main(argv=None) -> int:
                 f"or --dry-run to plan the upload)"
             )
             return 0
+        if args.no_history and min(args.seasons) > FIRST_SEASON:
+            raise SystemExit(
+                f"publish: BLOCKED, adj-RAPM has no prior in {min(args.seasons)}: drop --no-history, or build from "
+                f"{FIRST_SEASON}"
+            )
         blank = blank_boban_seasons(Path(args.out), [b["season"] for b in built])
         if blank:
             raise SystemExit(
-                f"publish: BLOCKED, BOBAN is empty for seasons {blank}: the build had no earlier seasons to "
-                "learn from (drop --no-history, or build from 1997)"
+                f"publish: BLOCKED, BOBAN is empty for seasons {blank}: look at boban/history.parquet and the "
+                "season's boban/pack_<season>.zip (boban/README.md)"
             )
         if not built:
             print("impact: no seasons built, nothing to publish")

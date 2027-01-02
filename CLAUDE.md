@@ -58,7 +58,8 @@ python3 python/nba_model_publish/refit_check.py   # are the published ratings st
 #   --plan (needs the venv) lists the ranges that can publish and rewrites blocked_seasons.json. One refused season stops its whole
 #   `impact` run, so publish around it, oldest range first: 1998:2003, then 2005:2027.
 #   A range that starts after 1997 (the nightly's one season) takes the earlier seasons from the published nba_player_impact files:
-#   they, and the published possessions, are BOBAN's past and the adj-RAPM prior. Without them (--no-history) BOBAN is null and the CLI refuses to publish.
+#   they are the adj-RAPM prior. BOBAN doesn't need them: a finished season's comes from boban/history.parquet, the current one's from
+#   boban/pack_<season>.zip by boban/rate.py, which has an environment of its own. Each October needs a new pack first: boban/README.md.
 bash scripts/nightly_nba_impact.sh --dry-run         # current season, plan only, no commit
 python -m nba_model_publish current-impact --seasons 2007:2026 --out out/ci --raw-store-dir <raw>/nba_stats/json   # BB-D39 current rating, BUILD-ONLY (--publish uploads nba_current_impact)
 #   published daily in season by .github/workflows/daily_nba_current_impact.yml (when hoopR-nba-stats-raw pushes last night's

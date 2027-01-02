@@ -15,7 +15,7 @@ One numbered stage per engine, with parquet handoffs under
     07 darko       -> darko.parquet in the LAST season's dir (needs >= 2
                       seasons of stage-02 output — the Kalman panel). Kept to
                       study the filter: the published BOBAN is not this one
-                      since 2027-01-05 (``boban_joint``)
+                      since 2027-01-05 (``boban``)
 
 Every engine call goes through the ``builders`` module seam (``B.nba_rapm``
 etc.), so the hermetic stubs that validate ``build_nba_player_impact`` cover
