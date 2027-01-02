@@ -621,3 +621,46 @@ def test_append_d38_keeps_every_published_column(tmp_path):
     assert P.append_d38(out, built).equals(out)  # a re-run replaces, never duplicates
     with pytest.raises(ValueError, match="players differ"):
         P.append_d38(pub, built.head(2))
+
+
+BODY = ("height_rel", "position_c")
+
+
+def test_the_height_free_models_are_read_only_with_the_switch(models, monkeypatch):
+    """Unset or ``0`` reads the published models; ``1`` the ones fitted without height and position."""
+    for off in (None, "0", ""):
+        monkeypatch.delenv(P.HEIGHT_FREE_ENV, raising=False)
+        if off is not None:
+            monkeypatch.setenv(P.HEIGHT_FREE_ENV, off)
+        assert not P.height_free()
+        assert P.load_box_prior_models()[2015].feature_names == models[2015].feature_names
+    monkeypatch.setenv(P.HEIGHT_FREE_ENV, "1")
+    free = P.load_box_prior_models()
+    assert sorted(free) == sorted(models)
+    for s, m in free.items():
+        assert m.feature_names == [n for n in models[s].feature_names if n not in BODY], s
+        assert m.train_seasons == models[s].train_seasons, s  # the same walk-forward seasons
+    assert P.load_box_prior_models(P.MODELS_PATH)[2015].feature_names == models[2015].feature_names
+    with pytest.raises(ValueError, match="per-stat version has no models without height"):
+        P.build_nba_current_impact([2015], "unused", stat_memory=True, **_fetches({}), compile_season=None)
+
+
+def test_height_free_columns_do_not_move_with_a_listed_height(data, models, monkeypatch):
+    """Six more listed inches for half the league move the published columns and not the height-free ones."""
+    poss = data["poss"].filter(pl.col("season") == 2015)
+    lg = nba_box_logs("2014-15", season_type="Regular Season", fetch=_fetches(data)["leaguegamelog"])
+    bio = P.season_bio(P.nba_player_ages("2014-15", fetch=_fetches(data)["biostats"]), data["index"])
+    taller = bio.with_columns(
+        pl.when(pl.col("player_id") % 2 == 0).then(pl.col("height_in") + 6).otherwise(pl.col("height_in")).alias("height_in"),
+        (5.0 - pl.col("position_num")).alias("position_num"),
+    )
+    monkeypatch.setenv(P.HEIGHT_FREE_ENV, "1")
+    free = P.load_box_prior_models()[2015]
+
+    def moved(model):
+        a = P.box_prior_columns(poss, lg["player"], lg["team"], bio, model)
+        b = P.box_prior_columns(poss, lg["player"], lg["team"], taller, model)
+        return max(float((a[c] - b[c]).abs().max()) for c in P.D38_COLUMNS)
+
+    assert moved(models[2015]) > 0.3  # observed: above 0.5 from the height alone
+    assert moved(free) < 1e-9
