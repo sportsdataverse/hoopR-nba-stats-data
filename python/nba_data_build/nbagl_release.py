@@ -17,7 +17,9 @@ What is compared, per game:
 ``floor_off_s``    largest difference, over the players, between their seconds on the floor and
                    their box score minutes. Null where time can't be compared: nearly every overtime
                    since 2022-23, and the fourth quarter of 31 cup games that season, has no clock
-                   (sportsdataverse-py #2286, #2292)
+                   (sportsdataverse-py #2286, #2292). One player of a team whose minutes the box score
+                   leaves blank, or who is missing from it, is compared with what the other players
+                   leave of the team's own minutes
 ``untimed_off``    in such a game, the number of players who are on the floor in the part without a clock
                    and shouldn't be, or the reverse. A player belongs there when his box score minutes
                    exceed his seconds on the floor in the timed part. One who came or went in a
@@ -63,6 +65,10 @@ TAGS = {
 #: Seconds a player's floor time may differ from the box score, which has whole seconds.
 FLOOR_TOLERANCE_S = 2.0
 
+#: Seconds that must be left of a team's minutes before they count as a player's whose own are blank. The team's are
+#: in whole minutes, so up to a minute can be left with every player accounted for (25 s in 2042300121).
+BLANK_MINUTES_S = 60.0
+
 #: Smallest share of a season's games that must pass each comparison.
 GATES = {
     "score_ok": 0.99,
@@ -91,25 +97,60 @@ def _seconds(minutes: Any) -> Optional[float]:
 
 
 def box_of(raw_root: Union[str, Path], game_id: str) -> Optional[dict[str, Any]]:
-    """The game's final score and player seconds from its captured box score, None when it has none."""
+    """The game's final score and player seconds from its captured box score, None when it has none.
+
+    ``unassigned`` holds, per team, the team's own minutes less its players': what a blank entry leaves.
+    ``timed`` holds the players whose minutes can be read, ``0:00`` included.
+    """
     try:
         payload = json.loads(raw_path(raw_root, "boxv3", game_id).read_text(encoding="utf-8"))
         box = payload["boxScoreTraditional"]
-        points, seconds, names = {}, {}, {}
+        points, seconds, names, unassigned = {}, {}, {}, {}
+        timed = set()
         for side in ("homeTeam", "awayTeam"):
             team = box[side]
             points[int(team["teamId"])] = int(team["statistics"]["points"])
+            left = _seconds(team["statistics"].get("minutes"))
             for player in team["players"]:
                 played = _seconds(player["statistics"].get("minutes"))
+                if played is not None:
+                    timed.add(int(player["personId"]))
                 if played:
                     seconds[int(player["personId"])] = played
                     names[int(player["personId"])] = (player.get("familyName") or "").lower()
+                    left = None if left is None else left - played
+            unassigned[int(team["teamId"])] = left or 0.0
     except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError):
         return None
     home = int(box["homeTeam"]["teamId"])
     if len(points) != 2:
         return None
-    return {"points": points, "seconds": seconds, "names": names, "home": home}
+    return {
+        "points": points,
+        "seconds": seconds,
+        "names": names,
+        "home": home,
+        "unassigned": unassigned,
+        "timed": timed,
+    }
+
+
+def fill_blank_minutes(box: dict[str, Any], lineups: pl.DataFrame) -> dict[int, float]:
+    """The box score's player seconds, with a team's one blank player given what is left of the team's minutes.
+
+    The league leaves one player's minutes blank in 62 games of 2012-13 and 2014-15, and the team's total still
+    counts them. Nothing is filled for a team with two such players, or whose minutes are all accounted for, so
+    a player who is wrongly on the floor still shows.
+    """
+    seconds = dict(box["seconds"])
+    for side in ("home", "away"):
+        team = next(t for t in box["points"] if (t == box["home"]) == (side == "home"))
+        seats = lineups.select(f"{side}_player_{i}" for i in range(1, 6))
+        on = {p for column in seats.iter_columns() for p in column.drop_nulls().to_list()}
+        blank = on - box["timed"]
+        if len(blank) == 1 and box["unassigned"][team] > BLANK_MINUTES_S:
+            seconds[blank.pop()] = box["unassigned"][team]
+    return seconds
 
 
 def floor_seconds(pbp: pl.DataFrame, lineups: pl.DataFrame) -> dict[int, float]:
@@ -173,18 +214,17 @@ def check_game(
     counted = poss.filter(pl.col("count_as_possession") == True)  # noqa: E712
     ten = counted.select(pl.concat_list(*_OFF, *_DEF).list.drop_nulls().list.n_unique())
     floor, off, untimed_off = floor_seconds(pbp, lineups), None, None
-    left = {
-        p: box["seconds"].get(p, 0.0) - floor.get(p, 0.0) for p in set(floor) | set(box["seconds"])
-    }
+    seconds = fill_blank_minutes(box, lineups)
+    left = {p: seconds.get(p, 0.0) - floor.get(p, 0.0) for p in set(floor) | set(seconds)}
     if box["seconds"] and pbp["seconds_remaining"].null_count():
-        still_owed = {p for p, seconds in left.items() if seconds > FLOOR_TOLERANCE_S}
-        too_long = {p for p, seconds in left.items() if seconds < -FLOOR_TOLERANCE_S}
+        still_owed = {p for p, owed in left.items() if owed > FLOOR_TOLERANCE_S}
+        too_long = {p for p, owed in left.items() if owed < -FLOOR_TOLERANCE_S}
         on = untimed_players(pbp, lineups)
         if still_owed:
             idle = on - still_owed - substituted(box, pbp)
             untimed_off = len((still_owed - on) | idle | too_long)
     elif box["seconds"]:
-        off = max(abs(seconds) for seconds in left.values())
+        off = max(abs(owed) for owed in left.values())
     return {
         "periods": pbp["period"].max(),
         "score_ok": (last["home"].item(), last["away"].item())

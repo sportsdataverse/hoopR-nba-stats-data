@@ -405,3 +405,27 @@ def test_only_a_server_error_repeats_an_upload(tmp_path, monkeypatch, errors, tr
     assert res["failed"] == ([] if lands else ["m_2026.rds"])
     assert asked == [asked[0]] * tries
     assert slept == list(publish._UPLOAD_RETRY_WAITS)[: tries - 1]
+
+
+def test_a_server_error_on_a_stamp_file_repeats_it_too(tmp_path, monkeypatch):
+    """2026-12-31: a 500 on timestamp.txt failed a run whose nba_stats_injury_report data had landed."""
+    from nba_data_build import publish
+
+    (tmp_path / "m_2026.rds").write_bytes(b"x")
+    stamps, landed = [], []
+    monkeypatch.setattr(publish.time, "sleep", lambda s: None)
+
+    def runner(args):
+        if args[:2] == ["release", "upload"]:
+            name = args[3].rsplit("/", 1)[-1]
+            if name == "timestamp.txt":
+                stamps.append(args)
+                if len(stamps) == 1:
+                    raise subprocess.CalledProcessError(1, args, stderr="HTTP 500")
+            landed.append(name)
+        return ""
+
+    res = upload_artifacts(tmp_path, tag="t", repo="r/r", exts=("rds",), runner=runner)
+    assert res["uploaded"] == 1 and res["failed"] == []
+    assert stamps == [stamps[0]] * 2
+    assert sorted(landed) == ["m_2026.rds", "timestamp.json", "timestamp.txt"]
