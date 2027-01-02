@@ -29,6 +29,7 @@ jobs:
           sparse-checkout: |
             python
             tests
+            boban
             models
             scripts
             docs
