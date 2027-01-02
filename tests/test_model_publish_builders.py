@@ -13,6 +13,7 @@ import json
 import nba_model_publish.builders as B
 import polars as pl
 import pytest
+from nba_model_publish.centering import as_built, shifts_in
 from nba_model_publish.prior_informed import D38_COLUMNS
 from sportsdataverse._common.league_context import LEAGUE_AVERAGES_SCHEMA
 from sportsdataverse.nba.nba_player_impact import IMPACT_RANKED
@@ -249,7 +250,11 @@ def test_boban_is_null_in_the_first_season_only(stubbed, tmp_path):
 def test_a_season_seeded_from_published_files_equals_the_full_build(stubbed, tmp_path):
     """The nightly builds one season: the earlier ones' files must stand in for building them."""
     chain = B.build_nba_player_impact([2022, 2023, 2024], tmp_path / "chain")
-    past = {r["season"]: pl.read_parquet(r["path"]) for r in chain[:2]}
+    # The written files are centered; a build is seeded with the values as built (published_history).
+    written = {r["season"]: pl.read_parquet(r["path"]) for r in chain[:2]}
+    past = {s: as_built(f, shifts_in(tmp_path / "chain")) for s, f in written.items()}
+    with pytest.raises(ValueError, match="history for 2022 is centered"):
+        B.build_nba_player_impact([2024], tmp_path / "refused", history=written)
     want = {"prior": stubbed["priors"][-2:], "rated": stubbed["rated"][-1]}
     stubbed["compile_order"].clear()
     stubbed["rated"].clear()
@@ -311,7 +316,8 @@ def test_model_card_written(stubbed, tmp_path):
     card = json.loads((tmp_path / "nba_player_impact_card.json").read_text())
     assert card["dataset"] == "nba_player_impact"
     # card season is the output (end-year) season, which now equals the input.
-    assert card["seasons"] == [{"season": 2023, "rows": 3}]
+    assert card["seasons"] == [{"season": 2023, "rows": 3, "centered": True}]
+    assert "possession-weighted league average is zero" in card["models"]["centering"]
     assert "stats.nba.com" in card["source"]
 
 
@@ -1172,7 +1178,17 @@ def test_league_averages_written_beside_each_season_in_three_formats(
             & (pl.col("metric") == "adj_rapm")
         )
         assert rs["n"].to_list() == [3]
-        assert rs["mean"].to_list() == [pytest.approx(1.5)]
+        # The averages are of the centered column: the stub's 1.5 is in the shifts file instead.
+        assert rs["mean"].to_list() == [pytest.approx(0.0, abs=1e-12)]
+        moved = tmp_path / f"nba_player_impact_shifts_{season}"
+        for ext in ("parquet", "csv", "rds"):
+            assert moved.with_suffix(f".{ext}").is_file()
+        shift = pl.read_parquet(moved.with_suffix(".parquet")).filter(
+            (pl.col("season_type") == "Regular Season") & (pl.col("rating") == "adj_rapm")
+        )
+        assert shift.select("o_shift", "d_shift", "shift").rows() == [
+            (pytest.approx(1.1), pytest.approx(0.4), pytest.approx(1.5))
+        ]
 
 
 def test_league_averages_ride_the_season_scoped_impact_upload(stubbed, tmp_path):
@@ -1184,5 +1200,9 @@ def test_league_averages_ride_the_season_scoped_impact_upload(stubbed, tmp_path)
     names = {p.name for p in plan_uploads(tmp_path, [2024], exts=("parquet", "rds", "csv"))}
     assert {
         f"nba_player_impact_league_averages_2024.{ext}" for ext in ("parquet", "csv", "rds")
+    } <= names
+    # A centered season file is read with its shifts file, so the two are uploaded together.
+    assert {
+        f"nba_player_impact_shifts_2024.{ext}" for ext in ("parquet", "csv", "rds")
     } <= names
     assert not any("2023" in n for n in names)

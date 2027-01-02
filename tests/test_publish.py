@@ -87,6 +87,28 @@ def test_plan_uploads_pattern_ignores_season_scoping(tmp_path):
     assert names == ["nba_player_impact_card.json"]
 
 
+def test_name_prefix_narrows_either_selection(tmp_path):
+    d = _mk(tmp_path)
+    names = sorted(p.name for p in plan_uploads(d))
+    first = names[0]
+    assert [p.name for p in plan_uploads(d, name_prefix=first)] == [first]
+    assert plan_uploads(d, name_prefix="no_such_family") == []
+    (d / "nba_player_impact_card.json").write_text("{}")
+    assert plan_uploads(d, pattern="*.json", name_prefix="other") == []
+    calls = []
+    res = upload_artifacts(
+        d,
+        tag="t",
+        repo="r/r",
+        name_prefix=first,
+        runner=lambda args: calls.append(args),
+        exists_check=lambda t, r: True,
+    )
+    assert res["files"] == [first] and res["uploaded"] == 1
+    sent = [Path(c[3]).name for c in calls if c[:2] == ["release", "upload"]]
+    assert [n for n in sent if not n.startswith(SIDECARS)] == [first]
+
+
 def test_upload_notes_used_on_release_create(tmp_path):
     d = _mk(tmp_path)
     calls = []

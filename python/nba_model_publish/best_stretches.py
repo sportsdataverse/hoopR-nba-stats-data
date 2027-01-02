@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from scipy.sparse import csr_matrix
 from sportsdataverse._rds import write_rds
 from sportsdataverse.nba.nba_rapm import RAPM_PENALTY
 
+from .centering import SHIFTS_STEM, as_built
 from .refit_check import last_finished_season
 from .release_inputs import fetch
 
@@ -274,6 +276,31 @@ def check(table: pl.DataFrame, single: pl.DataFrame, impact: pl.DataFrame) -> di
     }
 
 
+def published_rapm(
+    files: Iterable[Path], shifts: Callable[[int], pl.DataFrame]
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """``(names, impact)`` from the published season files: each player's latest name, and ``rapm``.
+
+    The windows are checked against ``rapm`` as built, so a centered season gets its league average
+    back (``centering.as_built``); *shifts* is ``season -> that season's shifts file``.
+    """
+    read = ["season", "season_type", "player_id", "player_name"]
+    read += ["o_rapm", "d_rapm", "rapm", "off_poss", "def_poss"]
+    impact = pl.concat(
+        as_built(pl.read_parquet(p, columns=read), shifts).with_columns(
+            pl.col("season", "player_id").cast(pl.Int64)
+        )
+        for p in files
+    ).filter(pl.col("season_type") == "Regular Season")
+    names = (
+        impact.drop_nulls("player_name")
+        .sort("season")
+        .group_by("player_id")
+        .agg(pl.col("player_name").last())
+    )
+    return names, impact.select("season", "player_id", "rapm")
+
+
 def load(inputs: Path, repo: str, last: int) -> tuple[dict[int, Gram], pl.DataFrame, pl.DataFrame]:
     """``(grams, names, impact)`` from the releases, through a download folder."""
     years = range(FIRST_SEASON, last + 1)
@@ -290,19 +317,12 @@ def load(inputs: Path, repo: str, last: int) -> tuple[dict[int, Gram], pl.DataFr
         )
         for y, p, s in zip(years, poss, sched)
     }
-    impact = pl.concat(
-        pl.read_parquet(
-            p, columns=["season", "season_type", "player_id", "player_name", "rapm"]
-        ).with_columns(pl.col("season", "player_id").cast(pl.Int64))
-        for p in imp
-    ).filter(pl.col("season_type") == "Regular Season")
-    names = (
-        impact.drop_nulls("player_name")
-        .sort("season")
-        .group_by("player_id")
-        .agg(pl.col("player_name").last())
-    )
-    return grams, names, impact.select("season", "player_id", "rapm")
+
+    def shifts(season: int) -> pl.DataFrame:
+        (path,) = fetch(repo, "nba_player_impact", [f"{SHIFTS_STEM}_{season}.parquet"], inputs)
+        return pl.read_parquet(path)
+
+    return grams, *published_rapm(imp, shifts)
 
 
 def run(args: Any) -> int:

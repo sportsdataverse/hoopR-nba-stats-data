@@ -73,6 +73,7 @@ from sportsdataverse.nba.nba_stats import (
 )
 
 from .boban import BOBAN_COLS, BOBAN_NOTE, Rated, source
+from .centering import SHIFTS_STEM, as_built, center, is_centered
 from .impact_ranks import impact_context, impact_league_averages
 from .prior_informed import (
     D38_COLUMNS,
@@ -94,7 +95,17 @@ WAR_NOTE = (
     "sportsdataverse.nba.nba_war on the RAPM rating over (off_poss + def_poss) / 2, each possession "
     "counted once; pts_per_win calibrated ONCE per season from Regular Season team game logs (OLS "
     "wins ~ total margin) and reused for the Playoffs pass; replacement_level = {replacement_level} "
-    "per 100 (basketball-reference VORP convention)"
+    "per 100 (basketball-reference VORP convention). It is measured on RAPM before centering: against "
+    "the published rapm column the level is {replacement_level} minus the season's rapm shift"
+)
+#: The model card's note on centering (``centering.py``).
+CENTERING_NOTE = (
+    "o_rapm/d_rapm, o_adj_rapm/d_adj_rapm, ospm/dspm, o_box_prior/d_box_prior and o_reml_rapm/d_reml_rapm "
+    "are centered in the seasons marked centered in seasons[]: the possession-weighted league average is zero "
+    "in each season and season type, offense weighted by off_poss and defense by def_poss, and each total is "
+    "offense + defense. Playoff rows are centered on the playoff rows of their season. What was subtracted is "
+    "in nba_player_impact_shifts_<season> (o_shift, d_shift, shift per season type and rating): centered + "
+    "shift is the value the model fitted. Ranks, percentiles and war are as before centering"
 )
 
 #: Season END year of the first published season: the only one with no earlier season to learn from.
@@ -266,12 +277,16 @@ def published_history(
     tag: str,
     read: Callable[[str, str, str], pl.DataFrame] = _release_parquet,
 ) -> dict[int, pl.DataFrame]:
-    """``{season END year: published impact rows}`` for every season before ``before``.
+    """``{season END year: published impact rows}`` for every season before ``before``, as they were built.
 
-    A season that cannot be read raises: a gap would blank BOBAN and drop the adj-RAPM prior without a word.
+    A centered season file has its league averages added back (:func:`~.centering.as_built`): the adjusted-RAPM
+    prior is the SPM the build fitted, not the centered one. A season that cannot be read raises: a gap would
+    blank BOBAN and drop the adj-RAPM prior without a word. So does a centered season whose shifts file is missing.
     """
     return {
-        s: read(repo, tag, f"nba_player_impact_{s}").select(_HISTORY_COLS)
+        s: as_built(
+            read(repo, tag, f"nba_player_impact_{s}"), lambda season: read(repo, tag, f"{SHIFTS_STEM}_{season}")
+        ).select(_HISTORY_COLS)
         for s in range(FIRST_SEASON, before)
     }
 
@@ -324,6 +339,7 @@ def _write_model_card(
             ),
             "bpm": "sportsdataverse.nba.nba_bpm (BPM 2.0, season granularity)",
             "war": WAR_NOTE.format(replacement_level=replacement_level),
+            "centering": CENTERING_NOTE,
             "darko": BOBAN_NOTE,
             "box_prior_v2": (
                 "BB-D38, Regular Season rows only (null on Playoffs rows): o_box_prior / "
@@ -337,7 +353,7 @@ def _write_model_card(
         },
         "possession_pipeline_version": PIPELINE_VERSION,
         "lineup_source": lineup_source,
-        "seasons": [{"season": r["season"], "rows": r["rows"]} for r in results],
+        "seasons": [{"season": r["season"], "rows": r["rows"], "centered": True} for r in results],
         "generated_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
     }
     path = out_dir / CARD_NAME
@@ -978,6 +994,8 @@ def build_nba_player_impact(
     )
 
     for past in sorted(history):
+        if is_centered(history[past]):  # the prior is the SPM as fitted: see published_history
+            raise ValueError(f"history for {past} is centered: read it with centering.as_built")
         prev_spm = carry_forward(history[past])[0]
 
     for end_year in sorted(seasons):
@@ -1220,6 +1238,15 @@ def build_nba_player_impact(
             if st not in built_season_types:
                 built_season_types.append(st)
 
+        # Centering is the last thing done to the ratings: every fit above, the carried prior, ``war`` and the
+        # ranks read them as built. What is subtracted is written beside the season file, in the same three
+        # formats and the same season-scoped upload set, so a reader can add it back.
+        impact, moved = center(impact)
+        shifts_stem = out_dir / f"{SHIFTS_STEM}_{season_end}"
+        moved.write_parquet(shifts_stem.with_suffix(".parquet"))
+        moved.write_csv(shifts_stem.with_suffix(".csv"))
+        write_rds(moved, shifts_stem.with_suffix(".rds"), cls=list(RDS_CLASS))
+
         path = out_dir / f"nba_player_impact_{season_end}.parquet"
         impact.write_parquet(path)
         # csv + rds ship alongside the parquet -- every released dataset in the
@@ -1232,7 +1259,8 @@ def build_nba_player_impact(
             cls=list(RDS_CLASS),
         )
         # League-average rows (one per season type and metric), same three formats and tag:
-        # the ``_{season}`` suffix puts them in the season-scoped upload set.
+        # the ``_{season}`` suffix puts them in the season-scoped upload set. They describe the
+        # centered columns, the ones the season file holds.
         averages = impact_league_averages(impact)
         avg_stem = out_dir / f"nba_player_impact_league_averages_{season_end}"
         averages.write_parquet(avg_stem.with_suffix(".parquet"))

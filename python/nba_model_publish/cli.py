@@ -641,6 +641,25 @@ def main(argv=None) -> int:
         merge_spm_coefficients(out, seasons, guard.read(SPM_SIDECAR_NAME))
         merge_model_card(out, seasons, guard.read(CARD_NAME))
         guard.check(out, seasons, phase="data")
+        # The shifts files go first and by themselves. A centered season file cannot be read
+        # without its shifts file, while a shifts file beside a season file that is not
+        # centered yet changes nothing: so every state a reader can meet on the release is
+        # readable, and a failed shifts upload leaves the season files as they were.
+        from .centering import SHIFTS_STEM
+
+        moved = upload_artifacts(
+            args.out,
+            args.tag,
+            args.repo,
+            seasons=seasons,
+            exts=("parquet", "rds", "csv"),
+            name_prefix=SHIFTS_STEM,
+            notes=_IMPACT_RELEASE_NOTES,
+            dry_run=args.dry_run,
+        )
+        if moved.get("failed"):
+            print(f"impact: shifts upload failed, nothing else uploaded: {moved['failed']}")
+            return 1
         res = upload_artifacts(
             args.out,
             args.tag,
@@ -674,7 +693,7 @@ def main(argv=None) -> int:
         failed_part = f" failed={len(failed)}" if failed else ""
         print(
             f"publish: seasons={len(built)} rows={total_rows} "
-            f"uploaded={res['uploaded'] + card_res['uploaded']} "
+            f"uploaded={moved['uploaded'] + res['uploaded'] + card_res['uploaded']} "
             f"files={len(res['files']) + len(card_res['files'])}"
             f"{failed_part} -> {args.repo}:{args.tag}{suffix}"
         )
@@ -728,6 +747,7 @@ def main(argv=None) -> int:
         from nba_data_build.reshape.io import RDS_CLASS
         from sportsdataverse._rds import write_rds
 
+        from .centering import is_centered
         from .prior_informed import append_d38
 
         out = Path(args.out)
@@ -738,7 +758,11 @@ def main(argv=None) -> int:
             r = requests.get(url, timeout=120)
             r.raise_for_status()
             built = pl.read_parquet(Path(args.built) / f"{name}.parquet")
-            f = append_d38(pl.read_parquet(io.BytesIO(r.content)), built)
+            published = pl.read_parquet(io.BytesIO(r.content))
+            if is_centered(published) or is_centered(built):
+                # The appended columns would be on another footing than the file's own, with no shifts for them.
+                raise SystemExit(f"d38-append: season {s} is centered; rebuild it with `impact` instead")
+            f = append_d38(published, built)
             f.write_parquet(out / f"{name}.parquet")
             f.write_csv(out / f"{name}.csv")
             write_rds(f, out / f"{name}.rds", cls=list(RDS_CLASS))

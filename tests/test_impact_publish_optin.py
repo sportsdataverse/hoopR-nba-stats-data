@@ -157,14 +157,14 @@ def test_default_is_not_merely_a_dry_run_upload(impact_run: Callable[..., list[b
 
 
 def test_publish_flag_performs_the_upload(impact_run: Callable[..., list[bool]]) -> None:
-    """The cron's flag: both upload calls (seasons + model card) run for real."""
-    assert impact_run("--publish") == [False, False]
+    """The cron's flag: all three upload calls (shifts, seasons, model card) run for real."""
+    assert impact_run("--publish") == [False, False, False]
 
 
 def test_dry_run_plans_the_upload_without_performing_it(
     impact_run: Callable[..., list[bool]],
 ) -> None:
-    assert impact_run("--dry-run") == [True, True]
+    assert impact_run("--dry-run") == [True, True, True]
 
 
 def test_sidecar_merges_run_before_any_upload_and_never_on_a_plain_build(
@@ -176,13 +176,13 @@ def test_sidecar_merges_run_before_any_upload_and_never_on_a_plain_build(
     for flag in ("--publish", "--dry-run"):
         cli._order_for_tests.clear()
         impact_run(flag)
-        assert cli._order_for_tests == ["align", "spm-merge", "card-merge", "upload", "upload"]
+        assert cli._order_for_tests == ["align", "spm-merge", "card-merge", *["upload"] * 3]
 
 
 def test_dry_run_wins_over_publish(impact_run: Callable[..., list[bool]]) -> None:
     """Two flags, one rule: --dry-run is the stronger one, so a pasted-in
     --publish alongside it cannot upgrade the run into a real publish."""
-    assert impact_run("--publish", "--dry-run") == [True, True]
+    assert impact_run("--publish", "--dry-run") == [True, True, True]
 
 
 # --- a one-season build starts from the published earlier seasons ---------------
@@ -312,10 +312,11 @@ def test_alignment_blocks_before_any_upload(impact_run, monkeypatch):
     assert cli._order_for_tests == []
 
 
-@pytest.mark.parametrize("fail_on", [1, 2])
+@pytest.mark.parametrize("fail_on", [1, 2, 3])
 def test_partial_upload_fails_without_publishing_later_assets(
     impact_run, monkeypatch, tmp_path, fail_on
 ):
+    """Three uploads in order: the shifts files, the season files, the json sidecars."""
     calls = []
 
     def upload(*args, **kwargs):
@@ -326,9 +327,14 @@ def test_partial_upload_fails_without_publishing_later_assets(
     monkeypatch.setattr(cli, "upload_artifacts", upload)
     assert main(["impact", "--seasons", "2024", "--out", str(tmp_path), "--publish"]) == 1
     assert len(calls) == fail_on
-    assert "pattern" not in calls[0]
-    if fail_on == 2:
-        assert calls[1]["pattern"] == "*.json"
+    # A centered season file is unreadable without its shifts file, so those land first
+    # and a failure there leaves every season file on the release as it was.
+    assert calls[0]["name_prefix"] == "nba_player_impact_shifts"
+    assert calls[0]["seasons"] == [2024] and "pattern" not in calls[0]
+    if fail_on >= 2:
+        assert "pattern" not in calls[1] and "name_prefix" not in calls[1]
+    if fail_on == 3:
+        assert calls[2]["pattern"] == "*.json"
 
 
 def test_no_alternate_route_around_impact_preflight(tmp_path):

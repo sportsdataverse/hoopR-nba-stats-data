@@ -11,6 +11,7 @@ import polars as pl
 from sportsdataverse.nba.nba_player_factor_rapm import nba_factor_rapm_rows
 
 from .alignment import compare
+from .centering import SHIFTS_STEM
 
 
 def _read(path: Path, hashes: dict) -> pl.DataFrame:
@@ -24,6 +25,8 @@ def audit_year(public: Path, retained: Path, year: int) -> dict:
     hashes = {}
     schedule = _read(public / f"nba_schedule_{year}.parquet", hashes)
     impact = _read(public / f"nba_player_impact_{year}.parquet", hashes)
+    moved = public / f"{SHIFTS_STEM}_{year}.parquet"
+    shifts = _read(moved, hashes) if moved.is_file() else None  # a centered season needs it
     if any(x["season"].unique().to_list() != [year] for x in (schedule, impact)):
         raise ValueError(f"wrong release season for {year}")
     result = {"season": year, "shared_sha256": hashes}
@@ -36,7 +39,7 @@ def audit_year(public: Path, retained: Path, year: int) -> dict:
         if p["season"].unique().to_list() != [year]:
             raise ValueError(f"wrong possession season for {year}")
         rows = nba_factor_rapm_rows(p, schedule, "regular-season")
-        result[label] = {"sha256": source[name], **compare(rows, impact)}
+        result[label] = {"sha256": source[name], **compare(rows, impact, shifts)}
         groups.append(rows.drop_nulls(slots).group_by("game_id").len(label))
     changed = groups[0].join(groups[1], on="game_id", how="full", coalesce=True).fill_null(0)
     result["changed_complete_counts"] = (

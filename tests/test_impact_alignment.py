@@ -40,6 +40,9 @@ def test_retained_release_matches(tmp_path, monkeypatch, year, players):
     s = ROOT / f"schedules/parquet/nba_schedule_{year}.parquet"
     i = ROOT / f"player_impact/parquet/nba_player_impact_{year}.parquet"
     (tmp_path / i.name).write_bytes(i.read_bytes())
+    moved = i.with_name(f"nba_player_impact_shifts_{year}.parquet")
+    if moved.is_file():  # a centered season is read with its shifts file
+        (tmp_path / moved.name).write_bytes(moved.read_bytes())
     card = tmp_path / A.CARD_NAME
     card.write_text(json.dumps({"seasons": [{"season": year}]}))
     files = {p.stem: p, s.stem: s}

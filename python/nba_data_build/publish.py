@@ -188,8 +188,12 @@ def plan_uploads(
     *,
     pattern: str = "*.parquet",
     exts: tuple[str, ...] = ("parquet",),
+    name_prefix: Optional[str] = None,
 ) -> list[Path]:
     """Return the files under *artifacts_dir* to upload (sorted).
+
+    *name_prefix* keeps only the files whose name starts with it, in either mode: a caller
+    that must land one family of a tag before the rest uploads it in a call of its own.
 
     Two selection modes:
 
@@ -205,12 +209,15 @@ def plan_uploads(
       unscoped, *exts* ignored.
     """
     if pattern != "*.parquet":
-        return sorted(Path(artifacts_dir).glob(pattern))
-    files = sorted(f for ext in exts for f in Path(artifacts_dir).glob(f"*.{ext}"))
-    if seasons is None:
-        return files
-    suffixes = tuple(f"_{s}.{ext}" for s in seasons for ext in exts)
-    return [f for f in files if f.name.endswith(suffixes)]
+        files = sorted(Path(artifacts_dir).glob(pattern))
+    else:
+        files = sorted(f for ext in exts for f in Path(artifacts_dir).glob(f"*.{ext}"))
+        if seasons is not None:
+            suffixes = tuple(f"_{s}.{ext}" for s in seasons for ext in exts)
+            files = [f for f in files if f.name.endswith(suffixes)]
+    if name_prefix is not None:
+        files = [f for f in files if f.name.startswith(name_prefix)]
+    return files
 
 
 def published_seasons(tag: str, repo: str, *, runner: Optional[Runner] = None) -> set[int]:
@@ -253,6 +260,7 @@ def upload_artifacts(
     seasons: Optional[Iterable[int]] = None,
     pattern: str = "*.parquet",
     exts: tuple[str, ...] = ("parquet",),
+    name_prefix: Optional[str] = None,
     notes: Optional[str] = None,
     dry_run: bool = False,
     runner: Optional[Runner] = None,
@@ -267,7 +275,8 @@ def upload_artifacts(
 
     ``pattern`` selects a non-default asset set (e.g. a model-card
     ``"*_card.json"`` sidecar); season scoping applies only to the default
-    parquet pattern. ``notes`` overrides the release body used when the
+    parquet pattern. ``name_prefix`` narrows either set to the files whose name
+    starts with it. ``notes`` overrides the release body used when the
     release has to be created (existing releases are never edited).
 
     ``runner`` (default: real `gh` subprocess) and ``exists_check`` are injectable for tests.
@@ -281,7 +290,9 @@ def upload_artifacts(
     """
     # FIX 4: drop needless lambda — _gh_runner already matches the Runner signature.
     run = runner or _gh_runner
-    files = plan_uploads(artifacts_dir, seasons, pattern=pattern, exts=exts)
+    files = plan_uploads(
+        artifacts_dir, seasons, pattern=pattern, exts=exts, name_prefix=name_prefix
+    )
     if dry_run:
         return {"uploaded": 0, "failed": [], "files": [f.name for f in files]}
     # One listing per tag: an asset whose sha256 already matches the release is

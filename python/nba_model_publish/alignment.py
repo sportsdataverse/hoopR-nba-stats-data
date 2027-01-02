@@ -19,14 +19,20 @@ from sportsdataverse.nba.nba_player_factor_rapm import nba_factor_rapm_rows
 from sportsdataverse.nba.nba_rapm import RAPM_PENALTY, nba_rapm
 
 from .builders import CARD_NAME
+from .centering import SHIFTS_STEM, as_built, shifts_given
 from .coverage import check_coverage, coverage
 from .prior_informed import POSSESSIONS_TAG, release_bytes
 
 
-def compare(rows: pl.DataFrame, impact: pl.DataFrame) -> dict:
-    """Fit at the frozen penalty. Keep diagnostics even when identity fails."""
+def compare(rows: pl.DataFrame, impact: pl.DataFrame, shifts: pl.DataFrame | None = None) -> dict:
+    """Fit at the frozen penalty. Keep diagnostics even when identity fails.
+
+    The fit is compared with the ratings as built: a centered ``impact`` needs its ``shifts`` file.
+    """
     fitted = nba_rapm(rows)
-    published = impact.filter(pl.col("season_type") == "Regular Season")
+    published = as_built(impact, shifts_given(shifts)).filter(
+        pl.col("season_type") == "Regular Season"
+    )
     if fitted.is_empty() or published.is_empty():
         raise ValueError("missing regular-season rows")
     if fitted.schema["player_id"] != published.schema["player_id"]:
@@ -92,16 +98,21 @@ def manifest(
     *,
     revision: str,
     lineup_source: str,
+    shifts: bytes | None = None,
 ) -> dict:
-    """Refuse incompatible inputs before the first asset upload."""
+    """Refuse incompatible inputs before the first asset upload.
+
+    ``shifts`` is the season's shifts file, which a centered ``impact`` cannot be checked without.
+    """
     p, s, i = (pl.read_parquet(io.BytesIO(raw)) for raw in (possessions, schedule, impact))
-    for frame in (p, s, i):
+    moved = None if shifts is None else pl.read_parquet(io.BytesIO(shifts))
+    for frame in (p, s, i, *([] if moved is None else [moved])):
         if frame["season"].unique().to_list() != [year]:
             raise ValueError(f"wrong end year for {year}")
     rows = nba_factor_rapm_rows(p, s, "regular-season")
     games = coverage(p, s)
     check_coverage(games)
-    parity = compare(rows, i)
+    parity = compare(rows, i, moved)
     if not parity["passes"]:
         raise ValueError(f"season {year}: release RAPM mismatch: {parity}")
     check_split(rows)
@@ -114,6 +125,7 @@ def manifest(
                 ("possessions", possessions),
                 ("schedule", schedule),
                 ("player_impact", impact),
+                *([] if shifts is None else [("player_impact_shifts", shifts)]),
             )
         },
         **games,
@@ -163,6 +175,9 @@ def stamp(
             (out / f"nba_player_impact_{year}.parquet").read_bytes(),
             revision=revision,
             lineup_source=lineup_source,
+            shifts=moved.read_bytes()
+            if (moved := out / f"{SHIFTS_STEM}_{year}.parquet").is_file()
+            else None,
         )
         if captured is not None and entry["alignment"]["parity"]["differing_counts"]:
             raise ValueError(f"season {year}: per-player possession counts differ from fit input")

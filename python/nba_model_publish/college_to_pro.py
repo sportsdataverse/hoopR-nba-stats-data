@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
 
@@ -30,6 +31,7 @@ from sportsdataverse._common_crosswalk_basketball import jaro_winkler, normalize
 from sportsdataverse._rds import write_rds
 
 from .best_stretches import publish
+from .centering import SHIFTS_STEM, as_built
 from .refit_check import last_finished_season
 from .release_inputs import fetch
 
@@ -542,6 +544,16 @@ def check(people: pl.DataFrame, seasons: pl.DataFrame, conflicts: list[str]) -> 
     }
 
 
+def _shifts(repo: str, tag: str, folder: Path) -> Callable[[int], pl.DataFrame]:
+    """``season -> that season's shifts file`` of the impact release, through the download folder."""
+
+    def load(season: int) -> pl.DataFrame:
+        (path,) = fetch(repo, tag, [f"{SHIFTS_STEM}_{season}.parquet"], folder)
+        return pl.read_parquet(path)
+
+    return load
+
+
 def load(folder: Path, repo: str, last: int) -> dict[str, pl.DataFrame]:
     """Every input release, stacked over its seasons, through a download folder."""
     out = {}
@@ -551,6 +563,8 @@ def load(folder: Path, repo: str, last: int) -> dict[str, pl.DataFrame]:
             [pattern] if first is None else [pattern.format(y=y) for y in range(first, stop + 1)]
         )
         frames = [pl.read_parquet(p) for p in fetch(repo, tag, files, folder)]
+        if name == "impact":  # careers are described by the ratings as built, before centering
+            frames = [as_built(f, _shifts(repo, tag, folder)) for f in frames]
         out[name] = pl.concat(frames, how="diagonal_relaxed")
     return out
 

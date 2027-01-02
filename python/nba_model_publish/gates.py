@@ -34,6 +34,8 @@ from typing import Iterable, Optional
 
 import polars as pl
 
+from .centering import SHIFTS_STEM, as_built, shifts_in
+
 TAG = "nba_player_impact"
 RELEASE_BASE = f"https://github.com/sportsdataverse/sportsdataverse-data/releases/download/{TAG}"
 ORACLE_DIR_ENV = "SDV_PY_NBA_ORACLE_DIR"
@@ -504,19 +506,24 @@ def load_frames_from_dir(out_dir: Path, seasons: Iterable[int]) -> dict[int, pl.
         p = Path(out_dir) / f"{TAG}_{s}.parquet"
         if not p.is_file():
             raise SystemExit(f"gates: missing built asset {p}")
-        frames[int(s)] = _boban_names(pl.read_parquet(p))
+        frames[int(s)] = _boban_names(as_built(pl.read_parquet(p), shifts_in(Path(out_dir))))
     return frames
 
 
 def load_frames_from_release(seasons: Iterable[int]) -> dict[int, pl.DataFrame]:
     import requests
 
+    def shifts(season: int) -> pl.DataFrame:
+        r = requests.get(f"{RELEASE_BASE}/{SHIFTS_STEM}_{season}.parquet", timeout=120)
+        r.raise_for_status()  # a centered season cannot be read without it
+        return pl.read_parquet(io.BytesIO(r.content))
+
     frames = {}
     unavailable = {}
     for s in seasons:
         r = requests.get(f"{RELEASE_BASE}/{TAG}_{s}.parquet", timeout=120)
         if r.status_code == 200:
-            frames[int(s)] = _boban_names(pl.read_parquet(io.BytesIO(r.content)))
+            frames[int(s)] = _boban_names(as_built(pl.read_parquet(io.BytesIO(r.content)), shifts))
         else:
             unavailable[int(s)] = r.status_code
     # Symmetric with load_frames_from_dir, which raises on a missing built asset. Dropping

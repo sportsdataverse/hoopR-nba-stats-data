@@ -80,6 +80,7 @@ def check_coverage(info: dict) -> None:
 def main() -> None:
     """Explain drift without making a common-date replay publishable."""
     from .alignment import compare
+    from .centering import as_built, shifts_in
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -92,6 +93,7 @@ def main() -> None:
     )
     if any(frame["season"].unique().to_list() != [args.year] for frame in (p, s, i)):
         raise ValueError("season mismatch")
+    i = as_built(i, shifts_in(args.directory))  # a centered file is compared as it was built
     info = coverage(p, s, through=args.through)
     rows = nba_factor_rapm_rows(p, s, "regular-season")
     matched = rows.filter(pl.col("game_id").is_in(info["game_ids"]))

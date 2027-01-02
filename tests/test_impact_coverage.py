@@ -69,11 +69,11 @@ def test_empty_intersection_prints_missing_games(season, tmp_path, capsys, monke
     s.write_parquet(tmp_path / "nba_schedule_2025.parquet")
     from shutil import copyfile
 
-    copyfile(
-        Path(__file__).parents[1]
-        / "nba_stats/player_impact/parquet/nba_player_impact_2025.parquet",
-        tmp_path / "nba_player_impact_2025.parquet",
-    )
+    tree = Path(__file__).parents[1] / "nba_stats/player_impact/parquet"
+    copyfile(tree / "nba_player_impact_2025.parquet", tmp_path / "nba_player_impact_2025.parquet")
+    moved = tree / "nba_player_impact_shifts_2025.parquet"
+    if moved.is_file():  # a centered season is read with its shifts file
+        copyfile(moved, tmp_path / moved.name)
     monkeypatch.setattr(sys, "argv", ["coverage", str(tmp_path), "2025", "--through", date])
     with pytest.raises(ValueError, match="missing_games"):
         main()

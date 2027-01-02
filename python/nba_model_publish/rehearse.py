@@ -16,6 +16,7 @@ import polars as pl
 
 from .alignment import manifest
 from .builders import CARD_NAME
+from .centering import SHIFTS_STEM
 
 
 def stage(source: Path, output: Path, year: int, digests: dict[str, str]) -> dict:
@@ -41,6 +42,7 @@ def stage(source: Path, output: Path, year: int, digests: dict[str, str]) -> dic
         for stem in ("possessions", "schedule", "player_impact")
     }
     impact = files[f"nba_player_impact_{year}.parquet"]
+    moved = f"{SHIFTS_STEM}_{year}.parquet"
     if entry.get("rows") != pl.read_parquet(impact).height:
         raise ValueError("model card row count differs from impact")
     revision = subprocess.check_output(
@@ -53,6 +55,7 @@ def stage(source: Path, output: Path, year: int, digests: dict[str, str]) -> dic
         impact,
         revision=revision,
         lineup_source=entry["lineup_source"],
+        shifts=read(moved) if (source / moved).is_file() else None,
     )
     if info["parity"]["differing_counts"]:
         raise ValueError("per-player possession counts differ from replay")

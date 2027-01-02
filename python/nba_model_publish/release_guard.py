@@ -10,6 +10,7 @@ import requests
 from nba_data_build.publish import _gh_runner, _release_digests, _sha256
 
 from .builders import CARD_NAME, SPM_SIDECAR_NAME
+from .centering import SHIFTS_STEM
 
 SIDECARS = (CARD_NAME, SPM_SIDECAR_NAME)
 
@@ -56,7 +57,12 @@ class ReleaseGuard:
                 name = f"nba_{stem}_{year}.parquet"
                 if assets.get(name) != "sha256:" + hashes[name]:
                     raise ValueError(f"{phase}: {name} changed. Rebuild and retry")
-            name = f"nba_player_impact_{year}.parquet"
-            expected = self.initial.get(name) if phase == "data" else "sha256:" + hashes[name]
-            if remote.get(name) != expected:
-                raise ValueError(f"{phase}: {name} changed or failed to upload. Rebuild and retry")
+            # The season file and, for a centered season, the shifts file it cannot be read without.
+            for name in (f"nba_player_impact_{year}.parquet", f"{SHIFTS_STEM}_{year}.parquet"):
+                if name not in hashes and name.startswith(SHIFTS_STEM):
+                    continue
+                expected = self.initial.get(name) if phase == "data" else "sha256:" + hashes[name]
+                if remote.get(name) != expected:
+                    raise ValueError(
+                        f"{phase}: {name} changed or failed to upload. Rebuild and retry"
+                    )
