@@ -7,6 +7,7 @@
 #      then nba_stats_team_strength from them, once its backfill is committed
 #   2. the league-dash cube  -> nba_stats_leaguedash
 #   3. raw-store compiles    -> nba_stats_{synergy,matchups,hustle,draft_combine}
+#      and nbagl_stats_referee_assignments
 #
 # Both were operator-only runs: 2025-26 was published once after the Finals
 # (2026-08-13), and nothing would have created a single 2026-27 v3 asset. Twin of
@@ -209,6 +210,16 @@ for spec in synergy_cli:--seasons:synergy matchups_cli:--seasons:matchups \
     rc=1
   fi
 done
+
+# G League referee crews: the "gl" half of the daily assignments the raw 08:00 run saves.
+if "$PY" -m nba_data_build.nbagl_referees_cli --seasons "$SEASON" \
+     --raw-root "${RAW_ROOT}/nba_stats/json" --out "${RAWC_OUT}" "${LD_MODE}"; then
+  for src in "${RAWC_OUT}"/nbagl_stats_referee_assignments/*_"${SEASON}".parquet; do
+    [ -e "$src" ] && tree_copy "$src" nbagl_stats/referee_assignments/parquet
+  done
+else
+  rc=1
+fi
 
 if [ "${#TREE_PATHS[@]}" -gt 0 ]; then
   # END year, matching this repo's history; (Start: YYYY End: YYYY) is parsed downstream.
