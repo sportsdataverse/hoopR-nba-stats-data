@@ -359,7 +359,13 @@ def upload_artifacts(
     # something actually uploaded -- a stamp on a no-op run would claim data
     # moved when it did not
     if uploaded:
-        upload_release_sidecars(tag, runner=run, pkg_function=PKG_FUNCTION.get(tag), repo=repo)
+        # through _upload, so a 5xx on a stamp is repeated like one on a data file
+        upload_release_sidecars(
+            tag,
+            runner=lambda args: _upload(Path(args[3]), tag, repo, run),
+            pkg_function=PKG_FUNCTION.get(tag),
+            repo=repo,
+        )
     return {
         "uploaded": len(uploaded),
         "failed": failed,
