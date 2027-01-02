@@ -54,17 +54,29 @@ six engines' columns side by side:
 | adj-RAPM | RAPM with an SPM-derived prior (previous season's RS+PO blend) |
 | SPM | box-score plus/minus, coefficients fit on RS RAPM targets |
 | BPM 2.0 | box logs + listed positions (`obpm` / `dbpm` / `bpm`) |
-| DARKO-style | cross-season Kalman filter + aging curve (projects next season) |
+| BOBAN | each player's belief from every earlier season, aged a year, then updated with the season's box prior, its preseason and all its lineups in one fit (`boban_*`) |
 | WAR | RAPM rating × calibrated pts-per-win, replacement level −2.0 |
 
 Seasons build earliest-to-latest because two engines carry state forward:
 SPM coefficients are fit ONCE per season on regular-season RAPM (a ~15-game
 playoff sample would train noise on noise), and adj-RAPM's prior is the
 *previous* season's possession-weighted RS+PO SPM blend — a gap season
-deliberately breaks the prior chain. DARKO runs a per-season Kalman step
-over the RAPM panel with an aging curve; playoff form enters as a
-possession-weighted blend rather than a second time step, because a second
-step would apply a season of aging twice.
+deliberately breaks the prior chain. BOBAN takes one step a season
+(`python/nba_model_publish/boban.py`): beliefs age a year, read the season's
+box prior as a noisy measurement, and are then updated by the preseason and by
+every regular-season and playoff possession at once. Its settings, box
+forecasts and the belief about every player are fitted once a year and come as
+`boban/pack_<season>.zip`; the finished seasons are in `boban/history.parquet`
+(`boban/README.md`). Files published before January 5, 2027 held a
+Kalman filter of plain RAPM that returned the season's own RAPM; what the
+evaluation below says about the projection was written about those files.
+
+Each rating has a rank and a percentile among the players of its season and
+season type with enough possessions (`<metric>_n`). SPM, BPM and adjusted RAPM
+use the sample at which that rating is half signal
+(`python/nba_model_publish/impact_ranks.py`: 1,100 possessions for SPM, 1,400
+for BPM, 3,400 for adjusted RAPM); files published before January 5, 2027
+asked 3,100 of all three.
 
 The substrate is the committed `hoopR-nba-stats-raw` store (per-game
 playbyplay / rotation / boxscore payloads plus season-level captures), read
@@ -133,7 +145,7 @@ cd = pl.DataFrame(rows).to_pandas()
 
 The correlation matrix is the suite's honesty check: RAPM and adj-RAPM agree
 strongly (the prior stabilizes, it does not overwrite), box engines (SPM,
-BPM) form their own cluster, and DARKO's filtered skill — which sees every
+BPM) form their own cluster, and BOBAN's filtered skill — which sees every
 prior season — correlates with everything while duplicating nothing.
 
 ## Attribution

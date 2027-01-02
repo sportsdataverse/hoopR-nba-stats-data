@@ -1,7 +1,7 @@
 name: NBA Model Datasets
 
 # Publisher for the `nba_player_impact` release on sportsdataverse-data: the
-# per-season player-impact suite (RAPM / adj-RAPM / SPM / BPM / DARKO / WAR)
+# per-season player-impact suite (RAPM / adj-RAPM / SPM / BPM / BOBAN / WAR)
 # built by python/nba_model_publish over the published possessions and the
 # committed hoopR-nba-stats-raw store.
 #
@@ -23,7 +23,7 @@ name: NBA Model Datasets
 # from the published nba_stats_possessions files (seconds a season), not from ~120k
 # per-game captures, and only the season-level files are read from the raw store. A
 # range that starts after 1997 takes the earlier seasons from the published
-# nba_player_impact files (the BOBAN panel and the adj-RAPM prior).
+# nba_player_impact files (BOBAN's past and the adj-RAPM prior).
 #
 # Credential scoping: the cross-repo publish PAT (SDV_GH_TOKEN) is NOT exported
 # job-wide; it is set only on the build+publish step.
@@ -79,6 +79,7 @@ jobs:
           ref: ${{ github.ref }}
           sparse-checkout: |
             python
+            boban
             models
             scripts
             nba_stats/player_impact

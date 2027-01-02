@@ -13,7 +13,9 @@ One numbered stage per engine, with parquet handoffs under
     05 bpm         -> bpm_{rs,po}.parquet
     06 war         -> war_{rs,po}.parquet   (pts_per_win from stage 03 meta)
     07 darko       -> darko.parquet in the LAST season's dir (needs >= 2
-                      seasons of stage-02 output — the Kalman panel)
+                      seasons of stage-02 output — the Kalman panel). Kept to
+                      study the filter: the published BOBAN is not this one
+                      since 2027-01-05 (``boban``)
 
 Every engine call goes through the ``builders`` module seam (``B.nba_rapm``
 etc.), so the hermetic stubs that validate ``build_nba_player_impact`` cover
@@ -32,6 +34,7 @@ from pathlib import Path
 from typing import Optional
 
 import polars as pl
+from sportsdataverse.nba import nba_darko
 
 import nba_model_publish.builders as B
 
@@ -291,7 +294,7 @@ def run_darko(seasons, *, engines_dir=DEFAULT_ENGINES_DIR, raw_store_dir=None) -
     if panel["season"].n_unique() < 2:
         print("[darko] < 2 panel seasons — Kalman filter needs a sequence; nothing written")
         return 0
-    darko = B.nba_darko(panel, pl.concat(age_frames))
+    darko = nba_darko(panel, pl.concat(age_frames))
     out = _year_dir(engines_dir, years[-1]) / "darko.parquet"
     darko.write_parquet(out)
     print(f"[darko] panel {panel['season'].n_unique()} seasons -> {out} ({darko.height:,} rows)")
