@@ -7,9 +7,9 @@
 #
 # A job of its own because the season jobs rest: the NBA's in August and September
 # (training-camp signings), the WNBA's from November to April (free agency). Under a
-# minute. It waits for the raw archive's lock, which the 08:00 capture holds for hours.
+# minute, and before 08:00, when the capture takes the raw archive's lock for hours.
 #
-# Cron (droplet, ET): 40 9 * * *
+# Cron (droplet, ET): 40 7 * * *
 #
 #   bash scripts/daily_transactions.sh       # save, build, publish
 #   bash scripts/daily_transactions.sh -n    # build what is saved and plan, upload nothing
