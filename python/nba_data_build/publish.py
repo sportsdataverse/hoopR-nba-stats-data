@@ -162,6 +162,10 @@ def _extension(path: Path) -> str:
 #: which leaves whatever is already on the release untouched.
 PKG_FUNCTION: dict[str, str] = {
     "nba_stats_coaches": "sportsdataverse.nba.load_nba_stats_coaches()",
+    "nba_stats_transactions": "sportsdataverse.nba.load_nba_stats_transactions()",
+    "nbagl_stats_referee_assignments": "sportsdataverse.nbagl.load_nbagl_stats_referee_assignments()",
+    "nbagl_stats_transactions": "sportsdataverse.nbagl.load_nbagl_stats_transactions()",
+    "wnba_stats_transactions": "sportsdataverse.wnba.load_wnba_stats_transactions()",
     "nba_stats_game_matchups": "sportsdataverse.nba.load_nba_stats_game_matchups()",
     "nba_stats_game_lineups": "sportsdataverse.nba.load_nba_stats_game_lineups()",
     "nba_stats_game_rosters": "sportsdataverse.nba.load_nba_stats_game_rosters()",

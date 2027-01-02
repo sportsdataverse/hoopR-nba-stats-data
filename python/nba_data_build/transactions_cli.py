@@ -69,8 +69,9 @@ LEAGUES = {
         "pool signings. "
         + _COLUMNS_NOTE
         + "For an assignment, recall, call-up or two-way signing the other team is the NBA one where the "
-        "league names it; `transaction_description` tells `Recalled` from `NBA Call-Up`. A player who "
-        "cleared waivers has no team. " + _LEAGUE_YEAR,
+        "league names it; `transaction_description` tells `Recalled` from `NBA Call-Up`. Most waivers "
+        "have two rows, `Waived` and then `Waivers Cleared`, the second mostly without a team. "
+        + _LEAGUE_YEAR,
     ),
     "wnba": League(
         "wnba_stats_transactions",
