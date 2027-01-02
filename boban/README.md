@@ -24,7 +24,10 @@ python tools/models/joint_impact/every_step.py --help   # the stages; `pack` wri
 
 1. Fit the settings again with the finished season included (stages `seasons` to `more`, then `height.py` and
    `margin_lineup.py` beside it), or keep the old ones.
-2. Run the `pack` stage for the new season. It writes `pack_<season>.zip` and `ratings_before_<season>.parquet`.
+2. Run the `pack` stage for the new season, with `--season-games` set to the regular-season games the season is
+   scheduled to have (1,230). It writes `pack_<season>.zip` and `ratings_before_<season>.parquet`. With the count,
+   a first-year player's possessions are read at the season's pace while the season is under way; without it they
+   are read as they are, and every first-year player starts the season rated as one who barely plays.
 3. Copy the pack here, and the three columns of `ratings_before_<season>.parquet` over `history.parquet`.
 4. Move the sportsdataverse commit in `pyproject.toml` to the one that made the pack and run `uv lock --project boban`.
 5. Publish the finished seasons again only on purpose: a full rebuild with `nba_models.yml` reads `history.parquet`.
