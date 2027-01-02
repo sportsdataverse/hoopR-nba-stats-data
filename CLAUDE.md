@@ -83,6 +83,7 @@ bash scripts/run_v3_backfill.sh -s 1997 -e 2026   # Program V v3 backfill (resum
 PYTHONPATH=python python -m nba_data_build.v3_backfill --league 20 -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw>   # G League schedule, plays, possessions, lineups -> v3_staging/nbagl_*; publishes nothing
 PYTHONPATH=python python -m nba_data_build.nbagl_release -s 2025 -e 2025 --raw-root <hoopR-nba-stats-raw> --staging v3_staging   # checks every game against its box score; --execute uploads the seasons that pass to nbagl_stats_*
 python -m nba_data_build.nbagl_referees_cli --seasons 2027 --dry-run   # G League referee crews -> nbagl_stats_referee_assignments; runs in the nightly season refresh
+bash scripts/daily_transactions.sh -n   # NBA, G League and WNBA transaction logs -> {nba,nbagl,wnba}_stats_transactions; a year-round cron at 09:40 ET saves the raw files first (raw stage 17) and uploads the seasons that changed
 bash scripts/run_v3_cutover.sh -s 1997 -e 2026    # D26d cutover -- DRY RUN by default
 #   Rebuilding finished NBA seasons: .github/workflows/nba_v3_rebuild.yml (by hand, dry run by default). It uploads the play-by-play,
 #   possessions and lineups only when every season built, passed the gate and equals ops/v3_rebuild_fingerprints.json, the reviewed test
