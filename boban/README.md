@@ -13,6 +13,12 @@ What the build needs for the three `boban_*` columns (`python/nba_model_publish/
 `nba_player_impact` were published with. The package versions are exact: a pack holds fitted scikit-learn models, which
 load only in the version that saved them.
 
+## No height or listed position
+
+The pack here was fitted with `SDV_JOINT_IMPACT_HEIGHT_FREE=1`: every player is given the same height and listed
+position, the box priors are trained without the two inputs, and the settings that read height are held at 0. Set the
+variable for every stage below, or the new pack reads height again. `rate.py` needs no flag: the pack says which it is.
+
 ## Before each October
 
 The nightly build stops with an error when the new season's pack is missing. Make it once the last season is over, in

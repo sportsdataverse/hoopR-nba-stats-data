@@ -5,7 +5,7 @@ name = "boban"
 version = "0"
 requires-python = "==3.13.*"
 dependencies = [
-    "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@11610e5cf60d0d0eff32069ce4104888c3217fa0",
+    "sportsdataverse @ git+https://github.com/sportsdataverse/sportsdataverse-py@3d93419523b041428764954e9c4135996e719276",
     "numpy==2.5.0",
     "polars==2.2.0",
     "requests>=2.32",

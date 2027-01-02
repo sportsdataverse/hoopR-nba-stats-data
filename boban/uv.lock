@@ -49,7 +49,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32" },
     { name = "scikit-learn", specifier = "==1.9.0" },
     { name = "scipy", specifier = "==1.18.0" },
-    { name = "sportsdataverse", git = "https://github.com/sportsdataverse/sportsdataverse-py?rev=11610e5cf60d0d0eff32069ce4104888c3217fa0" },
+    { name = "sportsdataverse", git = "https://github.com/sportsdataverse/sportsdataverse-py?rev=3d93419523b041428764954e9c4135996e719276" },
 ]
 
 [[package]]
@@ -457,7 +457,7 @@ wheels = [
 [[package]]
 name = "sportsdataverse"
 version = "0.2.0"
-source = { git = "https://github.com/sportsdataverse/sportsdataverse-py?rev=11610e5cf60d0d0eff32069ce4104888c3217fa0#11610e5cf60d0d0eff32069ce4104888c3217fa0" }
+source = { git = "https://github.com/sportsdataverse/sportsdataverse-py?rev=3d93419523b041428764954e9c4135996e719276#3d93419523b041428764954e9c4135996e719276" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "cyclopts" },
