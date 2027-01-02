@@ -34,6 +34,18 @@ Known operational notes:
   must also beat it on the 2026-27 dates from 2026-12-22 on, scored once after the season, and be approved. Checked
   2026-12-24 on 2006-2008: priors equal to `gate_stat_memory.py`'s, ratings within 4e-15.
 - `nba_player_impact` carries the BB-D38 columns (`o_box_prior` / `d_box_prior` / `box_prior`, `o_reml_rapm` / `d_reml_rapm` / `reml_rapm`; Regular Season rows only) from `models/box_prior_v2.json`, one walk-forward model per season 1997-2027. 1997-2026 were appended to the published seasons with `d38-append` (2026-11-12: every other column left as published). Fit the next season's model once its predecessor completes: sportsdataverse-py `tools/fit_box_prior_v2.py panel`/`prior`, then `scripts/export_box_prior_models.py OUT --next YEAR`.
+- Box prior without height (`models/box_prior_v2_height_free.json`; read only when `SDV_BOX_PRIOR_HEIGHT_FREE=1`): the
+  same walk-forward models, 1997-2027, fitted without `height_rel` and `position_c` (age and the box rates stay). NOT
+  published: with the variable set, `impact`, `current-impact` and `d38-append` build only and mark their folder, and the
+  CLI refuses to upload with the variable set or from a marked folder. There is no per-stat version of it
+  (`--stat-memory` raises). Fitted 2027-01-02 on that day's possessions with sportsdataverse-py
+  `tools/fit_box_prior_v2.py --height-free`, then `scripts/export_box_prior_models.py OUT --next 2027 --dest` this file,
+  run with a sportsdataverse that has `train_box_prior(features=)`. Measured that day on 1998-2026, fixed penalty,
+  height-free less a same-day fit with height: held-out error +0.026 hundredths of a percent (SE 0.014) on the player
+  folds and +0.114 (SE 0.042) on the chronological split; `reml_rapm` of players with 2,000+ possessions, 2022-2026,
+  correlates 0.9988 to 0.9993 and moves 0.07 to 0.09 on average, 0.37 at most. Against the published column, which is
+  fitted on November's possessions: 0.9985 to 0.9990, 0.09 to 0.11 on average, 0.53 at most. Publishing it needs an owner
+  decision and a republish of every season; the daily current rating's filter constants were not refit for it.
 - The 2026-07-28 publish was driven locally; the CI workflow existed but had
   **never run** as of the 2026-08-28 status render — treat the badge
   accordingly.

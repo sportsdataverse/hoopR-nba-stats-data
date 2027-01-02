@@ -27,6 +27,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import json
+import os
 import time
 from functools import partial
 from pathlib import Path
@@ -60,6 +61,12 @@ MODELS_PATH = Path(__file__).resolve().parents[2] / "models" / "box_prior_v2.jso
 #: ``tools/gate_stat_memory.py models``, copied byte for byte from its
 #: ``tests/fixtures/nba_stat_memory/box_prior_models.json``. Frozen: a refit is a new version to test.
 STAT_MODELS_PATH = MODELS_PATH.with_name("box_prior_stat_memory.json")
+#: The same walk-forward box priors fitted without a player's listed height and position (age and every box
+#: rate stay): sportsdataverse-py ``tools/fit_box_prior_v2.py --height-free``. Read in place of
+#: :data:`MODELS_PATH` only while :data:`HEIGHT_FREE_ENV` is ``1``. Off by default and never published:
+#: the CLI refuses ``--publish`` with it (models/REGISTRY.md).
+HEIGHT_FREE_MODELS_PATH = MODELS_PATH.with_name("box_prior_v2_height_free.json")
+HEIGHT_FREE_ENV = "SDV_BOX_PRIOR_HEIGHT_FREE"
 #: The first season of games the per-stat lines remember (the first with player box logs).
 STAT_GAMES_START = 1997
 
@@ -112,10 +119,20 @@ def model_record(m: BoxPriorModel) -> dict:
     }
 
 
-def load_box_prior_models(path: Path = MODELS_PATH) -> dict[int, BoxPriorModel]:
-    """``{season: BoxPriorModel}`` from the committed JSON; a model that learned from its own season raises."""
+def height_free() -> bool:
+    """Whether this process builds the box prior columns and the current rating without height and position."""
+    return os.environ.get(HEIGHT_FREE_ENV, "") == "1"
+
+
+def load_box_prior_models(path: Optional[Path] = None) -> dict[int, BoxPriorModel]:
+    """``{season: BoxPriorModel}`` from the committed JSON; a model that learned from its own season raises.
+
+    ``path`` defaults to :data:`MODELS_PATH`, or to :data:`HEIGHT_FREE_MODELS_PATH` while :func:`height_free`.
+    """
     import numpy as np
 
+    if path is None:
+        path = HEIGHT_FREE_MODELS_PATH if height_free() else MODELS_PATH
     out = {}
     for r in json.loads(Path(path).read_text())["models"]:
         m = BoxPriorModel(
@@ -463,7 +480,9 @@ def build_nba_current_impact(
         ``[{"season", "rows", "path"}]`` per season written.
     """
     if models is None:
-        models = load_box_prior_models(STAT_MODELS_PATH if stat_memory else MODELS_PATH)
+        if stat_memory and height_free():
+            raise ValueError(f"the per-stat version has no models without height: unset {HEIGHT_FREE_ENV}")
+        models = load_box_prior_models(STAT_MODELS_PATH if stat_memory else None)
     want = sorted(seasons)
     if want[0] < start:
         raise ValueError(f"seasons start at {want[0]}, before the filter's first season {start}")

@@ -8,9 +8,14 @@ model never reads YEAR. Rerun once a season completes: extend the tool's hard-co
 ``GATE_SEASONS`` through it, rerun ``panel`` and ``prior`` into OUT, then ``--next`` the new one. Without the
 extension the rewrite drops the completed season's record.
 
+The height-free file (``models/box_prior_v2_height_free.json``, read only with ``SDV_BOX_PRIOR_HEIGHT_FREE=1``)
+comes from an OUT the tool filled with ``--height-free``. ``--next`` fits on the inputs the folder's models
+read, so it needs a sportsdataverse whose ``train_box_prior`` takes ``features`` (2027-01-01 or later).
+
 Usage::
 
     uv run python scripts/export_box_prior_models.py OUT --next 2027
+    uv run python scripts/export_box_prior_models.py FREE --next 2027 --dest models/box_prior_v2_height_free.json
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 from sportsdataverse.nba.nba_box_prior import (
+    BOX_PRIOR_FEATURES,
     BoxPriorModel,
     SeasonGram,
     box_prior_training_seasons,
@@ -70,6 +76,9 @@ def main(argv: list[str] | None = None) -> int:
     recs = [_npz_model(f) for f in sorted(a.out.glob("model_*.npz"))]
     if not recs:
         raise SystemExit(f"no model_*.npz under {a.out}; {a.dest} left as it is")
+    inputs = {tuple(r["feature_names"]) for r in recs}
+    if len(inputs) != 1:
+        raise SystemExit(f"{a.out} mixes models with different inputs; {a.dest} left as it is")
     if a.next is not None:
         fitted = [r["season"] for r in recs]
         train = box_prior_training_seasons(a.next, fitted)
@@ -81,7 +90,10 @@ def main(argv: list[str] | None = None) -> int:
             on=["player_id", "season"],
             how="inner",
         )
-        recs.append(model_record(train_box_prior(pan, season=a.next)))
+        names = list(inputs.pop())
+        # Only a folder fitted on fewer inputs passes them on: the default call stays what every lock can run.
+        kwargs = {} if names == list(BOX_PRIOR_FEATURES) else {"features": names}
+        recs.append(model_record(train_box_prior(pan, season=a.next, **kwargs)))
     recs.sort(key=lambda r: r["season"])
     a.dest.write_text(json.dumps({"models": recs}, indent=1) + "\n")
     print(f"{len(recs)} models ({recs[0]['season']}-{recs[-1]['season']}) -> {a.dest}")

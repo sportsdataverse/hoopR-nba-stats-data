@@ -818,6 +818,46 @@ def test_cli_current_impact_refuses_to_publish_the_per_stat_version(monkeypatch,
             CLI.main([*argv, "--raw-store-dir", str(tmp_path), *extra])
 
 
+def test_cli_never_uploads_a_build_made_without_height(monkeypatch, tmp_path, capsys):
+    """SDV_BOX_PRIOR_HEIGHT_FREE=1 builds only: --publish stops, and the folder it wrote stays unpublished."""
+    from nba_model_publish import cli as CLI
+    from nba_model_publish import prior_informed as P
+
+    def planned(*a, dry_run=False, **k):
+        assert dry_run, "uploaded"
+        return {"files": [], "uploaded": [], "failed": []}
+
+    monkeypatch.setattr(CLI, "upload_artifacts", planned)
+    store = _store_with_log(tmp_path / "store", 2027, "regular-season", _EMPTY_LOG)
+    out = tmp_path / "out"
+    argv = ["current-impact", "--seasons", "2027", "--out", str(out), "--raw-store-dir", store]
+    monkeypatch.setenv(P.HEIGHT_FREE_ENV, "1")
+    for cmd in (
+        [*argv, "--publish"],
+        ["impact", "--seasons", "2027", "--out", str(out), "--publish"],
+        ["upload", "--dir", str(out), "--tag", "nba_current_impact"],
+    ):
+        with pytest.raises(SystemExit, match="is set, and that version is not published"):
+            CLI.main(cmd)
+    assert not out.exists()  # a refused publish builds nothing
+    monkeypatch.setattr(
+        P, "build_nba_current_impact", lambda seasons, out_dir, **kw: []
+    )  # no game yet: the season is skipped
+    assert CLI.main(argv) == 0
+    assert (out / CLI.HEIGHT_FREE_MARK).exists()
+    assert "build only" in capsys.readouterr().out
+    monkeypatch.delenv(P.HEIGHT_FREE_ENV)  # a later shell without the switch still cannot upload that folder
+    for cmd in (
+        [*argv, "--publish"],
+        ["upload", "--dir", str(out), "--tag", "nba_current_impact"],
+        # the columns d38-append uploads come from --built, whatever --out is
+        ["d38-append", "--seasons", "2026", "--built", str(out), "--out", str(tmp_path / "d38"), "--publish"],
+    ):
+        with pytest.raises(SystemExit, match="holds a build made without height"):
+            CLI.main(cmd)
+    assert CLI.main(["upload", "--dir", str(out), "--tag", "nba_current_impact", "--dry-run"]) == 0  # plans only
+
+
 @pytest.mark.parametrize(("today", "code"), [("2026-10-20", 0), ("2026-12-01", 1)])
 def test_cli_current_impact_from_the_release_reads_an_empty_log_the_same_way(
     monkeypatch, tmp_path, today, code

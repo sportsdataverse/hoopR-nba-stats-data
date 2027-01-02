@@ -533,8 +533,38 @@ def _resolve_proxy_provider(no_proxy: bool, raw_store_dir: str | None = None):
     return RoundRobin(proxies).next
 
 
+#: Left in a folder built with ``SDV_BOX_PRIOR_HEIGHT_FREE=1``: nothing in a folder that holds it is uploaded.
+HEIGHT_FREE_MARK = "BOX_PRIOR_HEIGHT_FREE_NOT_PUBLISHED"
+
+
+def _keep_height_free_unpublished(args) -> None:
+    """Stop any upload of a build made without height, and mark the folder such a build writes.
+
+    The box prior columns and the current rating built with ``prior_informed.HEIGHT_FREE_ENV`` are for
+    comparison only (models/REGISTRY.md): publishing them is an owner decision and a republish of every season.
+    """
+    from .prior_informed import HEIGHT_FREE_ENV, height_free
+
+    folder = getattr(args, "out", None) or getattr(args, "artifacts_dir", None)
+    # Every folder the command reads built files from: `d38-append --built` uploads columns of another build.
+    read = [f for f in (folder, getattr(args, "built", None), getattr(args, "dir", None)) if f is not None]
+    marked = next((f for f in read if (Path(f) / HEIGHT_FREE_MARK).exists()), None)
+    uploads = getattr(args, "publish", False) or (args.cmd == "upload" and not args.dry_run)
+    if uploads and (height_free() or marked is not None):
+        why = f"{HEIGHT_FREE_ENV}=1 is set" if height_free() else f"{marked} holds a build made without height"
+        raise SystemExit(
+            f"{args.cmd}: {why}, and that version is not published (models/REGISTRY.md). "
+            f"Unset {HEIGHT_FREE_ENV} and build into a fresh folder to publish."
+        )
+    if height_free() and args.cmd in ("impact", "current-impact", "d38-append"):
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        (Path(folder) / HEIGHT_FREE_MARK).write_text(f"built with {HEIGHT_FREE_ENV}=1; not for upload\n")
+        print(f"{args.cmd}: {HEIGHT_FREE_ENV}=1, box priors without height and position; build only")
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
+    _keep_height_free_unpublished(args)
     if args.cmd == "impact":
         from sportsdataverse.nba.nba_stats import nba_stats_leaguegamelog
 
