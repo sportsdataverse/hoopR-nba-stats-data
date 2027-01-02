@@ -34622,17 +34622,17 @@
       "season_types": [
         "Regular Season"
       ],
-      "generated_at": "2027-01-01T09:00:40+00:00",
-      "rows": 506,
+      "generated_at": "2027-01-02T09:00:36+00:00",
+      "rows": 507,
       "alignment": {
         "version": 1,
         "scope": "regular-season",
         "sha256": {
-          "nba_possessions_2027.parquet": "2f854b9fe7a0ab55370f46de9570a75c7bc11095381807083deac116ed0a17f8",
-          "nba_schedule_2027.parquet": "d0ccf2ceac9296523c951a03ddfeb1e9521a653b3dd2cbb0b9bd74463c63438e",
-          "nba_player_impact_2027.parquet": "ceb0f561b02f0d670b6320a44f80309be7f4233b1aed89094b9e6c15fb3ad16e"
+          "nba_possessions_2027.parquet": "bc2e03bb2a306ecbd5ca706ea61a8addbb8ab2ea39e10c6faadd29434d4c0ac0",
+          "nba_schedule_2027.parquet": "e39199d4ff78c1c391b69fbeead3925fe9afa8cfa8e35218d172fbd7ba51bc1b",
+          "nba_player_impact_2027.parquet": "457e733c78c638fcbd8405fb794ab5b9bcd0e4a85a9cb8d8f3ef9f93780b459f"
         },
-        "cutoff": "2026-12-30",
+        "cutoff": "2026-12-31",
         "game_ids": [
           "0022600001",
           "0022600002",
@@ -35100,6 +35100,15 @@
           "0022600474",
           "0022600475",
           "0022600476",
+          "0022600477",
+          "0022600478",
+          "0022600479",
+          "0022600480",
+          "0022600481",
+          "0022600482",
+          "0022600483",
+          "0022600484",
+          "0022600485",
           "0022601201",
           "0022601202",
           "0022601203",
@@ -35136,11 +35145,11 @@
         "unscheduled_games": [],
         "later_games": [],
         "lineup_source": "auto",
-        "producer_revision": "ecff0352d7c78fa8d2de3fcec54bce697b110e11",
+        "producer_revision": "67b5f17a717b81b05866b8e8ca2b5ebf652f95c2",
         "penalty": 2682.6957952797247,
         "parity": {
           "passes": true,
-          "players": 506,
+          "players": 507,
           "delta": [
             0,
             0
@@ -35161,7 +35170,7 @@
       }
     }
   ],
-  "generated_at": "2027-01-01T09:00:40+00:00",
+  "generated_at": "2027-01-02T09:00:36+00:00",
   "publish_gates": {
     "seasons_gated": [
       1997,
@@ -35528,9 +35537,9 @@
         "immature": false
       },
       "2027": {
-        "rs_rows": 506,
-        "r_rapm_adj": 0.7700541037308611,
-        "r_spm_rapm": 0.451014897556916,
+        "rs_rows": 507,
+        "r_rapm_adj": 0.7715108184667301,
+        "r_spm_rapm": 0.4540341266287209,
         "r_rapm_yoy": null,
         "r_darko_fwd": null,
         "n_fwd": 0,
@@ -37021,7 +37030,7 @@
       {
         "season": 2027,
         "gate": "mean_rapm",
-        "observed": 0.07602679598834537,
+        "observed": 0.07560448205777365,
         "band": [
           -1.0,
           1.0
@@ -37031,7 +37040,7 @@
       {
         "season": 2027,
         "gate": "sd_rapm",
-        "observed": 1.6048306849028977,
+        "observed": 1.6108479236683715,
         "band": [
           0.5,
           3.5
@@ -37041,7 +37050,7 @@
       {
         "season": 2027,
         "gate": "mean_adj_rapm",
-        "observed": 0.46695499735669876,
+        "observed": 0.46979797682671975,
         "band": [
           -3.0,
           3.0
@@ -37051,7 +37060,7 @@
       {
         "season": 2027,
         "gate": "sd_adj_rapm",
-        "observed": 1.8210523241795948,
+        "observed": 1.8232146251080061,
         "band": [
           1.0,
           3.0
@@ -37061,7 +37070,7 @@
       {
         "season": 2027,
         "gate": "war_per_game",
-        "observed": 0.6627371917290912,
+        "observed": 0.6599546172834415,
         "band": [
           0.4,
           1.0
